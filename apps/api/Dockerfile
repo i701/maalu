@@ -9,6 +9,8 @@ WORKDIR /app
 # Dependencies first, so a code change doesn't reinstall them.
 COPY pyproject.toml uv.lock ./
 COPY apps/api/pyproject.toml apps/api/
+# every uv workspace member must be present for the lockfile to apply
+COPY apps/mcp/pyproject.toml apps/mcp/
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --package maalu-api --no-dev
 
 FROM python:3.13-slim
