@@ -22,7 +22,6 @@ Claude Desktop and others take the same command, arguments and two variables in 
 - Paged tools (`search_transactions`, `list_vendors`, `list_notifications`) return `{total, items}`, at most 100 rows.
 - Nothing is printed to stdout, which carries the protocol.
 - A new tool is a function inside `build_server` with `@tool("area:read")`. `just test-mcp` calls every tool and fails if its path or parameters are not in `openapi.json`, or its permission does not allow the path.
-- `transaction_totals` needs `transactions:read`: `api_scopes.ROUTES` names `/transactions/totals`, but the route is `/transactions/summary`.
 
 ## Not built
 

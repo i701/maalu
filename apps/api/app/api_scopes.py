@@ -99,7 +99,7 @@ ROUTES: list[tuple[str, str | None]] = [
     ("/transactions/export", None),
     # reports: totals and breakdowns of transactions
     ("/transactions/categories", "reports"),
-    ("/transactions/totals", "reports"),
+    ("/transactions/summary", "reports"),
     ("/transactions/places", "reports"),
     ("/stats/available-to-spend", "plan"),
     ("/stats", "reports"),

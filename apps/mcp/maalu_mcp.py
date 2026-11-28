@@ -140,7 +140,7 @@ def build_server(client: httpx.AsyncClient, scopes: set[str]) -> MCPServer:
         """One transaction in full."""
         return await get(f"/transactions/{transaction_id}")
 
-    @tool("transactions:read")
+    @tool("reports:read")
     async def transaction_totals(
         q: str | None = None,
         date_from: date | None = None,
