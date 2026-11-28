@@ -104,10 +104,23 @@ services:
         condition: service_started
     restart: unless-stopped
 
+  # The MCP server for AI apps (a Claude connector), reached at /mcp on the web address. The API
+  # image again. It holds no secret: each request brings its own API key. No published port.
+  mcp:
+    image: ghcr.io/i701/maalu-api:${MAALU_VERSION:-latest}
+    command: ["python", "/app/apps/mcp/maalu_mcp.py", "--http"]
+    environment:
+      MAALU_URL: http://api:8000
+      MCP_HOST: 0.0.0.0
+    depends_on:
+      - api
+    restart: unless-stopped
+
   web:
     image: ghcr.io/i701/maalu-web:${MAALU_VERSION:-latest}
     environment:
       API_URL: http://api:8000
+      MCP_URL: http://mcp:8200
       SESSION_SECRET: ${SESSION_SECRET}
       # Where the map's tiles come from; empty means OpenStreetMap's public server.
       MAP_TILE_URL: ${MAP_TILE_URL:-}

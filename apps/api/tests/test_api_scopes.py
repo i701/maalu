@@ -22,7 +22,7 @@ def test_destructive_paths_need_delete_even_when_they_are_posts():
 
 def test_reports_and_the_plan_are_their_own_areas():
     assert need("GET", "/transactions/categories") == "reports:read"
-    assert need("GET", "/transactions/totals") == "reports:read"
+    assert need("GET", "/transactions/summary") == "reports:read"
     assert need("GET", "/stats/balance-trend") == "reports:read"
     assert need("GET", "/stats/available-to-spend") == "plan:read"
     assert need("GET", "/accounts/trends") == "accounts:read"

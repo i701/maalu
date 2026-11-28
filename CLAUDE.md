@@ -11,7 +11,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A request to commit or push is not needed to do this, and it is not permission to run `git commit` or `git push`: if the user asks "commit this", stage it and give the message.
 
-Maalu is a personal finance tracker. It is a monorepo: `apps/api` (FastAPI, async SQLAlchemy 2.0, Alembic, Python 3.13, uv workspace) and `apps/web` (TanStack Start, React 19, MUI v9, Zod, pnpm workspace `@maalu/web`), plus the native apps `apps/android` (Kotlin, Compose) and `apps/ios` (SwiftUI). The API and web are driven from the root `justfile`.
+Maalu is a personal finance tracker. It is a monorepo: `apps/api` (FastAPI, async SQLAlchemy 2.0, Alembic, Python 3.13, uv workspace) and `apps/web` (TanStack Start, React 19, MUI v9, Zod, pnpm workspace `@maalu/web`), `apps/mcp` (the MCP server, also in the uv workspace), plus the native apps `apps/android` (Kotlin, Compose) and `apps/ios` (SwiftUI). The API and web are driven from the root `justfile`.
 
 ## Where the details live
 
@@ -30,6 +30,7 @@ This file holds the rules and the architecture. The detailed notes on each featu
 - `docs/claude/web-features.md` — web: the transaction form (seeds, tags, vendor defaults), row selection, passwords, sessions and two-factor screens, refunds and planned rows, budget warnings, sign-in pages, navigation, PWA, dashboard charts.
 - `docs/claude/web-docs.md` — the in-app guides (Docs), screenshots and live examples, and the Android app's generated copy.
 - `docs/claude/e2e.md` — the Playwright end-to-end tests: how they run, `open()`/`hydrated`, the specs.
+- `docs/claude/mcp.md` — the MCP server (`apps/mcp`): read-only tools for AI agents over the API with an API key, over stdio or hosted at `/mcp`.
 - `docs/claude/deployment.md` — Docker images, `docker-compose.prod.yml`, `scripts/restore-drill.sh`, `scripts/backup.sh`.
 - `apps/ios/CLAUDE.md` — the iOS app (loaded by Claude Code when working in `apps/ios`).
 - `graphify-out/` — a knowledge graph of `apps/web`, `apps/api` and `docs/claude` (scope in `.graphifyignore`). For a question about how parts connect (what calls or depends on something, what a change reaches), ask it with `/graphify query "<question>"` before searching broadly; `GRAPH_REPORT.md` is its overview. It is a snapshot: refresh it with `/graphify . --update` after larger changes, and trust the code where they disagree.
@@ -233,7 +234,7 @@ just fmt              # ruff format/fix + oxfmt + oxlint --fix
 just docs-shots       # remake the screenshots the guides show (public/docs/*.webp), then commit them
 just doctor-web       # react-doctor (CI runs it on PRs; advisory only)
 just e2e [args]       # Playwright end-to-end tests against their own API (:8101), web build (:3101) and database (maalu_e2e); needs db-up and, once, e2e-install
-just test             # API pytest (in parallel), then the web unit tests (just test-api / just test-web)
+just test             # API pytest (in parallel), then the web unit tests and the MCP server's (just test-api / test-web / test-mcp)
 just api-types        # after ANY API schema change: rewrite apps/web/openapi.json and src/types/api.generated.ts, commit both
 
 just disable-2fa EMAIL  # turn two-factor off for someone who lost their app and recovery codes
@@ -242,7 +243,7 @@ just migration "msg"  # alembic autogenerate; review the generated file
 just rollback         # downgrade -1
 ```
 
-To run one test: `cd apps/api && uv run pytest tests/test_transfers.py::test_name -q`. Tests use in-memory SQLite (aiosqlite with foreign keys turned on) through `dependency_overrides[get_db]`, so they don't need Postgres. Fixtures in `tests/conftest.py`: `client`, `signup(email)` returns bearer headers, and `auth` is a ready-made user. CI runs them too (the `api-tests` job in `.github/workflows/ci.yml` runs `just test-api`, which is `pytest -n auto`, one worker per core; they need no Postgres and no network, and no `.env` since the job sets `SECRET_KEY`). Run them yourself before pushing all the same.
+To run one test: `cd apps/api && uv run pytest tests/test_transfers.py::test_name -q`. Tests use in-memory SQLite (aiosqlite with foreign keys turned on) through `dependency_overrides[get_db]`, so they don't need Postgres. Fixtures in `tests/conftest.py`: `client`, `signup(email)` returns bearer headers, and `auth` is a ready-made user. CI runs them too (the `api-tests` job in `.github/workflows/ci.yml` runs `just test-api`, which is `pytest -n auto`, one worker per core, then `just test-mcp`; they need no Postgres and no network, and no `.env` since the job sets `SECRET_KEY`). Run them yourself before pushing all the same.
 
 Env files: `apps/api/.env` (`SECRET_KEY` is required; `DATABASE_URL`) and `apps/web/.env` (`API_URL`, `SESSION_SECRET` of at least 32 chars, optionally `MAP_TILE_URL` and `MAP_ATTRIBUTION`). Copy them from the `.env.example` files.
 

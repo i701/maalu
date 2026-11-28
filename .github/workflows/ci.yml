@@ -30,7 +30,7 @@ jobs:
       - run: just check-openapi # the committed OpenAPI schema (apps/web/openapi.json) is current
 
   api-tests:
-    name: API tests (pytest)
+    name: API and MCP tests (pytest)
     runs-on: ubuntu-latest
     env:
       UV_FROZEN: "1"
@@ -45,6 +45,7 @@ jobs:
       - uses: extractions/setup-just@v4
       # Needs no Postgres: the tests run against in-memory SQLite and never reach the network.
       - run: just test-api
+      - run: just test-mcp
 
   parity:
     name: Feature parity (manifest, PARITY.md)

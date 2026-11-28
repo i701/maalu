@@ -8,6 +8,7 @@ Open-source personal finance tracker. *Maalee thanavas kan* — financial prospe
 apps/
   api/          FastAPI + SQLAlchemy 2.0 (async) + Alembic
   web/          TanStack Start + Material UI v9, oxlint/oxfmt
+  mcp/          MCP server: read-only access for AI agents with an API key (docs/claude/mcp.md)
 ```
 
 Layers in `apps/api/app`: `models` (SQLAlchemy) → `schemas` (Pydantic) → `services` (business logic) → `routers` (HTTP).

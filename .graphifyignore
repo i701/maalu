@@ -1,6 +1,7 @@
 # graphify scope: apps/web, apps/api, docs/claude (the native apps can get their own graphs)
 /apps/ios/
 /apps/android/
+/apps/mcp/
 /.claude/
 /.github/
 /scripts/
