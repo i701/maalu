@@ -19,8 +19,10 @@ Claude Desktop and others take the same command, arguments and two variables in 
 
 `docker-compose.prod.yml` runs it as the `mcp` service (the API image, `--http`, port 8200, not published). The web app forwards `https://<your maalu>/mcp` to it (`routes/mcp.ts`, `forwardMcpRequest`; `MCP_URL`). In claude.ai, Customize, Connectors, add a custom connector: that address, **No sign-in**, and a request header `Authorization` with the value `Bearer mlk_...`.
 
+**On Team and Enterprise plans that header is shared:** everyone who uses the connector sends the same key and can read whatever it permits. Give it a key limited to what all of them may see, or do not add it to a shared workspace.
+
 - Every request needs its own `mlk_` key; the server stores none. It asks `/whoami`, builds a server holding that key's tools, answers and drops it (stateless, JSON answers, `POST` only), so a changed permission applies at once.
-- Locally: `just dev-api`, `just dev-mcp`, `just dev-web`, then `http://localhost:3000/mcp`.
+- Local testing only: `just dev-api`, `just dev-mcp`, `just dev-web`, then `http://localhost:3000/mcp`. The Claude app connects from Anthropic's cloud and cannot reach `localhost`; give a connector the public `https://` address.
 - No OAuth: a client that cannot send a header cannot connect.
 
 ## Rules

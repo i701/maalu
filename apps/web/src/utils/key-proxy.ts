@@ -75,6 +75,18 @@ const PASS_ON = ["content-type", "x-total-count", "retry-after", "www-authentica
 const json = (status: number, detail: string, headers: Record<string, string> = {}) =>
 	Response.json({ detail }, { status, headers: { "cache-control": "no-store", ...headers } });
 
+/** The request's body, or null as soon as it passes the limit, so no more than that is ever held. */
+async function readLimitedBody(request: Request) {
+	const chunks: Uint8Array<ArrayBuffer>[] = [];
+	let size = 0;
+	for await (const chunk of request.body ?? []) {
+		size += chunk.byteLength;
+		if (size > MAX_BODY_BYTES) return null;
+		chunks.push(chunk);
+	}
+	return new Blob(chunks).arrayBuffer();
+}
+
 /** Carry one request to the API and hand the answer back. */
 export async function forwardKeyRequest(request: Request, splat: string | undefined) {
 	const credential = credentialFromAuthorization(request.headers.get("authorization"));
@@ -101,8 +113,9 @@ export async function forwardKeyRequest(request: Request, splat: string | undefi
 
 	let body: ArrayBuffer | undefined;
 	if (!["GET", "HEAD"].includes(request.method)) {
-		body = await request.arrayBuffer();
-		if (body.byteLength > MAX_BODY_BYTES) return json(413, "That request is too large");
+		const read = await readLimitedBody(request);
+		if (!read) return json(413, "That request is too large");
+		body = read;
 	}
 
 	let upstream: Response;
@@ -146,8 +159,9 @@ export async function forwardMcpRequest(request: Request) {
 
 	let body: ArrayBuffer | undefined;
 	if (!["GET", "HEAD"].includes(request.method)) {
-		body = await request.arrayBuffer();
-		if (body.byteLength > MAX_BODY_BYTES) return json(413, "That request is too large");
+		const read = await readLimitedBody(request);
+		if (!read) return json(413, "That request is too large");
+		body = read;
 	}
 
 	let upstream: Response;
