@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { forwardMcpRequest } from "./key-proxy";
+import { forwardMcpRequest, MAX_BODY_BYTES } from "./key-proxy";
 
 vi.mock("@tanstack/react-start/server", () => ({ getRequestIP: () => "203.0.113.7" }));
 
@@ -37,6 +37,29 @@ describe("forwardMcpRequest", () => {
 			"mcp-method": "tools/list",
 			"X-Forwarded-For": "203.0.113.7",
 		});
+	});
+
+	it("stops reading a body past the limit", async () => {
+		const upstream = vi.fn<typeof fetch>();
+		vi.stubGlobal("fetch", upstream);
+		const cancel = vi.fn<() => void>();
+		// never ends, so only a reader that gives up at the limit can answer
+		const body = new ReadableStream({
+			pull: (controller) => controller.enqueue(new Uint8Array(MAX_BODY_BYTES / 4)),
+			cancel,
+		});
+		const init = {
+			method: "POST",
+			headers: { authorization: "Bearer mlk_abc" },
+			body,
+			duplex: "half",
+		};
+
+		const response = await forwardMcpRequest(new Request("https://maalu.example/mcp", init));
+
+		expect(response.status).toBe(413);
+		expect(cancel).toHaveBeenCalled();
+		expect(upstream).not.toHaveBeenCalled();
 	});
 
 	it("says 503 when the MCP server is not there", async () => {
