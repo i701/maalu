@@ -40,6 +40,10 @@ dev-worker:
 dev-web:
     pnpm --filter @maalu/web dev
 
+# The MCP server over HTTP (http://localhost:8200/mcp, also at :3000/mcp with dev-web); needs dev-api
+dev-mcp:
+    cd apps/mcp && uv run python maalu_mcp.py --http
+
 # ── Quality ─────────────────────────────────────────────
 
 # Format everything (ruff + oxfmt) and autofix lint

@@ -7,6 +7,8 @@ license = "Apache-2.0"
 dependencies = [
     "mcp>=2.3,<3",
     "httpx>=0.28.1",
+    "starlette>=0.40",
+    "uvicorn>=0.30",
 ]
 
 [dependency-groups]

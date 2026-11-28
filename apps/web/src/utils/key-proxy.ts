@@ -122,3 +122,47 @@ export async function forwardKeyRequest(request: Request, splat: string | undefi
 		headers: out,
 	});
 }
+
+/**
+ * Carry one request from an AI client to the hosted MCP server (`apps/mcp`, not published either).
+ * Only an API key gets through, never a session token; the MCP server and the API decide the rest.
+ */
+export async function forwardMcpRequest(request: Request) {
+	const key = keyFromAuthorization(request.headers.get("authorization"));
+	if (!key) {
+		return json(401, "Send an API key as: Authorization: Bearer mlk_...", {
+			"www-authenticate": "Bearer",
+		});
+	}
+
+	const headers: Record<string, string> = { Authorization: `Bearer ${key}` };
+	for (const [name, value] of request.headers) {
+		if (name === "accept" || name === "content-type" || name.startsWith("mcp-")) {
+			headers[name] = value;
+		}
+	}
+	const caller = getRequestIP({ xForwardedFor: true });
+	if (caller) headers["X-Forwarded-For"] = caller;
+
+	let body: ArrayBuffer | undefined;
+	if (!["GET", "HEAD"].includes(request.method)) {
+		body = await request.arrayBuffer();
+		if (body.byteLength > MAX_BODY_BYTES) return json(413, "That request is too large");
+	}
+
+	let upstream: Response;
+	try {
+		const url = new URL("/mcp", process.env.MCP_URL ?? "http://localhost:8200");
+		upstream = await fetch(url, { method: request.method, headers, body });
+	} catch {
+		return json(503, "Cannot reach the Maalu MCP server");
+	}
+
+	const out = new Headers({ "cache-control": "no-store" });
+	for (const name of [...PASS_ON, "allow"]) {
+		const value = upstream.headers.get(name);
+		if (value) out.set(name, value);
+	}
+	// 202 (a notification was accepted) has no body
+	return new Response(upstream.body, { status: upstream.status, headers: out });
+}

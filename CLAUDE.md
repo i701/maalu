@@ -30,7 +30,7 @@ This file holds the rules and the architecture. The detailed notes on each featu
 - `docs/claude/web-features.md` — web: the transaction form (seeds, tags, vendor defaults), row selection, passwords, sessions and two-factor screens, refunds and planned rows, budget warnings, sign-in pages, navigation, PWA, dashboard charts.
 - `docs/claude/web-docs.md` — the in-app guides (Docs), screenshots and live examples, and the Android app's generated copy.
 - `docs/claude/e2e.md` — the Playwright end-to-end tests: how they run, `open()`/`hydrated`, the specs.
-- `docs/claude/mcp.md` — the MCP server (`apps/mcp`): read-only tools for AI agents over the API with an API key.
+- `docs/claude/mcp.md` — the MCP server (`apps/mcp`): read-only tools for AI agents over the API with an API key, over stdio or hosted at `/mcp`.
 - `docs/claude/deployment.md` — Docker images, `docker-compose.prod.yml`, `scripts/restore-drill.sh`, `scripts/backup.sh`.
 - `apps/ios/CLAUDE.md` — the iOS app (loaded by Claude Code when working in `apps/ios`).
 - `graphify-out/` — a knowledge graph of `apps/web`, `apps/api` and `docs/claude` (scope in `.graphifyignore`). For a question about how parts connect (what calls or depends on something, what a change reaches), ask it with `/graphify query "<question>"` before searching broadly; `GRAPH_REPORT.md` is its overview. It is a snapshot: refresh it with `/graphify . --update` after larger changes, and trust the code where they disagree.
