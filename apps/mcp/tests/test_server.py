@@ -23,6 +23,7 @@ ARGS = {
     "category_id": ID,
     "vendor_id": ID,
     "tag_id": ID,
+    "kind": "need",
     "status": "active",
     "transaction_id": ID,
     "min_amount": 1,

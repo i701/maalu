@@ -121,6 +121,7 @@ def build_server(client: httpx.AsyncClient, scopes: set[str]) -> MCPServer:
         category_id: uuid.UUID | None = None,
         vendor_id: uuid.UUID | None = None,
         tag_id: uuid.UUID | None = None,
+        kind: Literal["need", "want", "unsorted"] | None = None,
         min_amount: Decimal | None = None,
         max_amount: Decimal | None = None,
         planned: bool = False,
@@ -129,7 +130,8 @@ def build_server(client: httpx.AsyncClient, scopes: set[str]) -> MCPServer:
     ) -> Any:
         """Transactions, newest first, a page at a time (limit up to 100); `total` counts all
         matches. `q` searches category, description, vendor, subscription and account names.
-        Amount bounds are in the base currency. `planned=true` lists upcoming bills and income
+        Amount bounds are in the base currency. `kind` keeps categories sorted as a need, a
+        want, or not sorted. `planned=true` lists upcoming bills and income
         instead, soonest first."""
         return await page(
             "/transactions",
@@ -143,6 +145,7 @@ def build_server(client: httpx.AsyncClient, scopes: set[str]) -> MCPServer:
             category_id=category_id,
             vendor_id=vendor_id,
             tag_id=tag_id,
+            kind=kind,
             min_amount=min_amount,
             max_amount=max_amount,
             planned=planned,
@@ -163,11 +166,13 @@ def build_server(client: httpx.AsyncClient, scopes: set[str]) -> MCPServer:
         category_id: uuid.UUID | None = None,
         vendor_id: uuid.UUID | None = None,
         tag_id: uuid.UUID | None = None,
+        kind: Literal["need", "want", "unsorted"] | None = None,
         min_amount: Decimal | None = None,
         max_amount: Decimal | None = None,
     ) -> Any:
         """Total income and spending of the posted transactions matching the filters. Amount
-        bounds are in the base currency."""
+        bounds are in the base currency. `kind` keeps categories sorted as a need, a want, or not
+        sorted."""
         return await get(
             "/transactions/summary",
             q=q,
@@ -178,6 +183,7 @@ def build_server(client: httpx.AsyncClient, scopes: set[str]) -> MCPServer:
             category_id=category_id,
             vendor_id=vendor_id,
             tag_id=tag_id,
+            kind=kind,
             min_amount=min_amount,
             max_amount=max_amount,
         )
