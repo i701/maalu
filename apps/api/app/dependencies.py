@@ -18,6 +18,7 @@ from app.services import (
     BudgetService,
     CardService,
     CategoryService,
+    DashboardService,
     GoalService,
     GroupService,
     ImportService,
@@ -68,6 +69,10 @@ def get_salary_split_service(db: DbSession) -> SalarySplitService:
 
 def get_available_service(db: DbSession) -> AvailableService:
     return AvailableService(db)
+
+
+def get_dashboard_service(db: DbSession) -> DashboardService:
+    return DashboardService(db)
 
 
 def get_vendor_service(db: DbSession) -> VendorService:
@@ -149,6 +154,7 @@ VendorServiceDep = Annotated[VendorService, Depends(get_vendor_service)]
 BudgetServiceDep = Annotated[BudgetService, Depends(get_budget_service)]
 StatsServiceDep = Annotated[StatsService, Depends(get_stats_service)]
 AvailableServiceDep = Annotated[AvailableService, Depends(get_available_service)]
+DashboardServiceDep = Annotated[DashboardService, Depends(get_dashboard_service)]
 GoalServiceDep = Annotated[GoalService, Depends(get_goal_service)]
 SalarySplitServiceDep = Annotated[SalarySplitService, Depends(get_salary_split_service)]
 CategoryServiceDep = Annotated[CategoryService, Depends(get_category_service)]

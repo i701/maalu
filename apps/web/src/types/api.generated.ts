@@ -1573,6 +1573,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stats/dashboard-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dashboard Summary
+         * @description A month's income, spending and what was kept, how spending moved from the month before, its
+         *     needs and wants, and the 50/30/20 rule.
+         */
+        get: operations["dashboard_summary_api_v1_stats_dashboard_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stats/monthly": {
         parameters: {
             query?: never;
@@ -2703,6 +2724,16 @@ export interface components {
              * @description Cards and overdrafts: the most that can be owed, in the account's currency
              */
             credit_limit: string | null;
+            /**
+             * Credit Owed
+             * @description With a credit limit: what is owed against it, in the account's currency
+             */
+            credit_owed: string | null;
+            /**
+             * Credit Used Percent
+             * @description With a credit limit above zero: `credit_owed` as a whole percent of it
+             */
+            credit_used_percent: number | null;
             /** Currency */
             currency: string;
             /** Description */
@@ -4150,6 +4181,59 @@ export interface components {
             currencies: string[];
         };
         /**
+         * DashboardSummary
+         * @description The dashboard's figures for one calendar month, in your base currency. Transfers, balance
+         *     adjustments, planned transactions and excluded accounts are not counted.
+         */
+        DashboardSummary: {
+            /** Currency */
+            currency: string;
+            /**
+             * Date From
+             * Format: date
+             */
+            date_from: string;
+            /**
+             * Date To
+             * Format: date
+             */
+            date_to: string;
+            /** Income */
+            income: string;
+            /**
+             * Kept
+             * @description income - spending; negative means overspent
+             */
+            kept: string;
+            /**
+             * Needs And Wants
+             * @description Empty when nothing was spent
+             */
+            needs_and_wants: components["schemas"]["KindShare"][];
+            /**
+             * Previous Income
+             * @description The whole month before
+             */
+            previous_income: string;
+            /**
+             * Previous Spending
+             * @description The whole month before
+             */
+            previous_spending: string;
+            /** @description Null when there was no income to compare with */
+            rule: components["schemas"]["IncomeRule"] | null;
+            /**
+             * Spending
+             * @description Less what refunds gave back
+             */
+            spending: string;
+            /**
+             * Spending Change Percent
+             * @description Spending against the month before; null when that was not above zero. A month still running is compared with a whole one.
+             */
+            spending_change_percent: number | null;
+        };
+        /**
          * EmailStatus
          * @description Whether this server can send email, so Settings can say so instead of letting a switch do
          *     nothing.
@@ -4626,10 +4710,45 @@ export interface components {
             reason: string;
         };
         /**
+         * IncomeRule
+         * @description The 50/30/20 rule: at most 50% of income on needs, 30% on wants, at least 20% kept.
+         */
+        IncomeRule: {
+            /** Income */
+            income: string;
+            /** Rows */
+            rows: components["schemas"]["RuleRow"][];
+            /** @description Spending not sorted into need or want: lowers what was kept, is not judged */
+            unsorted: components["schemas"]["UnsortedSpending"] | null;
+        };
+        /**
          * IntervalUnit
          * @enum {string}
          */
         IntervalUnit: "week" | "month" | "year";
+        /** KindShare */
+        KindShare: {
+            /**
+             * Categories
+             * @description How many categories it covers
+             */
+            categories: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "need" | "want" | "unsorted";
+            /**
+             * Share Percent
+             * @description Of the spending; a kind at or below zero has none
+             */
+            share_percent: number;
+            /**
+             * Total
+             * @description Spending in your base currency, refunds taken off
+             */
+            total: string;
+        };
         /** LinkCreate */
         LinkCreate: {
             /** Title */
@@ -5089,6 +5208,29 @@ export interface components {
             label: string;
             /** Scopes */
             scopes: string[];
+        };
+        /** RuleRow */
+        RuleRow: {
+            /**
+             * Amount
+             * @description `save` is income less all spending, so can be negative
+             */
+            amount: string;
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "need" | "want" | "save";
+            /** Percent Of Income */
+            percent_of_income: number;
+            /**
+             * Status
+             * @description `on`: within the target; `over`: spent past it; `below`: kept less than it
+             * @enum {string}
+             */
+            status: "on" | "over" | "below";
+            /** Target Percent */
+            target_percent: number;
         };
         /** SalaryRuleCreate */
         SalaryRuleCreate: {
@@ -6315,6 +6457,13 @@ export interface components {
         UnreadCount: {
             /** Count */
             count: number;
+        };
+        /** UnsortedSpending */
+        UnsortedSpending: {
+            /** Amount */
+            amount: string;
+            /** Percent Of Income */
+            percent_of_income: number;
         };
         /** UserCreate */
         UserCreate: {
@@ -9545,6 +9694,38 @@ export interface operations {
             };
         };
     };
+    dashboard_summary_api_v1_stats_dashboard_summary_get: {
+        parameters: {
+            query?: {
+                /** @description Any day in the month; default today */
+                on?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     monthly_api_v1_stats_monthly_get: {
         parameters: {
             query?: {
@@ -11752,11 +11933,14 @@ export const goalResponsePeriod_statusAnyOf0Values: ReadonlyArray<FlattenedDeepR
 export const importRowInTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ImportRowIn"]["type"]> = ["income", "expense"];
 export const importSkippedOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ImportSkipped"]["outcome"]> = ["skipped", "failed"];
 export const intervalUnitValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["IntervalUnit"]> = ["week", "month", "year"];
+export const kindShareKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["KindShare"]["kind"]> = ["need", "want", "unsorted"];
 export const netWorthDriverKeyValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NetWorthDriver"]["key"]> = ["income", "spending", "adjustments", "transfers", "exchange_rates"];
 export const notificationResponseKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NotificationResponse"]["kind"]> = ["payment_due", "payment_overdue", "installments_done", "budget_warning", "budget_over", "goal_reached", "split_waiting", "money_short", "card_due", "card_overdue", "card_limit", "subscription_candidate"];
 export const paymentMethodValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PaymentMethod"]> = ["cash", "bank_transfer", "debit_card", "credit_card", "other"];
 export const previewRowDuplicateAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PreviewRow"]["duplicate"]> = ["reference", "transfer", "possible"];
 export const previewRowTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PreviewRow"]["type"]> = ["income", "expense"];
+export const ruleRowKeyValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RuleRow"]["key"]> = ["need", "want", "save"];
+export const ruleRowStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RuleRow"]["status"]> = ["on", "over", "below"];
 export const salaryRuleModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SalaryRuleMode"]> = ["percent", "fixed"];
 export const salaryRuleResponseTarget_typeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SalaryRuleResponse"]["target_type"]> = ["account", "goal"];
 export const salarySplitItemTarget_typeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SalarySplitItem"]["target_type"]> = ["account", "goal"];

@@ -3,8 +3,14 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, status
 
-from app.dependencies import AvailableServiceDep, CurrentUserId, StatsServiceDep
+from app.dependencies import (
+    AvailableServiceDep,
+    CurrentUserId,
+    DashboardServiceDep,
+    StatsServiceDep,
+)
 from app.schemas.available import AvailableToSpend
+from app.schemas.dashboard import DashboardSummary
 from app.schemas.stats import BalanceTrendResponse, MonthlyResponse, NetWorthDrivers
 from app.services import StatsRangeError
 
@@ -58,3 +64,14 @@ async def available_to_spend(user_id: CurrentUserId, service: AvailableServiceDe
     less the bills still to pay (planned expenses, overdue ones included) and less what is set aside
     for goals you track by hand."""
     return await service.available_to_spend(user_id)
+
+
+@router.get("/dashboard-summary", response_model=DashboardSummary)
+async def dashboard_summary(
+    user_id: CurrentUserId,
+    service: DashboardServiceDep,
+    on: Annotated[date | None, Query(description="Any day in the month; default today")] = None,
+):
+    """A month's income, spending and what was kept, how spending moved from the month before, its
+    needs and wants, and the 50/30/20 rule."""
+    return await service.summary(user_id, on or date.today())

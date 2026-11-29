@@ -33,6 +33,7 @@ from app.services.category import (
     CategoryProtectedError,
     CategoryService,
 )
+from app.services.dashboard import DashboardService
 from app.services.errors import TransactionNotPlannedError, TransactionRuleError
 from app.services.goal import (
     GoalAccountTakenError,
@@ -123,6 +124,7 @@ __all__ = [
     "CategoryParentError",
     "CategoryProtectedError",
     "CategoryService",
+    "DashboardService",
     "EmailAlreadyRegisteredError",
     "ExchangeRateRequiredError",
     "GoalAccountTakenError",
