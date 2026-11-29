@@ -1,6 +1,6 @@
 import uuid
 from datetime import UTC, date, datetime, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -337,6 +337,10 @@ class AccountService:
         for a in accounts:
             moved, count = totals.get(a.id, (Decimal(0), 0))
             balance = a.opening_amount + moved
+            owed = percent = None
+            if a.credit_limit is not None and a.credit_limit > 0:
+                owed = max(-balance, Decimal(0))
+                percent = int((owed * 100 / a.credit_limit).quantize(Decimal(1), ROUND_HALF_UP))
             out.append(
                 AccountResponse(
                     id=a.id,
@@ -356,6 +360,8 @@ class AccountService:
                     counts_as_spendable=is_spendable(a.group, a.spendable),
                     auto_rate=a.auto_rate,
                     is_liability=a.group in LIABILITY_GROUPS,
+                    credit_owed=owed,
+                    credit_used_percent=percent,
                     balance=balance,
                     base_balance=(balance * a.exchange_rate).quantize(BASE_AMOUNT_QUANTUM),
                     transaction_count=count,

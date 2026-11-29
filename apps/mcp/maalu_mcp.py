@@ -241,6 +241,14 @@ def build_server(client: httpx.AsyncClient, scopes: set[str]) -> MCPServer:
     # ── Reports ──────────────────────────────────────────
 
     @tool("reports:read")
+    async def dashboard_summary(on: date | None = None) -> Any:
+        """The dashboard's figures for the calendar month containing `on` (default today): income,
+        spending, what was kept, the change in spending from the month before, needs and wants,
+        and the 50/30/20 rule. Use it instead of working these out from category totals. Credit
+        used is on each account in `list_accounts`."""
+        return await get("/stats/dashboard-summary", on=on)
+
+    @tool("reports:read")
     async def monthly_income_and_spending(months: int = 6, to: date | None = None) -> Any:
         """Income and expense per calendar month (1 to 24 months), ending with the month of `to`."""
         return await get("/stats/monthly", months=months, to=to)

@@ -191,6 +191,12 @@ class AccountResponse(BaseModel):
     )
     auto_rate: bool = Field(description="Whether the rate is kept at the market rate daily")
     is_liability: bool
+    credit_owed: Decimal | None = Field(
+        description="With a credit limit: what is owed against it, in the account's currency"
+    )
+    credit_used_percent: int | None = Field(
+        description="With a credit limit above zero: `credit_owed` as a whole percent of it"
+    )
     # Computed: opening amount + linked transactions.
     balance: Decimal
     base_balance: Decimal = Field(description="Balance valued in your base currency")

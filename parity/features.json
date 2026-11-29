@@ -1649,6 +1649,7 @@
       "api": [
         "/api/v1/stats/balance-trend",
         "/api/v1/stats/monthly",
+        "/api/v1/stats/dashboard-summary",
         "/api/v1/transactions/categories"
       ]
     },

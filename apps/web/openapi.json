@@ -393,6 +393,30 @@
             "description": "Cards and overdrafts: the most that can be owed, in the account's currency",
             "title": "Credit Limit"
           },
+          "credit_owed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With a credit limit: what is owed against it, in the account's currency",
+            "title": "Credit Owed"
+          },
+          "credit_used_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With a credit limit above zero: `credit_owed` as a whole percent of it",
+            "title": "Credit Used Percent"
+          },
           "currency": {
             "title": "Currency",
             "type": "string"
@@ -495,6 +519,8 @@
           "counts_as_spendable",
           "auto_rate",
           "is_liability",
+          "credit_owed",
+          "credit_used_percent",
           "balance",
           "base_balance",
           "transaction_count",
@@ -3571,6 +3597,95 @@
         "title": "CurrencyList",
         "type": "object"
       },
+      "DashboardSummary": {
+        "description": "The dashboard's figures for one calendar month, in your base currency. Transfers, balance\nadjustments, planned transactions and excluded accounts are not counted.",
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "date_from": {
+            "format": "date",
+            "title": "Date From",
+            "type": "string"
+          },
+          "date_to": {
+            "format": "date",
+            "title": "Date To",
+            "type": "string"
+          },
+          "income": {
+            "title": "Income",
+            "type": "string"
+          },
+          "kept": {
+            "description": "income - spending; negative means overspent",
+            "title": "Kept",
+            "type": "string"
+          },
+          "needs_and_wants": {
+            "description": "Empty when nothing was spent",
+            "items": {
+              "$ref": "#/components/schemas/KindShare"
+            },
+            "title": "Needs And Wants",
+            "type": "array"
+          },
+          "previous_income": {
+            "description": "The whole month before",
+            "title": "Previous Income",
+            "type": "string"
+          },
+          "previous_spending": {
+            "description": "The whole month before",
+            "title": "Previous Spending",
+            "type": "string"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IncomeRule"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when there was no income to compare with"
+          },
+          "spending": {
+            "description": "Less what refunds gave back",
+            "title": "Spending",
+            "type": "string"
+          },
+          "spending_change_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Spending against the month before; null when that was not above zero. A month still running is compared with a whole one.",
+            "title": "Spending Change Percent"
+          }
+        },
+        "required": [
+          "currency",
+          "date_from",
+          "date_to",
+          "income",
+          "spending",
+          "kept",
+          "previous_income",
+          "previous_spending",
+          "spending_change_percent",
+          "needs_and_wants",
+          "rule"
+        ],
+        "title": "DashboardSummary",
+        "type": "object"
+      },
       "EmailStatus": {
         "description": "Whether this server can send email, so Settings can say so instead of letting a switch do\nnothing.",
         "properties": {
@@ -4753,6 +4868,40 @@
         "title": "ImportSkipped",
         "type": "object"
       },
+      "IncomeRule": {
+        "description": "The 50/30/20 rule: at most 50% of income on needs, 30% on wants, at least 20% kept.",
+        "properties": {
+          "income": {
+            "title": "Income",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/RuleRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "unsorted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UnsortedSpending"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Spending not sorted into need or want: lowers what was kept, is not judged"
+          }
+        },
+        "required": [
+          "income",
+          "rows",
+          "unsorted"
+        ],
+        "title": "IncomeRule",
+        "type": "object"
+      },
       "IntervalUnit": {
         "enum": [
           "week",
@@ -4761,6 +4910,42 @@
         ],
         "title": "IntervalUnit",
         "type": "string"
+      },
+      "KindShare": {
+        "properties": {
+          "categories": {
+            "description": "How many categories it covers",
+            "title": "Categories",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "need",
+              "want",
+              "unsorted"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "share_percent": {
+            "description": "Of the spending; a kind at or below zero has none",
+            "title": "Share Percent",
+            "type": "number"
+          },
+          "total": {
+            "description": "Spending in your base currency, refunds taken off",
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "total",
+          "share_percent",
+          "categories"
+        ],
+        "title": "KindShare",
+        "type": "object"
       },
       "LinkCreate": {
         "properties": {
@@ -5710,6 +5895,51 @@
           "scopes"
         ],
         "title": "RoleInfo",
+        "type": "object"
+      },
+      "RuleRow": {
+        "properties": {
+          "amount": {
+            "description": "`save` is income less all spending, so can be negative",
+            "title": "Amount",
+            "type": "string"
+          },
+          "key": {
+            "enum": [
+              "need",
+              "want",
+              "save"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "percent_of_income": {
+            "title": "Percent Of Income",
+            "type": "number"
+          },
+          "status": {
+            "description": "`on`: within the target; `over`: spent past it; `below`: kept less than it",
+            "enum": [
+              "on",
+              "over",
+              "below"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "target_percent": {
+            "title": "Target Percent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "amount",
+          "percent_of_income",
+          "target_percent",
+          "status"
+        ],
+        "title": "RuleRow",
         "type": "object"
       },
       "SalaryRuleCreate": {
@@ -8782,6 +9012,24 @@
           "count"
         ],
         "title": "UnreadCount",
+        "type": "object"
+      },
+      "UnsortedSpending": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "percent_of_income": {
+            "title": "Percent Of Income",
+            "type": "number"
+          }
+        },
+        "required": [
+          "amount",
+          "percent_of_income"
+        ],
+        "title": "UnsortedSpending",
         "type": "object"
       },
       "UserCreate": {
@@ -14298,6 +14546,64 @@
           }
         ],
         "summary": "Balance Trend",
+        "tags": [
+          "stats"
+        ]
+      }
+    },
+    "/api/v1/stats/dashboard-summary": {
+      "get": {
+        "description": "A month's income, spending and what was kept, how spending moved from the month before, its\nneeds and wants, and the 50/30/20 rule.",
+        "operationId": "dashboard_summary_api_v1_stats_dashboard_summary_get",
+        "parameters": [
+          {
+            "description": "Any day in the month; default today",
+            "in": "query",
+            "name": "on",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Any day in the month; default today",
+              "title": "On"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Dashboard Summary",
         "tags": [
           "stats"
         ]
