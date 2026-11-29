@@ -1,4 +1,3 @@
-import calendar
 import math
 import uuid
 from collections import Counter
@@ -9,6 +8,12 @@ from sqlalchemy import case, func, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.allocation import allocate_base
+from app.budget_period import (
+    period_bounds,
+    period_label,
+    period_start,
+    previous_period_start,
+)
 from app.enums import ADJUSTMENT_LABEL, CardKind, CategoryKind, PaymentMethod, TransactionType
 from app.export import EXPORT_LIMIT, build_workbook
 from app.models import (
@@ -41,6 +46,7 @@ from app.schemas import (
 )
 from app.services import notification
 from app.services.account import AccountCurrencyMismatchError, AccountNotFoundError
+from app.services.budget import start_day_for
 from app.services.category import CategoryService, normalize_name
 from app.services.errors import TransactionNotPlannedError, TransactionRuleError
 from app.services.group import GroupService
@@ -82,10 +88,6 @@ def _not_applicable(t: Transaction, data: BulkUpdate) -> str:
 
 DEFAULT_MONTHS = 12
 MAX_MONTHS = 36
-
-
-def _month_end(on: date) -> date:
-    return date(on.year, on.month, calendar.monthrange(on.year, on.month)[1])
 
 
 def _shift_months(on: date, months: int) -> date:
@@ -1120,7 +1122,12 @@ class TransactionService:
         return {pid: (name, color, kind) for pid, name, color, kind in found.all()}
 
     async def _category_buckets(
-        self, conditions: list, ids: set[uuid.UUID] | None, *, monthly: bool
+        self,
+        conditions: list,
+        ids: set[uuid.UUID] | None,
+        *,
+        monthly: bool,
+        start_day: int = 1,
     ) -> dict[tuple[TransactionType, uuid.UUID, str | None], list]:
         """What each category came to, per kind, as `[category, total, count]`. Plain transactions
         count under their own category; a split transaction counts under each of its items'
@@ -1133,13 +1140,11 @@ class TransactionService:
         def add(
             kind: TransactionType, category: Category, amount: Decimal, count: int, on: date
         ) -> None:
-            bucket = f"{on.year:04d}-{on.month:02d}" if monthly else None
+            bucket = period_label(on, start_day) if monthly else None
             entry = totals.setdefault((kind, category.id, bucket), [category, Decimal(0), 0])
             entry[1] += amount
             entry[2] += count
 
-        year = func.extract("year", Transaction.transaction_date)
-        month = func.extract("month", Transaction.transaction_date)
         columns = [
             Transaction.type,
             Transaction.is_refund(),
@@ -1149,8 +1154,17 @@ class TransactionService:
         ]
         grouping = [Transaction.type, Transaction.is_refund(), Category.id]
         if monthly:
-            columns += [year, month]
-            grouping += [year, month]
+            # a period that starts mid-month needs the day; a calendar month does not
+            when_by = (
+                [
+                    func.extract("year", Transaction.transaction_date),
+                    func.extract("month", Transaction.transaction_date),
+                ]
+                if start_day == 1
+                else [Transaction.transaction_date]
+            )
+            columns += when_by
+            grouping += when_by
         plain = (
             select(*columns)
             .join(Category, Category.id == Transaction.category_id)
@@ -1158,7 +1172,10 @@ class TransactionService:
             .group_by(*grouping)
         )
         for kind, is_refund, category, total, count, *when in (await self.db.execute(plain)).all():
-            on = date(int(when[0]), int(when[1]), 1) if when else date.min
+            if len(when) == 2:
+                on = date(int(when[0]), int(when[1]), 1)
+            else:
+                on = when[0] if when else date.min
             amount = Decimal(str(total or 0))
             if is_refund:
                 add(TransactionType.EXPENSE, category, -amount, count, on)
@@ -1192,6 +1209,7 @@ class TransactionService:
         account_id: uuid.UUID | None = None,
         date_from: date | None = None,
         date_to: date | None = None,
+        periods: bool = False,
     ) -> CategoryMonths:
         """Income and expense per category for each calendar month (base currency), the same
         numbers as `category_totals_for_user` split by month: transfers and balance adjustments are
@@ -1199,11 +1217,22 @@ class TransactionService:
         spending. With no dates it is the last 12 months, this one included. Every month in the
         range is listed even when nothing happened in it, so each category's `amounts` lines up
         with `months`."""
-        today = date.today()
-        date_to = date_to or _month_end(today)
-        date_from = date_from or _shift_months(date_to.replace(day=1), -(DEFAULT_MONTHS - 1))
-        months = _months_between(date_from, date_to)
-        if len(months) > MAX_MONTHS:
+        day = await start_day_for(self.db, user_id) if periods else 1
+        date_to = date_to or period_bounds(date.today(), day)[1]
+        if date_from is None:
+            date_from = period_start(date_to, day)
+            for _ in range(DEFAULT_MONTHS - 1):
+                date_from = previous_period_start(date_from, day)
+        asked = len(_months_between(date_from, date_to))
+        if periods:  # whole periods, so the first and last columns are not partial
+            date_to = period_bounds(date_to, day)[1]
+            date_from = period_start(date_from, day)
+        first, last = (
+            date.fromisoformat(f"{period_label(d, day)}-01") for d in (date_from, date_to)
+        )
+        months = _months_between(first, last)
+        # widening to whole periods can add one: 36 months asked for, or 36 periods, both pass
+        if min(asked, len(months)) > MAX_MONTHS:
             raise TransactionRuleError(f"Choose at most {MAX_MONTHS} months")
         conditions = await self._build_conditions(
             user_id,
@@ -1217,7 +1246,7 @@ class TransactionService:
             date_to=date_to,
         )
         conditions = [*conditions, Transaction.reported(include_excluded_accounts=bool(account_id))]
-        buckets = await self._category_buckets(conditions, None, monthly=True)
+        buckets = await self._category_buckets(conditions, None, monthly=True, start_day=day)
 
         position = {m: i for i, m in enumerate(months)}
         grid: dict[tuple[TransactionType, uuid.UUID], tuple[Category, list[Decimal]]] = {}

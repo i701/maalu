@@ -147,3 +147,63 @@ async def test_balance_trend_with_no_accounts_is_zero(client: AsyncClient, auth)
         await client.get(f"{STATS}/balance-trend", params={"from": day, "to": day}, headers=auth)
     ).json()["points"][0]
     assert point["total"] == "0.0000"
+
+
+async def test_periods_follow_the_start_day(client: AsyncClient, auth):
+    res = await client.patch("/api/v1/budget", json={"period_start_day": 25}, headers=auth)
+    assert res.status_code == 200, res.text
+    await money(client, auth, "income", "1000", date(2027, 1, 1))  # December's pay, late
+    await money(client, auth, "expense", "10", date(2026, 12, 25))  # first day
+    await money(client, auth, "expense", "20", date(2027, 1, 24))  # last day
+    await money(client, auth, "expense", "40", date(2026, 12, 24))  # the period before
+
+    params = {"months": 2, "to": "2027-01-10", "periods": True}
+    months = (await client.get(f"{STATS}/monthly", params=params, headers=auth)).json()["months"]
+    assert [(m["month"], m["date_from"], m["date_to"]) for m in months] == [
+        ("2026-12", "2026-11-25", "2026-12-24"),
+        ("2027-01", "2026-12-25", "2027-01-24"),
+    ]
+    assert [(m["income"], m["expense"]) for m in months] == [
+        ("0.0000", "40.0000"),
+        ("1000.0000", "30.0000"),
+    ]
+
+    grid = (
+        await client.get(
+            f"{TX}/categories/monthly",
+            params={"date_from": "2026-12-01", "date_to": "2027-01-10", "periods": True},
+            headers=auth,
+        )
+    ).json()
+    assert grid["months"] == ["2026-12", "2027-01"]
+    assert {r["type"]: r["amounts"] for r in grid["categories"]} == {
+        "expense": ["40.0000", "30.0000"],
+        "income": ["0.0000", "1000.0000"],
+    }
+
+    summary = (
+        await client.get(f"{STATS}/dashboard-summary", params={"on": "2027-01-10"}, headers=auth)
+    ).json()
+    assert (summary["date_from"], summary["date_to"]) == ("2026-12-25", "2027-01-24")
+    assert (summary["spending"], summary["previous_spending"]) == ("30.0000", "40.0000")
+
+    # without the flag it stays on calendar months (the mobile apps rely on this)
+    plain = (
+        await client.get(f"{STATS}/monthly", params=params | {"periods": False}, headers=auth)
+    ).json()
+    assert plain["months"][-1]["date_from"] == "2027-01-01"
+
+
+async def test_period_columns_default_to_twelve_and_allow_thirty_six(client: AsyncClient, auth):
+    await client.patch("/api/v1/budget", json={"period_start_day": 25}, headers=auth)
+
+    async def columns(**params):
+        url = f"{TX}/categories/monthly"
+        res = await client.get(url, params={"periods": True, **params}, headers=auth)
+        return res.status_code, len(res.json().get("months", []))
+
+    assert await columns() == (200, 12)
+    # 36 calendar months widen to 37 periods; 36 whole periods span 37 calendar months
+    assert await columns(date_from="2024-01-01", date_to="2026-12-31") == (200, 37)
+    assert await columns(date_from="2023-12-25", date_to="2026-12-24") == (200, 36)
+    assert (await columns(date_from="2023-11-25", date_to="2026-12-24"))[0] == 422

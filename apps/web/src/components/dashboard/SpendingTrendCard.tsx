@@ -6,8 +6,9 @@ import Typography from "@mui/material/Typography";
 import { memo, useMemo, useState } from "react";
 import { formatMoney } from "#/lib/format";
 import { MORPH_TRANSITION, morph } from "#/lib/shape";
+import { periodTitle } from "#/lib/period";
 import { coloredStack, lastMonths, monthColumn, monthTitle } from "#/lib/trends";
-import type { CategoryMonths } from "#/types/api";
+import type { CategoryMonths, MonthlyPoint } from "#/types/api";
 import ChartCard from "../charts/ChartCard";
 import StackedColumns from "../charts/StackedColumns";
 import Figure from "../Figure";
@@ -70,7 +71,14 @@ function SeriesChip({
  * the span, 6 or 12 months of columns, and a chip for each category. Hover a column for its month;
  * press a chip to follow one category through them, and the figure becomes that category's.
  */
-const SpendingTrendCard = memo(function SpendingTrendCard({ data }: { data: CategoryMonths }) {
+const SpendingTrendCard = memo(function SpendingTrendCard({
+	data,
+	periods,
+}: {
+	data: CategoryMonths;
+	/** the dates behind each month, so a column can say which days it covers */
+	periods: MonthlyPoint[];
+}) {
 	const [count, setCount] = useState<Count>(6);
 	const [held, setHeld] = useState<string | null>(null);
 	const span = useMemo(() => lastMonths(data, count), [data, count]);
@@ -83,7 +91,14 @@ const SpendingTrendCard = memo(function SpendingTrendCard({ data }: { data: Cate
 		[span],
 	);
 	const labels = useMemo(() => span.months.map(monthColumn), [span.months]);
-	const titles = useMemo(() => span.months.map(monthTitle), [span.months]);
+	const titles = useMemo(
+		() =>
+			span.months.map((month) => {
+				const period = periods.find((p) => p.month === month);
+				return period ? periodTitle(period) : monthTitle(month);
+			}),
+		[span.months, periods],
+	);
 	const money = (v: number) => formatMoney(String(v), span.currency);
 	const followed = stack.find((s) => s.name === held);
 	const amount = sum((followed ? [followed] : stack).flatMap((s) => s.values));

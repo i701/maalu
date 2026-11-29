@@ -57,7 +57,7 @@ export default function BudgetSettingsDialog({
 						name="period_start_day"
 						select
 						label="A period starts on day"
-						helperText="Day 1 means calendar months. Pick another day to line periods up with your pay."
+						helperText="Day 1 means calendar months. Pick another day to line periods up with your pay. The budget and the dashboard both follow it."
 					>
 						{DAYS.map((d) => (
 							<MenuItem key={d} value={d}>

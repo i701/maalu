@@ -3598,7 +3598,7 @@
         "type": "object"
       },
       "DashboardSummary": {
-        "description": "The dashboard's figures for one calendar month, in your base currency. Transfers, balance\nadjustments, planned transactions and excluded accounts are not counted.",
+        "description": "The dashboard's figures for one budget period (a calendar month with start day 1), in your\nbase currency. Transfers, balance adjustments, planned transactions and excluded accounts are\nnot counted.",
         "properties": {
           "currency": {
             "title": "Currency",
@@ -3632,12 +3632,12 @@
             "type": "array"
           },
           "previous_income": {
-            "description": "The whole month before",
+            "description": "The whole period before",
             "title": "Previous Income",
             "type": "string"
           },
           "previous_spending": {
-            "description": "The whole month before",
+            "description": "The whole period before",
             "title": "Previous Spending",
             "type": "string"
           },
@@ -3666,7 +3666,7 @@
                 "type": "null"
               }
             ],
-            "description": "Spending against the month before; null when that was not above zero. A month still running is compared with a whole one.",
+            "description": "Spending against the period before; null when that was not above zero. A period still running is compared with a whole one.",
             "title": "Spending Change Percent"
           }
         },
@@ -5070,6 +5070,18 @@
       },
       "MonthlyPoint": {
         "properties": {
+          "date_from": {
+            "description": "First day counted",
+            "format": "date",
+            "title": "Date From",
+            "type": "string"
+          },
+          "date_to": {
+            "description": "Last day counted",
+            "format": "date",
+            "title": "Date To",
+            "type": "string"
+          },
           "expense": {
             "title": "Expense",
             "type": "string"
@@ -5079,13 +5091,15 @@
             "type": "string"
           },
           "month": {
-            "description": "YYYY-MM",
+            "description": "YYYY-MM; for a period, the month most of it falls in (25 Dec to 24 Jan is January)",
             "title": "Month",
             "type": "string"
           }
         },
         "required": [
           "month",
+          "date_from",
+          "date_to",
           "income",
           "expense"
         ],
@@ -5093,7 +5107,7 @@
         "type": "object"
       },
       "MonthlyResponse": {
-        "description": "Income and expense per calendar month in your base currency, oldest first. Transfers are\nnot counted.",
+        "description": "Income and expense per month (or budget period) in your base currency, oldest first.\nTransfers are not counted.",
         "properties": {
           "currency": {
             "title": "Currency",
@@ -14553,11 +14567,11 @@
     },
     "/api/v1/stats/dashboard-summary": {
       "get": {
-        "description": "A month's income, spending and what was kept, how spending moved from the month before, its\nneeds and wants, and the 50/30/20 rule.",
+        "description": "A budget period's income, spending and what was kept, how spending moved from the period\nbefore, its needs and wants, and the 50/30/20 rule.",
         "operationId": "dashboard_summary_api_v1_stats_dashboard_summary_get",
         "parameters": [
           {
-            "description": "Any day in the month; default today",
+            "description": "Any day in the period; default today",
             "in": "query",
             "name": "on",
             "required": false,
@@ -14571,7 +14585,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Any day in the month; default today",
+              "description": "Any day in the period; default today",
               "title": "On"
             }
           }
@@ -14611,7 +14625,7 @@
     },
     "/api/v1/stats/monthly": {
       "get": {
-        "description": "Income and expense per calendar month, ending with the month of `to`.",
+        "description": "Income and expense per calendar month (or budget period), ending with the one `to` is in.",
         "operationId": "monthly_api_v1_stats_monthly_get",
         "parameters": [
           {
@@ -14645,6 +14659,18 @@
               ],
               "description": "Last month ends here; default today",
               "title": "To"
+            }
+          },
+          {
+            "description": "Group by your budget period instead of the calendar month",
+            "in": "query",
+            "name": "periods",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Group by your budget period instead of the calendar month",
+              "title": "Periods",
+              "type": "boolean"
             }
           }
         ],
@@ -16861,6 +16887,18 @@
               ],
               "description": "Inclusive, YYYY-MM-DD. Default: the end of this month",
               "title": "Date To"
+            }
+          },
+          {
+            "description": "Group by your budget period instead of the calendar month; the dates are widened to whole periods",
+            "in": "query",
+            "name": "periods",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Group by your budget period instead of the calendar month; the dates are widened to whole periods",
+              "title": "Periods",
+              "type": "boolean"
             }
           }
         ],

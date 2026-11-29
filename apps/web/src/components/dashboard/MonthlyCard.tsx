@@ -6,6 +6,7 @@ import { memo, useMemo, useState } from "react";
 import { lastMonths, netRows, RANGES, type Range } from "#/lib/cash-flow";
 import { monthLabel } from "#/lib/dashboard";
 import { formatMoney } from "#/lib/format";
+import { periodTitle } from "#/lib/period";
 import type { MonthlyStats } from "#/types/api";
 import AreaChart from "../charts/AreaChart";
 import ChartCard from "../charts/ChartCard";
@@ -22,6 +23,10 @@ const OVERSPENT = { name: "Overspent", color: "var(--chart-expense)" };
  * overspent each month (income less expenses). One range switch drives both. */
 const MonthlyCard = memo(function MonthlyCard({ stats }: { stats: MonthlyStats }) {
 	const { currency } = stats;
+	const titles = useMemo(
+		() => new Map(stats.months.map((m) => [m.month, periodTitle(m)])),
+		[stats.months],
+	);
 	const [range, setRange] = useState<Range>(6);
 	const months = useMemo(() => lastMonths(stats.months, range), [stats.months, range]);
 	const rows = useMemo(() => netRows(months), [months]);
@@ -29,26 +34,26 @@ const MonthlyCard = memo(function MonthlyCard({ stats }: { stats: MonthlyStats }
 		() =>
 			rows.map((r) => ({
 				label: monthLabel(`${r.month}-01`, true),
-				title: monthLabel(`${r.month}-01`),
+				title: titles.get(r.month) ?? r.month,
 				a: r.income,
 				b: Math.max(0, r.expense), // refunds can take a month below zero
 			})),
-		[rows],
+		[rows, titles],
 	);
 	const netGroups = useMemo(
 		() =>
 			rows.map((r) => ({
 				label: monthLabel(`${r.month}-01`, true),
-				title: monthLabel(`${r.month}-01`),
+				title: titles.get(r.month) ?? r.month,
 				value: r.net,
 				income: r.income,
 				expense: r.expense,
 			})),
-		[rows],
+		[rows, titles],
 	);
 	const running = useMemo(
-		() => rows.map((r) => ({ label: monthLabel(`${r.month}-01`), value: r.running })),
-		[rows],
+		() => rows.map((r) => ({ label: titles.get(r.month) ?? r.month, value: r.running })),
+		[rows, titles],
 	);
 	const table = useMemo(
 		() => ({
@@ -56,14 +61,14 @@ const MonthlyCard = memo(function MonthlyCard({ stats }: { stats: MonthlyStats }
 			rows: rows
 				.toReversed()
 				.map((r) => [
-					monthLabel(`${r.month}-01`),
+					titles.get(r.month) ?? r.month,
 					formatMoney(String(r.income), currency),
 					formatMoney(String(r.expense), currency),
 					formatMoney(r.netText, currency),
 					formatMoney(r.runningText, currency),
 				]),
 		}),
-		[rows, currency],
+		[rows, currency, titles],
 	);
 	const format = (v: number) => formatMoney(String(v), currency);
 

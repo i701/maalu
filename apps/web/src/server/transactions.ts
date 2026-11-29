@@ -212,11 +212,12 @@ export const getCategoryMonthsFn = createServerFn({ method: "GET" })
 			date_from: z.iso.date().optional(),
 			date_to: z.iso.date().optional(),
 			account_id: z.uuid().optional(),
+			periods: z.boolean().optional(),
 		}),
 	)
 	.handler(async ({ data }) =>
 		apiRequest<CategoryMonths>("/transactions/categories/monthly", {
-			query: data,
+			query: { ...data, periods: data.periods ? "true" : undefined },
 		}),
 	);
 

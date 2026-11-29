@@ -5,6 +5,7 @@ from decimal import Decimal
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.budget_period import period_bounds, period_label
 from app.enums import LIABILITY_GROUPS, TransactionType
 from app.models import Account, BalanceSnapshot, Transaction, User
 from app.schemas.stats import (
@@ -17,6 +18,7 @@ from app.schemas.stats import (
     NetWorthDrivers,
 )
 from app.services import snapshot as snapshots
+from app.services.budget import start_day_for
 from app.services.money import BASE_AMOUNT_QUANTUM
 from app.services.snapshot import SnapshotService, _as_date
 
@@ -41,12 +43,6 @@ class StatsRangeError(Exception):
     """A date range that is backwards or too long. The message is safe to show."""
 
 
-def _month_start(year: int, month: int, back: int) -> date:
-    """The first day of the month `back` months before year-month."""
-    index = year * 12 + (month - 1) - back
-    return date(index // 12, index % 12 + 1, 1)
-
-
 class StatsService:
     def __init__(self, db: AsyncSession) -> None:
         self.db = db
@@ -56,9 +52,14 @@ class StatsService:
         assert user is not None
         return user.base_currency
 
-    async def monthly(self, user_id: uuid.UUID, months: int, to: date) -> MonthlyResponse:
-        first = _month_start(to.year, to.month, months - 1)
-        end = _month_start(to.year, to.month, -1) - timedelta(days=1)
+    async def monthly(
+        self, user_id: uuid.UUID, months: int, to: date, *, periods: bool = False
+    ) -> MonthlyResponse:
+        day = await start_day_for(self.db, user_id) if periods else 1
+        spans = [period_bounds(to, day)]
+        while len(spans) < months:
+            spans.insert(0, period_bounds(spans[0][0] - timedelta(days=1), day))
+        first, end = spans[0][0], spans[-1][1]
         stmt = (
             select(
                 Transaction.transaction_date,
@@ -80,8 +81,8 @@ class StatsService:
             )
         )
         sums: dict[str, dict[TransactionType, Decimal]] = {}
-        for day, kind, is_refund, total in (await self.db.execute(stmt)).all():
-            bucket = sums.setdefault(f"{day.year:04d}-{day.month:02d}", {})
+        for on, kind, is_refund, total in (await self.db.execute(stmt)).all():
+            bucket = sums.setdefault(period_label(on, day), {})
             amount = Decimal(str(total or 0))
             # A refund is money back for spending, not income: it takes away from expense.
             if is_refund:
@@ -89,13 +90,14 @@ class StatsService:
             bucket[kind] = bucket.get(kind, ZERO) + amount
 
         points = []
-        for back in range(months - 1, -1, -1):
-            start = _month_start(to.year, to.month, back)
-            key = f"{start.year:04d}-{start.month:02d}"
+        for start, last in spans:
+            key = period_label(start, day)
             got = sums.get(key, {})
             points.append(
                 MonthlyPoint(
                     month=key,
+                    date_from=start,
+                    date_to=last,
                     income=got.get(TransactionType.INCOME, ZERO).quantize(BASE_AMOUNT_QUANTUM),
                     expense=got.get(TransactionType.EXPENSE, ZERO).quantize(BASE_AMOUNT_QUANTUM),
                 )

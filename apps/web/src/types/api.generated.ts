@@ -1582,8 +1582,8 @@ export interface paths {
         };
         /**
          * Dashboard Summary
-         * @description A month's income, spending and what was kept, how spending moved from the month before, its
-         *     needs and wants, and the 50/30/20 rule.
+         * @description A budget period's income, spending and what was kept, how spending moved from the period
+         *     before, its needs and wants, and the 50/30/20 rule.
          */
         get: operations["dashboard_summary_api_v1_stats_dashboard_summary_get"];
         put?: never;
@@ -1603,7 +1603,7 @@ export interface paths {
         };
         /**
          * Monthly
-         * @description Income and expense per calendar month, ending with the month of `to`.
+         * @description Income and expense per calendar month (or budget period), ending with the one `to` is in.
          */
         get: operations["monthly_api_v1_stats_monthly_get"];
         put?: never;
@@ -4182,8 +4182,9 @@ export interface components {
         };
         /**
          * DashboardSummary
-         * @description The dashboard's figures for one calendar month, in your base currency. Transfers, balance
-         *     adjustments, planned transactions and excluded accounts are not counted.
+         * @description The dashboard's figures for one budget period (a calendar month with start day 1), in your
+         *     base currency. Transfers, balance adjustments, planned transactions and excluded accounts are
+         *     not counted.
          */
         DashboardSummary: {
             /** Currency */
@@ -4212,12 +4213,12 @@ export interface components {
             needs_and_wants: components["schemas"]["KindShare"][];
             /**
              * Previous Income
-             * @description The whole month before
+             * @description The whole period before
              */
             previous_income: string;
             /**
              * Previous Spending
-             * @description The whole month before
+             * @description The whole period before
              */
             previous_spending: string;
             /** @description Null when there was no income to compare with */
@@ -4229,7 +4230,7 @@ export interface components {
             spending: string;
             /**
              * Spending Change Percent
-             * @description Spending against the month before; null when that was not above zero. A month still running is compared with a whole one.
+             * @description Spending against the period before; null when that was not above zero. A period still running is compared with a whole one.
              */
             spending_change_percent: number | null;
         };
@@ -4813,20 +4814,32 @@ export interface components {
         };
         /** MonthlyPoint */
         MonthlyPoint: {
+            /**
+             * Date From
+             * Format: date
+             * @description First day counted
+             */
+            date_from: string;
+            /**
+             * Date To
+             * Format: date
+             * @description Last day counted
+             */
+            date_to: string;
             /** Expense */
             expense: string;
             /** Income */
             income: string;
             /**
              * Month
-             * @description YYYY-MM
+             * @description YYYY-MM; for a period, the month most of it falls in (25 Dec to 24 Jan is January)
              */
             month: string;
         };
         /**
          * MonthlyResponse
-         * @description Income and expense per calendar month in your base currency, oldest first. Transfers are
-         *     not counted.
+         * @description Income and expense per month (or budget period) in your base currency, oldest first.
+         *     Transfers are not counted.
          */
         MonthlyResponse: {
             /** Currency */
@@ -9697,7 +9710,7 @@ export interface operations {
     dashboard_summary_api_v1_stats_dashboard_summary_get: {
         parameters: {
             query?: {
-                /** @description Any day in the month; default today */
+                /** @description Any day in the period; default today */
                 on?: string | null;
             };
             header?: never;
@@ -9733,6 +9746,8 @@ export interface operations {
                 months?: number;
                 /** @description Last month ends here; default today */
                 to?: string | null;
+                /** @description Group by your budget period instead of the calendar month */
+                periods?: boolean;
             };
             header?: never;
             path?: never;
@@ -10742,6 +10757,8 @@ export interface operations {
                 date_from?: string | null;
                 /** @description Inclusive, YYYY-MM-DD. Default: the end of this month */
                 date_to?: string | null;
+                /** @description Group by your budget period instead of the calendar month; the dates are widened to whole periods */
+                periods?: boolean;
             };
             header?: never;
             path?: never;

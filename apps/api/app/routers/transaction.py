@@ -393,13 +393,24 @@ async def category_months(
     date_to: Annotated[
         date | None, Query(description="Inclusive, YYYY-MM-DD. Default: the end of this month")
     ] = None,
+    periods: Annotated[
+        bool,
+        Query(
+            description="Group by your budget period instead of the calendar month; the dates "
+            "are widened to whole periods"
+        ),
+    ] = False,
 ):
     """Income and expense per category for each calendar month in a range (at most 36 months), in
     your base currency: the category totals split by month, for a category-by-month table."""
     _check_dates(date_from, date_to)
     try:
         return await service.category_months_for_user(
-            user_id, account_id=account_id, date_from=date_from, date_to=date_to
+            user_id,
+            account_id=account_id,
+            date_from=date_from,
+            date_to=date_to,
+            periods=periods,
         )
     except TransactionRuleError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc

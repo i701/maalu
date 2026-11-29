@@ -13,12 +13,14 @@ import NumbersCard from "#/components/NumbersCard";
 import UpcomingDaysCard from "#/components/UpcomingDaysCard";
 import InstallCard from "#/components/pwa/InstallCard";
 import PasswordCard from "#/components/PasswordCard";
+import PeriodCard from "#/components/PeriodCard";
 import SessionsCard from "#/components/SessionsCard";
 import TwoFactorSettings from "#/components/TwoFactorSettings";
 import { unwrap } from "#/lib/unwrap";
 import { useAction } from "#/lib/use-action";
 import { getMeFn, updateMeFn } from "#/server/auth";
 import { listAccountsFn } from "#/server/accounts";
+import { getBudgetFn } from "#/server/budget";
 import { listGoalsFn } from "#/server/goals";
 import { listSalaryRulesFn } from "#/server/salary";
 import { getScopeCatalogFn, listApiKeysFn } from "#/server/api-keys";
@@ -29,16 +31,18 @@ import SwitchHint from "#/components/SwitchHint";
 
 export const Route = createFileRoute("/_protected/settings")({
 	loader: async () => {
-		const [me, sessions, rules, accounts, goals, email, apiKeys, catalog] = await Promise.all([
-			getMeFn(),
-			listSessionsFn(),
-			listSalaryRulesFn(),
-			listAccountsFn(),
-			listGoalsFn({ data: {} }),
-			emailStatusFn(),
-			listApiKeysFn(),
-			getScopeCatalogFn(),
-		]);
+		const [me, sessions, rules, accounts, goals, email, apiKeys, catalog, budget] =
+			await Promise.all([
+				getMeFn(),
+				listSessionsFn(),
+				listSalaryRulesFn(),
+				listAccountsFn(),
+				listGoalsFn({ data: {} }),
+				emailStatusFn(),
+				listApiKeysFn(),
+				getScopeCatalogFn(),
+				getBudgetFn({ data: {} }),
+			]);
 		return {
 			me: unwrap(me),
 			sessions: unwrap(sessions),
@@ -48,13 +52,16 @@ export const Route = createFileRoute("/_protected/settings")({
 			email: unwrap(email),
 			apiKeys: unwrap(apiKeys),
 			catalog: unwrap(catalog),
+			// only for the "Your month" card: the rest of the page works without it
+			budget: budget.ok ? budget.data : null,
 		};
 	},
 	component: SettingsPage,
 });
 
 function SettingsPage() {
-	const { me, sessions, rules, accounts, goals, email, apiKeys, catalog } = Route.useLoaderData();
+	const { me, sessions, rules, accounts, goals, email, apiKeys, catalog, budget } =
+		Route.useLoaderData();
 	const { run, pending, error } = useAction();
 	const notify = useNotify();
 
@@ -85,6 +92,7 @@ function SettingsPage() {
 						</SwitchHint>
 					</CardContent>
 				</Card>
+				{budget && <PeriodCard budget={budget} />}
 				<SalaryRulesCard
 					rules={rules}
 					accounts={accounts}

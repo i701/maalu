@@ -1654,6 +1654,33 @@
       ]
     },
     {
+      "id": "dashboard-periods",
+      "area": "reports",
+      "name": "Dashboard by budget period or custom range",
+      "summary": "The Dashboard steps through periods that start on the chosen day, or shows a custom range of dates; the day can also be changed from Settings.",
+      "web": {
+        "status": "done",
+        "evidence": [
+          "apps/web/src/components/dashboard/PeriodPicker.tsx",
+          "apps/web/src/components/PeriodCard.tsx"
+        ]
+      },
+      "android": {
+        "status": "missing"
+      },
+      "ios": {
+        "status": "missing"
+      },
+      "routes": [
+        "/dashboard",
+        "/settings"
+      ],
+      "api": [
+        "/api/v1/stats/monthly",
+        "/api/v1/transactions/categories/monthly"
+      ]
+    },
+    {
       "id": "user-name",
       "area": "security",
       "name": "Your name",

@@ -135,7 +135,7 @@ function Legend({
 	);
 }
 
-/** What was kept this month, how spending moved against last month, and a donut of the income kept
+/** What was kept, how spending moved against the period before, and a donut of the income kept
  * against spent with the last months beside it. */
 function KeptBlock({
 	kept,
@@ -157,7 +157,7 @@ function KeptBlock({
 		<Box sx={{ minWidth: 0 }}>
 			<Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
 				<Typography variant="body2" sx={{ color: "text.secondary" }}>
-					{Number(kept) >= 0 ? "Kept this month" : "Overspent this month"}
+					{Number(kept) >= 0 ? "Kept" : "Overspent"}
 				</Typography>
 				{rounded !== 0 && (
 					<TonalChip

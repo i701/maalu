@@ -115,6 +115,12 @@ def _status(activity: Decimal, budgeted: Decimal, warn_percent: int) -> BudgetSt
     return "ok"
 
 
+async def start_day_for(db: AsyncSession, user_id: uuid.UUID) -> int:
+    """The day the user's periods start on; 1 (calendar months) when they never chose one."""
+    stmt = select(Budget.period_start_day).where(Budget.user_id == user_id)
+    return await db.scalar(stmt) or 1
+
+
 class BudgetService:
     def __init__(self, db: AsyncSession) -> None:
         self.db = db

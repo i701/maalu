@@ -1,10 +1,10 @@
 import uuid
-from calendar import monthrange
 from datetime import date, timedelta
 from decimal import ROUND_FLOOR, Decimal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.budget_period import period_bounds
 from app.schemas.dashboard import (
     DashboardSummary,
     IncomeRule,
@@ -13,6 +13,7 @@ from app.schemas.dashboard import (
     UnsortedSpending,
 )
 from app.schemas.transaction import CategoryTotal
+from app.services.budget import start_day_for
 from app.services.transaction import TransactionService
 
 # The web draws these from its own copy (apps/web/src/lib/budget-rule.ts): change both.
@@ -84,16 +85,18 @@ def income_rule(categories: list[CategoryTotal]) -> IncomeRule | None:
 
 class DashboardService:
     def __init__(self, db: AsyncSession) -> None:
+        self.db = db
         self.transactions = TransactionService(db)
 
     async def summary(self, user_id: uuid.UUID, on: date) -> DashboardSummary:
-        """The calendar month containing `on`, against the month before."""
-        start = on.replace(day=1)
-        end = on.replace(day=monthrange(on.year, on.month)[1])
-        before_end = start - timedelta(days=1)
+        """The budget period containing `on` (a calendar month with start day 1), against the one
+        before."""
+        day = await start_day_for(self.db, user_id)
+        start, end = period_bounds(on, day)
+        before_start, before_end = period_bounds(start - timedelta(days=1), day)
         now = await self.transactions.totals_for_user(user_id, date_from=start, date_to=end)
         before = await self.transactions.totals_for_user(
-            user_id, date_from=before_end.replace(day=1), date_to=before_end
+            user_id, date_from=before_start, date_to=before_end
         )
         totals = await self.transactions.category_totals_for_user(
             user_id, date_from=start, date_to=end

@@ -45,7 +45,12 @@ const BudgetGoalsCard = memo(function BudgetGoalsCard({
 			}}
 		>
 			<Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 1 }}>
-				<Typography variant="subtitle1">Budget and goals</Typography>
+				<Box>
+					<Typography variant="subtitle1">Budget and goals</Typography>
+					<Typography variant="caption" sx={{ color: "text.secondary" }}>
+						Current period, whichever dates the dashboard shows
+					</Typography>
+				</Box>
 				<RouterButton to="/budget" search={{ on: undefined }} color="inherit" size="small">
 					Open
 				</RouterButton>

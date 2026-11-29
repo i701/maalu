@@ -3,11 +3,20 @@ import { z } from "zod";
 import type { AvailableToSpend, BalanceTrend, MonthlyStats, NetWorthDrivers } from "#/types/api";
 import { apiRequest } from "./api";
 
-/** Income and expense per calendar month, ending with the month containing `to`. */
+/** Income and expense per calendar month, or per budget period with `periods`, ending with the one
+ * containing `to`. */
 export const getMonthlyStatsFn = createServerFn({ method: "GET" })
-	.validator(z.object({ months: z.number().int().min(1).max(24), to: z.iso.date() }))
+	.validator(
+		z.object({
+			months: z.number().int().min(1).max(24),
+			to: z.iso.date(),
+			periods: z.boolean().optional(),
+		}),
+	)
 	.handler(async ({ data }) =>
-		apiRequest<MonthlyStats>("/stats/monthly", { query: { months: data.months, to: data.to } }),
+		apiRequest<MonthlyStats>("/stats/monthly", {
+			query: { ...data, periods: data.periods ? "true" : undefined },
+		}),
 	);
 
 /** What the accounts were worth at the end of each day from `from` to `to`. */

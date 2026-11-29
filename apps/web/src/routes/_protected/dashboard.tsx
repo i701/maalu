@@ -13,6 +13,7 @@ import LatestTransactionsCard from "#/components/dashboard/LatestTransactionsCar
 import MoneyFlowCard from "#/components/dashboard/MoneyFlowCard";
 import MonthlyCard from "#/components/dashboard/MonthlyCard";
 import NeedsWantsCard from "#/components/dashboard/NeedsWantsCard";
+import PeriodPicker from "#/components/dashboard/PeriodPicker";
 import SectionGrid, { type Section } from "#/components/dashboard/SectionGrid";
 import SpendingCard from "#/components/dashboard/SpendingCard";
 import SpendingTrendCard from "#/components/dashboard/SpendingTrendCard";
@@ -21,22 +22,16 @@ import UpcomingSoonCard from "#/components/dashboard/UpcomingSoonCard";
 import PageHeader from "#/components/PageHeader";
 import PageSkeleton from "#/components/PageSkeleton";
 import PendingOverlay from "#/components/PendingOverlay";
-import MonthPicker from "#/components/MonthPicker";
 import IconSymbol from "#/components/Symbol";
 import { creditUsage } from "#/lib/accounts";
 import { CardMorph } from "#/lib/card-morph";
 import { useHiddenSections, useSectionOrder } from "#/lib/dashboard-layout";
-import {
-	DEFAULT_SECTION_ORDER,
-	monthBounds,
-	monthLabel,
-	orderSections,
-	shiftMonth,
-} from "#/lib/dashboard";
-import { sumDecimals } from "#/lib/format";
+import { DEFAULT_SECTION_ORDER, orderSections } from "#/lib/dashboard";
+import { formatDate, sumDecimals } from "#/lib/format";
+import { isUsableRange, spanBefore, spanLabel } from "#/lib/period";
 import { localToday } from "#/lib/planned";
-import { trendBounds } from "#/lib/trends";
 import { unwrap } from "#/lib/unwrap";
+import { defined } from "#/lib/utils";
 import { listAccountsFn } from "#/server/accounts";
 import { getMeFn } from "#/server/auth";
 import { getBudgetFn } from "#/server/budget";
@@ -51,8 +46,11 @@ import {
 } from "#/server/transactions";
 
 const searchSchema = z.object({
-	// Any day in the month to show; leave it out for the current month.
+	// Any day in the budget period to show; leave it out for the current one.
 	on: z.iso.date().optional().catch(undefined),
+	// A custom range of dates instead of a period: both or neither.
+	from: z.iso.date().optional().catch(undefined),
+	to: z.iso.date().optional().catch(undefined),
 });
 
 const today = () => {
@@ -69,48 +67,54 @@ export const Route = createFileRoute("/_protected/dashboard")({
 	loaderDeps: ({ search }) => search,
 	loader: async ({ deps }) => {
 		const now = today();
-		const current = monthBounds(deps.on ?? now);
-		const previous = monthBounds(shiftMonth(current.start, -1));
-		// A month that has not ended yet is shown up to today, so the line doesn't run flat.
-		const trendEnd = current.end > now && current.start <= now ? now : current.end;
-		const range = { date_from: current.start, date_to: current.end };
-
-		const [
-			totals,
-			before,
-			categories,
-			monthly,
-			trend,
-			latest,
-			budget,
-			goals,
-			accounts,
-			available,
-			upcoming,
-			categoryMonths,
-		] = await Promise.all([
-			getTransactionTotalsFn({ data: range }),
-			getTransactionTotalsFn({
-				data: { date_from: previous.start, date_to: previous.end },
-			}),
-			getCategoryTotalsFn({ data: range }),
-			getMonthlyStatsFn({ data: { months: 12, to: current.end } }),
-			getBalanceTrendFn({ data: { from: current.start, to: trendEnd } }),
+		const range =
+			deps.from && deps.to && isUsableRange({ date_from: deps.from, date_to: deps.to })
+				? { date_from: deps.from, date_to: deps.to }
+				: null;
+		// These need no dates, so they start before the periods are known.
+		const undated = Promise.all([
 			listTransactionsFn({ data: { page: 1, pageSize: 10 } }),
 			getBudgetFn({ data: {} }),
 			listGoalsFn({ data: {} }),
 			listAccountsFn(),
 			getAvailableToSpendFn(),
 			listUpcomingWithinSetting(getMeFn()),
-			// a year of spending by category, for the "Spending by month" card (works without it)
-			getCategoryMonthsFn({ data: trendBounds(12, now) }),
 		]);
+		// The API knows where the budget periods fall, so the months come before what uses them.
+		const monthly = unwrap(
+			await getMonthlyStatsFn({
+				data: { months: 12, to: range?.date_to ?? deps.on ?? now, periods: true },
+			}),
+		);
+		const first = defined(monthly.months[0], "the first period");
+		const previous = defined(monthly.months.at(-2), "the period before");
+		const last = defined(monthly.months.at(-1), "this period");
+		const shown = range ?? { date_from: last.date_from, date_to: last.date_to };
+		const compared = range
+			? spanBefore(range)
+			: { date_from: previous.date_from, date_to: previous.date_to };
+		// A period that has not ended yet is shown up to today, so the line doesn't run flat.
+		const trendEnd = shown.date_to > now && shown.date_from <= now ? now : shown.date_to;
+
+		const [totals, before, categories, trend, categoryMonths] = await Promise.all([
+			getTransactionTotalsFn({ data: shown }),
+			getTransactionTotalsFn({ data: compared }),
+			getCategoryTotalsFn({ data: shown }),
+			getBalanceTrendFn({ data: { from: shown.date_from, to: trendEnd } }),
+			// a year of spending by category, for the "Spending by month" card (works without it)
+			getCategoryMonthsFn({
+				data: { date_from: first.date_from, date_to: last.date_to, periods: true },
+			}),
+		]);
+		const [latest, budget, goals, accounts, available, upcoming] = await undated;
 		return {
-			month: current.start,
+			shown,
+			compared,
+			custom: range !== null,
 			totals: unwrap(totals),
 			before: unwrap(before),
 			categories: unwrap(categories),
-			monthly: unwrap(monthly),
+			monthly,
 			trend: unwrap(trend),
 			latest: unwrap(latest).items.slice(0, 5),
 			// planned bills and income, soonest first (the page works without them)
@@ -132,7 +136,9 @@ export const Route = createFileRoute("/_protected/dashboard")({
 
 function DashboardPage() {
 	const {
-		month,
+		shown: span,
+		compared,
+		custom,
 		totals,
 		before,
 		categories,
@@ -156,9 +162,9 @@ function DashboardPage() {
 	const [draftHidden, setDraftHidden] = useState<ReadonlySet<string>>(new Set());
 	const navigate = Route.useNavigate();
 	const goTo = (on: string | undefined) => navigate({ search: { on }, replace: true });
-	const label = monthLabel(month);
-	const previousLabel = monthLabel(shiftMonth(month, -1));
-	const isCurrent = month === monthBounds(today()).start;
+	const label = spanLabel(span, custom);
+	const previousLabel = spanLabel(compared, custom);
+	const isCurrent = !custom && span.date_from <= asOf && asOf <= span.date_to;
 
 	const saved = sumDecimals([totals.income, `-${totals.expense}`]);
 
@@ -189,7 +195,7 @@ function DashboardPage() {
 			id: "balance",
 			label: "Net worth",
 			span: 4,
-			node: <BalanceTrendCard trend={trend} against={monthLabel(month, true)} />,
+			node: <BalanceTrendCard trend={trend} against={formatDate(span.date_from)} />,
 		},
 		{
 			id: "monthly",
@@ -210,7 +216,7 @@ function DashboardPage() {
 						id: "spending-trend",
 						label: "Spending by month",
 						span: 6,
-						node: <SpendingTrendCard data={categoryMonths} />,
+						node: <SpendingTrendCard data={categoryMonths} periods={monthly.months} />,
 					},
 				]
 			: []),
@@ -282,9 +288,17 @@ function DashboardPage() {
 				symbol="grid_view"
 				accent="blue"
 				shape={4}
-				description="Your money this month: what came in, what went out, and what is left to spend."
+				description="Your money this period: what came in, what went out, and what is left to spend."
 				action={
-					<MonthPicker month={month} isCurrent={isCurrent} onChange={goTo}>
+					<PeriodPicker
+						span={span}
+						custom={custom}
+						isCurrent={isCurrent}
+						onPeriod={goTo}
+						onRange={({ date_from, date_to }) =>
+							navigate({ search: { from: date_from, to: date_to }, replace: true })
+						}
+					>
 						<IconButton
 							color="inherit"
 							size="small"
@@ -295,7 +309,7 @@ function DashboardPage() {
 						>
 							<IconSymbol name="tune" size={22} />
 						</IconButton>
-					</MonthPicker>
+					</PeriodPicker>
 				}
 			/>
 

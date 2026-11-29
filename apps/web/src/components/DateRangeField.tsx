@@ -38,7 +38,10 @@ function presets(now = new Date()): { label: string; range: Required<Range> }[] 
 export default function DateRangeField({
 	value,
 	onChange,
+	presets: withPresets = true,
 }: {
+	/** the "This month", "Last month"... chips above the two fields */
+	presets?: boolean;
 	value: Range;
 	onChange: (range: Range) => void;
 }) {
@@ -68,7 +71,7 @@ export default function DateRangeField({
 	return (
 		<Stack spacing={1.5}>
 			<Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
-				{presets().map(({ label, range }) => {
+				{(withPresets ? presets() : []).map(({ label, range }) => {
 					const active = value.from === range.from && value.to === range.to;
 					return (
 						<FilterChip

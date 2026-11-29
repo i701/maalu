@@ -23,9 +23,12 @@ async def monthly(
     service: StatsServiceDep,
     months: Annotated[int, Query(ge=1, le=24, description="How many months to return")] = 6,
     to: Annotated[date | None, Query(description="Last month ends here; default today")] = None,
+    periods: Annotated[
+        bool, Query(description="Group by your budget period instead of the calendar month")
+    ] = False,
 ):
-    """Income and expense per calendar month, ending with the month of `to`."""
-    return await service.monthly(user_id, months, to or date.today())
+    """Income and expense per calendar month (or budget period), ending with the one `to` is in."""
+    return await service.monthly(user_id, months, to or date.today(), periods=periods)
 
 
 @router.get("/balance-trend", response_model=BalanceTrendResponse)
@@ -70,8 +73,8 @@ async def available_to_spend(user_id: CurrentUserId, service: AvailableServiceDe
 async def dashboard_summary(
     user_id: CurrentUserId,
     service: DashboardServiceDep,
-    on: Annotated[date | None, Query(description="Any day in the month; default today")] = None,
+    on: Annotated[date | None, Query(description="Any day in the period; default today")] = None,
 ):
-    """A month's income, spending and what was kept, how spending moved from the month before, its
-    needs and wants, and the 50/30/20 rule."""
+    """A budget period's income, spending and what was kept, how spending moved from the period
+    before, its needs and wants, and the 50/30/20 rule."""
     return await service.summary(user_id, on or date.today())

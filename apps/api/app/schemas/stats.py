@@ -7,14 +7,19 @@ from pydantic import BaseModel, Field
 
 
 class MonthlyPoint(BaseModel):
-    month: str = Field(description="YYYY-MM")
+    month: str = Field(
+        description="YYYY-MM; for a period, the month most of it falls in (25 Dec to 24 Jan is "
+        "January)"
+    )
+    date_from: date = Field(description="First day counted")
+    date_to: date = Field(description="Last day counted")
     income: Decimal
     expense: Decimal
 
 
 class MonthlyResponse(BaseModel):
-    """Income and expense per calendar month in your base currency, oldest first. Transfers are
-    not counted."""
+    """Income and expense per month (or budget period) in your base currency, oldest first.
+    Transfers are not counted."""
 
     currency: str
     months: list[MonthlyPoint]
