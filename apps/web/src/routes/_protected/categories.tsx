@@ -19,7 +19,7 @@ import LimitRing from "#/components/LimitRing";
 import MergeCategoryDialog from "#/components/MergeCategoryDialog";
 import SortKindsDialog from "#/components/SortKindsDialog";
 import MobileCard from "#/components/MobileCard";
-import MonthPicker from "#/components/MonthPicker";
+import PeriodPicker from "#/components/PeriodPicker";
 import PageHeader from "#/components/PageHeader";
 import PendingOverlay from "#/components/PendingOverlay";
 import ResponsiveTable from "#/components/ResponsiveTable";
@@ -31,9 +31,9 @@ import TablePager from "#/components/TablePager";
 import TableToolbar from "#/components/TableToolbar";
 import TonalChip from "#/components/TonalChip";
 import { useLiveSearch } from "#/lib/live-search";
-import { addDays, limitColor, limitFor, limitsOnShow } from "#/lib/budget";
+import { limitColor, limitFor, limitsOnShow } from "#/lib/budget";
 import { categoryAccent, type CategorySpend, spendByCategory } from "#/lib/categories";
-import { monthBounds, monthLabel } from "#/lib/dashboard";
+import { type Span, spanLabel } from "#/lib/period";
 import { formatMoney, sumDecimals } from "#/lib/format";
 import { ACCENT } from "#/lib/m3";
 import { lastPageIfOutOfRange, pageSearch } from "#/lib/pagination";
@@ -42,6 +42,7 @@ import { deleteCategoryFn, listCategoriesFn, listCategoriesPageFn } from "#/serv
 import { kindShares, unsortedCategories } from "#/lib/needs-wants";
 import { localToday } from "#/lib/planned";
 import { getBudgetFn } from "#/server/budget";
+import { findPeriods } from "#/server/periods";
 import { getCategoryTotalsFn } from "#/server/transactions";
 import { type Budget, CATEGORY_KIND_LABELS, type Category } from "#/types/api";
 
@@ -49,22 +50,37 @@ const searchSchema = z.object({
 	...pageSearch,
 	// coerce: the router parses a typed ?q=2026 as a number, which should still be a search
 	q: z.coerce.string().max(100).optional().catch(undefined),
-	// Any day in the month whose spending is shown; leave it out for the current month.
+	// Any day in the budget period whose spending is shown; leave it out for the current one.
 	on: z.iso.date().optional().catch(undefined),
 });
+
+/** What each category spent in the budget period `on` is in, and that period's limits. Null when
+ * the period cannot be had: the page lists the categories without them. */
+async function loadPeriodFigures(on: string) {
+	const period = (await findPeriods(on))?.current;
+	if (!period) return null;
+	const shown = { date_from: period.date_from, date_to: period.date_to };
+	const [totals, budget] = await Promise.all([
+		getCategoryTotalsFn({ data: shown }),
+		// asked for by date, so the limits are for the period on screen whatever the server's clock says
+		getBudgetFn({ data: { on: shown.date_from } }),
+	]);
+	return {
+		shown,
+		totals: totals.ok ? totals.data : null,
+		// the limits, for the ring on a category a limit covers
+		budget: budget.ok ? budget.data : null,
+	};
+}
 
 export const Route = createFileRoute("/_protected/categories")({
 	validateSearch: searchSchema,
 	loaderDeps: ({ search }) => search,
 	loader: async ({ deps }) => {
-		const month = monthBounds(deps.on ?? localToday());
-		const [page, all, totals, budget] = await Promise.all([
+		const [page, all, figures] = await Promise.all([
 			listCategoriesPageFn({ data: deps }),
 			listCategoriesFn(),
-			// what each category spent that month; the page works without it
-			getCategoryTotalsFn({ data: { date_from: month.start, date_to: month.end } }),
-			// the limits for that month, for the ring on a category a limit covers; works without them
-			getBudgetFn({ data: { on: deps.on ? addDays(month.start, 14) : undefined } }),
+			loadPeriodFigures(deps.on ?? localToday()),
 		]);
 		const rows = unwrap(page);
 		const last = lastPageIfOutOfRange({
@@ -78,9 +94,9 @@ export const Route = createFileRoute("/_protected/categories")({
 		return {
 			...rows,
 			all: unwrap(all),
-			month,
-			totals: totals.ok ? totals.data : null,
-			budget: budget.ok ? budget.data : null,
+			shown: figures?.shown ?? null,
+			totals: figures?.totals ?? null,
+			budget: figures?.budget ?? null,
 		};
 	},
 	component: CategoriesPage,
@@ -183,26 +199,14 @@ function CategoryLimit({
 	category,
 	budget,
 	currency,
-	range,
 }: {
 	category: Category;
 	budget: Budget | null;
 	currency: string;
-	/** The calendar month shown */
-	range: { start: string; end: string };
 }) {
 	const limit = budget ? limitFor(budget, category) : null;
 	if (!budget || !limit) return null;
-	// a budget period that starts mid-month is not the month beside it: say which one the ring is for
-	const differs = budget.period.start !== range.start || budget.period.end !== range.end;
-	return (
-		<LimitRing
-			limit={limit}
-			color={limitColor(budget, limit)}
-			currency={currency}
-			period={differs ? budget.period : undefined}
-		/>
-	);
+	return <LimitRing limit={limit} color={limitColor(budget, limit)} currency={currency} />;
 }
 
 /** The same on a phone, as a tag: "Groceries limit 85%" in the limit's colour. */
@@ -224,11 +228,12 @@ const CategoriesTable = memo(function CategoriesTable({
 	onDelete,
 }: {
 	items: Category[];
-	/** Spending by category id for the month shown; null when it could not be loaded */
+	/** Spending by category id for the period shown; null when it could not be loaded */
 	spend: Map<string, CategorySpend> | null;
 	currency: string;
-	range: { start: string; end: string };
-	/** The limits for that month, null when they could not be loaded */
+	/** The period shown; null when it could not be had */
+	range: Span | null;
+	/** The limits for that period, null when they could not be loaded */
 	budget: Budget | null;
 	onRename: (row: Category) => void;
 	onMerge: (row: Category) => void;
@@ -245,7 +250,7 @@ const CategoriesTable = memo(function CategoriesTable({
 				<TableRow>
 					<TableCell>Name</TableCell>
 					<TableCell>Used by</TableCell>
-					{spend && <TableCell align="right">Spent</TableCell>}
+					{spend && range && <TableCell align="right">Spent</TableCell>}
 					{showLimits && <TableCell align="center">Limit</TableCell>}
 					<TableCell align="right" sx={{ width: 140 }} />
 				</TableRow>
@@ -260,7 +265,7 @@ const CategoriesTable = memo(function CategoriesTable({
 							<Usage category={c} />
 						</Box>
 					</TableCell>
-					{spend && (
+					{spend && range && (
 						<TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
 							<CategorySpent
 								category={c}
@@ -272,7 +277,7 @@ const CategoriesTable = memo(function CategoriesTable({
 					)}
 					{showLimits && (
 						<TableCell align="center">
-							<CategoryLimit category={c} budget={budget} currency={currency} range={range} />
+							<CategoryLimit category={c} budget={budget} currency={currency} />
 						</TableCell>
 					)}
 					<TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
@@ -345,7 +350,7 @@ function HeaderActions({
 }
 
 function CategoriesPage() {
-	const { items, total, all, month, totals, budget } = Route.useLoaderData();
+	const { items, total, all, shown, totals, budget } = Route.useLoaderData();
 	const search = useLiveSearch(searchSchema);
 	const navigate = Route.useNavigate();
 	const router = useRouter();
@@ -360,18 +365,19 @@ function CategoriesPage() {
 	const unsorted = unsortedCategories(all).length;
 	const spend = totals ? spendByCategory(totals.categories) : null;
 	const currency = totals?.currency ?? "";
-	const isCurrentMonth = month.start === monthBounds(localToday()).start;
-	const goToMonth = (on: string | undefined) =>
+	const today = localToday();
+	const isCurrent = shown !== null && shown.date_from <= today && today <= shown.date_to;
+	const goToPeriod = (on: string | undefined) =>
 		navigate({ search: (p) => ({ ...p, page: 1, on }), replace: true });
 	const stats = [{ symbol: "category", label: plural(total, "category", "categories") }];
-	if (totals) {
+	if (totals && shown) {
 		const spent = sumDecimals(
 			totals.categories.filter((c) => c.type === "expense").map((c) => c.total),
 		);
 		if (Number(spent) > 0) {
 			stats.push({
 				symbol: "category",
-				label: `${formatMoney(spent, currency)} spent in ${monthLabel(month.start)}`,
+				label: `${formatMoney(spent, currency)} spent in ${spanLabel(shown)}`,
 			});
 			const notSorted = kindShares(totals.categories)?.find((s) => s.kind === "unsorted");
 			if (notSorted && notSorted.share > 0)
@@ -396,7 +402,7 @@ function CategoriesPage() {
 				description="What your money is for. Rename or merge them to keep things tidy."
 				action={
 					<Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", alignItems: "center" }}>
-						<MonthPicker month={month.start} isCurrent={isCurrentMonth} onChange={goToMonth} />
+						{shown && <PeriodPicker span={shown} isCurrent={isCurrent} onPeriod={goToPeriod} />}
 						<HeaderActions
 							unsorted={unsorted}
 							canSort={all.some((c) => !c.is_salary)}
@@ -448,7 +454,7 @@ function CategoriesPage() {
 							items={items}
 							spend={spend}
 							currency={currency}
-							range={{ start: month.start, end: month.end }}
+							range={shown}
 							budget={budget}
 							onRename={setEditing}
 							onMerge={setMerging}

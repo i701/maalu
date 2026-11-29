@@ -29,4 +29,12 @@ test("the dashboard follows the start day, and takes a custom range", async ({ p
 	await expect(page.getByRole("button", { name: /1 Feb 2026 – 10 Feb 2026/ })).toBeVisible();
 	await page.getByRole("button", { name: "Current period" }).click();
 	await expect(page.getByRole("button", { name: "Previous period" })).toBeVisible();
+
+	// the other screens use the same periods
+	await open(page, "/categories?on=2026-01-10");
+	await expect(page.getByText("25 Dec – 24 Jan", { exact: true })).toBeVisible();
+	await open(page, "/trends?months=6");
+	await expect(page.getByRole("heading", { name: "Trends" })).toBeVisible();
+	await open(page, "/compare");
+	await expect(page.getByText(/Now: .* · Before: /)).toContainText("25 ");
 });

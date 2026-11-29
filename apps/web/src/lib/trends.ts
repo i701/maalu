@@ -1,20 +1,10 @@
 import type { CategoryMonthRow, CategoryMonths } from "#/types/api";
 import { ACCENT_NAMES, categoryAccent } from "./categories";
-import { monthBounds, shiftMonth } from "./dashboard";
 import { sumDecimals } from "./format";
 
 /** How many months the table can span. */
 export const TREND_RANGES = [6, 12, 24] as const;
 export type TrendRange = (typeof TREND_RANGES)[number];
-
-/** The first and last day to ask for so that the table ends with the month `today` is in and spans
- * `months` months. */
-export function trendBounds(months: number, today: string): { date_from: string; date_to: string } {
-	return {
-		date_from: shiftMonth(today, -(months - 1)),
-		date_to: monthBounds(today).end,
-	};
-}
 
 /** "Mar 26" for "2026-03": short enough for a narrow column, with the year so a long range reads. */
 export function monthColumn(month: string): string {

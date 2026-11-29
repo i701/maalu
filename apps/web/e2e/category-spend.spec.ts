@@ -65,7 +65,7 @@ test("the Categories page shows what each category spent this month, a parent wi
 
 	// another month has nothing spent
 	await open(page, "/categories");
-	await page.getByRole("button", { name: "Previous month" }).click();
+	await page.getByRole("button", { name: "Previous period" }).click();
 	await expect(row("Rent")).not.toContainText("3,000.00");
 	await expect(row("Rent").getByLabel("Nothing spent")).toBeVisible();
 });

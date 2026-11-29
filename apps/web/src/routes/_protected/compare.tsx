@@ -27,6 +27,7 @@ import { formatMoney } from "#/lib/format";
 import { compareKinds } from "#/lib/needs-wants";
 import { localToday } from "#/lib/planned";
 import { unwrap } from "#/lib/unwrap";
+import { requirePeriods } from "#/server/periods";
 import { getCategoryTotalsFn } from "#/server/transactions";
 
 const CUSTOM_FIELDS = {
@@ -64,10 +65,19 @@ export const Route = createFileRoute("/_protected/compare")({
 	loaderDeps: ({ search }) => ({ preset: search.preset ?? DEFAULT_PRESET, ...toCustom(search) }),
 	loader: async ({ deps }) => {
 		const { preset, ...custom } = deps;
+		const today = localToday();
 		const periods =
 			preset === "custom"
-				? periodsFor("custom", localToday(), custom)
-				: periodsFor(preset, localToday());
+				? periodsFor("custom", today, custom)
+				: periodsFor(
+						preset,
+						today,
+						undefined,
+						// only the month presets are budget periods; the others are plain dates
+						preset === "this_month" || preset === "last_month"
+							? (await requirePeriods(today, 3)).all
+							: undefined,
+					);
 		if (!periods) return { periods: null, before: null, now: null };
 		const [before, now] = await Promise.all([
 			getCategoryTotalsFn({ data: { date_from: periods.before.from, date_to: periods.before.to } }),

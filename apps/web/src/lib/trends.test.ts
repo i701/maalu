@@ -14,7 +14,6 @@ import {
 	monthlyAverage,
 	stackSeries,
 	stackTotals,
-	trendBounds,
 } from "./trends";
 
 const row = (amounts: string[], over: Partial<CategoryMonthRow> = {}): CategoryMonthRow => ({
@@ -29,23 +28,6 @@ const row = (amounts: string[], over: Partial<CategoryMonthRow> = {}): CategoryM
 	amounts,
 	total: amounts.reduce((s, a) => (Number(s) + Number(a)).toFixed(4), "0"),
 	...over,
-});
-
-describe("trendBounds", () => {
-	it("ends with this month and starts that many months back", () => {
-		expect(trendBounds(12, "2026-11-03")).toEqual({
-			date_from: "2025-12-01",
-			date_to: "2026-11-30",
-		});
-		expect(trendBounds(6, "2026-02-10")).toEqual({
-			date_from: "2025-09-01",
-			date_to: "2026-02-28",
-		});
-		expect(trendBounds(1, "2026-11-03")).toEqual({
-			date_from: "2026-11-01",
-			date_to: "2026-11-30",
-		});
-	});
 });
 
 describe("monthTitle", () => {

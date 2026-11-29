@@ -1,7 +1,9 @@
 import type { CategoryTotal } from "#/types/api";
-import { monthBounds, monthLabel, percentChange, shiftMonth } from "./dashboard";
+import { addDays } from "./budget";
+import { monthBounds, percentChange, shiftMonth } from "./dashboard";
 import { formatDate, sumDecimals } from "./format";
-import { exhaustiveAssertion } from "./utils";
+import { spanLabel, type Span } from "./period";
+import { defined, exhaustiveAssertion } from "./utils";
 
 export const PRESETS = ["this_month", "last_month", "last_30", "this_year", "custom"] as const;
 export type Preset = (typeof PRESETS)[number];
@@ -24,12 +26,6 @@ export type Periods = {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-export function addDays(iso: string, days: number): string {
-	const [y, m, d] = iso.split("-").map(Number);
-	const t = new Date(Date.UTC(y, m - 1, d + days));
-	return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`;
-}
-
 /** The same month and day `years` earlier; 29 February becomes the 28th when that year has none. */
 export function sameDayYearsAgo(iso: string, years: number): string {
 	const [y, m, d] = iso.split("-").map(Number);
@@ -37,36 +33,51 @@ export function sameDayYearsAgo(iso: string, years: number): string {
 	return `${y - years}-${pad(m)}-${pad(Math.min(d, last))}`;
 }
 
-/** Whole months only: "October 2026". */
-const monthRange = (on: string) => {
+const calendarSpan = (on: string): Span => {
 	const { start, end } = monthBounds(on);
-	return { from: start, to: end, label: monthLabel(on) };
+	return { date_from: start, date_to: end };
 };
 
-/** The two periods a preset stands for on `today`. A month is the whole month (so this one is not
- * over yet), a year is the year so far held against the same days a year before, so the two are
+/** A whole period, named "October 2026" or, when it is not a calendar month, by its dates. */
+const wholePeriod = (span: Span) => ({
+	from: span.date_from,
+	to: span.date_to,
+	label: spanLabel(span),
+});
+
+/** The two periods a preset stands for on `today`. A month is the whole budget period (so this one
+ * is not over yet), taken from `periods` (the last three, oldest first; calendar months when left
+ * out), a year is the year so far held against the same days a year before, so the two are
  * the same length. `custom` takes the ranges as typed, or null when they are not both complete. */
-export function periodsFor(preset: Exclude<Preset, "custom">, today: string): Periods;
+export function periodsFor(
+	preset: Exclude<Preset, "custom">,
+	today: string,
+	custom?: undefined,
+	periods?: Span[],
+): Periods;
 export function periodsFor(
 	preset: "custom",
 	today: string,
 	custom: Partial<CustomRanges>,
+	periods?: Span[],
 ): Periods | null;
 export function periodsFor(
 	preset: Preset,
 	today: string,
 	custom: Partial<CustomRanges> = {},
+	periods: Span[] = [-2, -1, 0].map((back) => calendarSpan(shiftMonth(today, back))),
 ): Periods | null {
+	const [earlier, previous, current] = periods.slice(-3).map(wholePeriod);
 	switch (preset) {
 		case "this_month":
 			return {
-				now: monthRange(today),
-				before: monthRange(shiftMonth(today, -1)),
+				now: defined(current, "this period"),
+				before: defined(previous, "the period before"),
 			};
 		case "last_month":
 			return {
-				now: monthRange(shiftMonth(today, -1)),
-				before: monthRange(shiftMonth(today, -2)),
+				now: defined(previous, "last period"),
+				before: defined(earlier, "the period before last"),
 			};
 		case "last_30":
 			return {

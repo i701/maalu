@@ -17,8 +17,10 @@ import TrendsTable from "#/components/trends/TrendsTable";
 import { kindMonths } from "#/lib/needs-wants";
 import { formatMoney } from "#/lib/format";
 import { localToday } from "#/lib/planned";
-import { coloredStack, monthColumn, monthTitle, TREND_RANGES, trendBounds } from "#/lib/trends";
+import { periodTitle } from "#/lib/period";
+import { coloredStack, monthColumn, TREND_RANGES } from "#/lib/trends";
 import { unwrap } from "#/lib/unwrap";
+import { requirePeriods } from "#/server/periods";
 import { getCategoryMonthsFn } from "#/server/transactions";
 
 const KIND_KEYS = ["expense", "income"] as const;
@@ -36,8 +38,15 @@ export const Route = createFileRoute("/_protected/trends")({
 	pendingMinMs: 300,
 	validateSearch: searchSchema,
 	loaderDeps: ({ search }) => ({ months: search.months ?? 12 }),
-	loader: async ({ deps }) =>
-		unwrap(await getCategoryMonthsFn({ data: trendBounds(deps.months, localToday()) })),
+	loader: async ({ deps }) => {
+		const { all, current } = await requirePeriods(localToday(), deps.months);
+		const data = unwrap(
+			await getCategoryMonthsFn({
+				data: { date_from: all[0]?.date_from, date_to: current.date_to, periods: true },
+			}),
+		);
+		return { data, periods: all };
+	},
 	component: TrendsPage,
 });
 
@@ -47,7 +56,7 @@ const KINDS = {
 } as const;
 
 function TrendsPage() {
-	const data = Route.useLoaderData();
+	const { data, periods } = Route.useLoaderData();
 	const search = Route.useSearch();
 	const navigate = Route.useNavigate();
 	const kind = search.kind ?? "expense";
@@ -60,7 +69,8 @@ function TrendsPage() {
 		[data, kind],
 	);
 	const labels = useMemo(() => data.months.map(monthColumn), [data.months]);
-	const titles = useMemo(() => data.months.map(monthTitle), [data.months]);
+	// each column's name with its dates, in the order of data.months
+	const titles = useMemo(() => periods.map(periodTitle), [periods]);
 
 	return (
 		<>
@@ -151,6 +161,7 @@ function TrendsPage() {
 							<TrendsTable
 								rows={rows}
 								months={data.months}
+								titles={titles}
 								currency={data.currency}
 								color={KINDS[kind].color}
 								label={`${KINDS[kind].label} by category and month`}

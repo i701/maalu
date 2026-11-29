@@ -3,7 +3,7 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import Donut from "#/components/charts/Donut";
 import { STATUS_LABEL } from "#/lib/budget";
-import { formatDate, formatMoney, sumDecimals } from "#/lib/format";
+import { formatMoney, sumDecimals } from "#/lib/format";
 import type { BudgetLine } from "#/types/api";
 
 /** How much of a limit is used, as a donut in the limit's colour with the percentage in the middle
@@ -14,21 +14,17 @@ export default function LimitRing({
 	limit,
 	color,
 	currency,
-	period,
 }: {
 	limit: BudgetLine;
 	color: string;
 	currency: string;
-	/** The budget period the figure is for, given only when it is not the calendar month shown next to it */
-	period?: { start: string; end: string };
 }) {
 	const spent = formatMoney(limit.activity, currency);
 	const total = formatMoney(
 		sumDecimals([limit.amount, limit.carried, limit.moved_in, `-${limit.moved_out}`]),
 		currency,
 	);
-	const when = period ? ` (${formatDate(period.start)} to ${formatDate(period.end)})` : "";
-	const description = `${limit.name} limit${when}: ${spent} of ${total} (${limit.percent}%), ${STATUS_LABEL[limit.status].toLowerCase()}`;
+	const description = `${limit.name} limit: ${spent} of ${total} (${limit.percent}%), ${STATUS_LABEL[limit.status].toLowerCase()}`;
 	return (
 		<Tooltip title={description} arrow>
 			<Box role="img" aria-label={description} tabIndex={0} sx={{ display: "inline-flex", color }}>

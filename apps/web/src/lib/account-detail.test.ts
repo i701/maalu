@@ -115,6 +115,20 @@ describe("balance history", () => {
 });
 
 describe("accountDock", () => {
+	it("leaves a period named by its dates off the labels, and shows the balance alone without figures", () => {
+		const account = {
+			balance: "1",
+			currency: "MVR",
+			credit_limit: null,
+			group: "accounts",
+		} as const;
+		const labels = (totals: Parameters<typeof accountDock>[1]) =>
+			accountDock(account, totals).map((d) => d.label);
+		const totals = { income: "0", expense: "0", currency: "MVR", label: "25 Nov – 24 Dec" };
+		expect(labels(totals)).toEqual(["Balance", "In", "Out"]);
+		expect(labels(null)).toEqual(["Balance"]);
+	});
+
 	const account = {
 		balance: "1053.78",
 		currency: "MVR",
@@ -124,7 +138,7 @@ describe("accountDock", () => {
 	const totals = { income: "0.00", expense: "83.00", currency: "MVR" };
 
 	it("gives the balance and the month's in and out, with a short month", () => {
-		const dock = accountDock(account, totals, "November 2026");
+		const dock = accountDock(account, { ...totals, label: "November 2026" });
 		expect(dock.map((d) => d.label)).toEqual(["Balance", "In Nov", "Out Nov"]);
 		expect(dock[0]?.value).toContain("1,053.78");
 		expect(dock[2]?.value).toContain("83.00");
@@ -138,7 +152,7 @@ describe("accountDock", () => {
 			credit_limit: "1000.00",
 			group: "card",
 		} as const;
-		const [first] = accountDock(card, totals, "March 2026");
+		const [first] = accountDock(card, { ...totals, label: "March 2026" });
 		expect(first?.label).toBe("Owed");
 		expect(first?.tone).toBe("negative");
 	});

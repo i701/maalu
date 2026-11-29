@@ -1656,12 +1656,13 @@
     {
       "id": "dashboard-periods",
       "area": "reports",
-      "name": "Dashboard by budget period or custom range",
-      "summary": "The Dashboard steps through periods that start on the chosen day, or shows a custom range of dates; the day can also be changed from Settings.",
+      "name": "Reports by budget period, and a custom range on the Dashboard",
+      "summary": "The Dashboard, Categories, Trends, Compare and the account page follow periods that start on the chosen day; the Dashboard can also show a custom range of dates, and the day can be changed from Settings.",
       "web": {
         "status": "done",
         "evidence": [
-          "apps/web/src/components/dashboard/PeriodPicker.tsx",
+          "apps/web/src/components/PeriodPicker.tsx",
+          "apps/web/src/server/periods.ts",
           "apps/web/src/components/PeriodCard.tsx"
         ]
       },

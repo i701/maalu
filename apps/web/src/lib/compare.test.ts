@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CategoryTotal } from "#/types/api";
 import {
-	addDays,
 	biggestMoves,
 	compareRows,
 	compareTotals,
@@ -30,12 +29,6 @@ const cat = (
 });
 
 describe("dates", () => {
-	it("adds days across month and year ends", () => {
-		expect(addDays("2026-11-03", -29)).toBe("2026-10-05");
-		expect(addDays("2026-01-02", -5)).toBe("2025-12-28");
-		expect(addDays("2026-02-27", 3)).toBe("2026-03-02");
-	});
-
 	it("goes back a year, clamping 29 February", () => {
 		expect(sameDayYearsAgo("2026-11-03", 1)).toBe("2025-11-03");
 		expect(sameDayYearsAgo("2028-02-29", 1)).toBe("2027-02-28");
@@ -47,6 +40,17 @@ describe("periodsFor", () => {
 		const p = periodsFor("this_month", "2026-11-03");
 		expect(p.now).toMatchObject({ from: "2026-11-01", to: "2026-11-30", label: "November 2026" });
 		expect(p.before).toMatchObject({ from: "2026-10-01", to: "2026-10-31", label: "October 2026" });
+	});
+
+	it("uses budget periods when given them", () => {
+		const pay = [
+			{ date_from: "2026-09-25", date_to: "2026-10-24" },
+			{ date_from: "2026-10-25", date_to: "2026-11-24" },
+			{ date_from: "2026-11-25", date_to: "2026-12-24" },
+		];
+		const p = periodsFor("last_month", "2026-11-29", undefined, pay);
+		expect(p.now).toEqual({ from: "2026-10-25", to: "2026-11-24", label: "25 Oct – 24 Nov" });
+		expect(p.before.from).toBe("2026-09-25");
 	});
 
 	it("last month is held against the month before, across a year end", () => {

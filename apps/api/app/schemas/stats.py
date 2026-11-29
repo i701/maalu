@@ -8,8 +8,8 @@ from pydantic import BaseModel, Field
 
 class MonthlyPoint(BaseModel):
     month: str = Field(
-        description="YYYY-MM; for a period, the month most of it falls in (25 Dec to 24 Jan is "
-        "January)"
+        description="YYYY-MM; a period is named after the month it starts in (start day 1 to 15) "
+        "or ends in (16 and later): 25 Dec to 24 Jan is January"
     )
     date_from: date = Field(description="First day counted")
     date_to: date = Field(description="Last day counted")

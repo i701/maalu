@@ -35,12 +35,15 @@ const sticky = {
 const TrendsTable = memo(function TrendsTable({
 	rows,
 	months,
+	titles,
 	currency,
 	color,
 	label,
 }: {
 	rows: CategoryMonthRow[];
 	months: string[];
+	/** each month's full name, with its dates when it is not the calendar month */
+	titles: string[];
 	currency: string;
 	color: string;
 	label: string;
@@ -63,8 +66,8 @@ const TrendsTable = memo(function TrendsTable({
 				<TableHead>
 					<TableRow>
 						<TableCell sx={sticky}>Category</TableCell>
-						{months.map((m) => (
-							<TableCell key={m} align="right" sx={{ whiteSpace: "nowrap" }}>
+						{months.map((m, i) => (
+							<TableCell key={m} align="right" title={titles[i]} sx={{ whiteSpace: "nowrap" }}>
 								{monthColumn(m)}
 							</TableCell>
 						))}

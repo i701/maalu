@@ -3,9 +3,10 @@ import Typography from "@mui/material/Typography";
 import { Link } from "@tanstack/react-router";
 import Money from "#/components/Money";
 import type { CategorySpend } from "#/lib/categories";
+import type { Span } from "#/lib/period";
 import type { Category } from "#/types/api";
 
-/** What a category spent in the month shown, linking to those transactions (a parent's includes its
+/** What a category spent in the period shown, linking to those transactions (a parent's includes its
  * sub-categories', as the transaction filter does). Nothing spent is a dash. */
 export default function CategorySpent({
 	category,
@@ -16,8 +17,8 @@ export default function CategorySpent({
 	category: Category;
 	spend: CategorySpend | undefined;
 	currency: string;
-	/** The month's first and last day */
-	range: { start: string; end: string };
+	/** The period's first and last day */
+	range: Span;
 }) {
 	if (!spend || Number(spend.withChildren) === 0)
 		return (
@@ -30,8 +31,8 @@ export default function CategorySpent({
 			to="/transactions"
 			search={{
 				category_id: category.id,
-				date_from: range.start,
-				date_to: range.end,
+				date_from: range.date_from,
+				date_to: range.date_to,
 				page: 1,
 				pageSize: 20,
 			}}

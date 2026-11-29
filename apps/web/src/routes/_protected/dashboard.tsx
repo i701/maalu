@@ -13,7 +13,7 @@ import LatestTransactionsCard from "#/components/dashboard/LatestTransactionsCar
 import MoneyFlowCard from "#/components/dashboard/MoneyFlowCard";
 import MonthlyCard from "#/components/dashboard/MonthlyCard";
 import NeedsWantsCard from "#/components/dashboard/NeedsWantsCard";
-import PeriodPicker from "#/components/dashboard/PeriodPicker";
+import PeriodPicker from "#/components/PeriodPicker";
 import SectionGrid, { type Section } from "#/components/dashboard/SectionGrid";
 import SpendingCard from "#/components/dashboard/SpendingCard";
 import SpendingTrendCard from "#/components/dashboard/SpendingTrendCard";

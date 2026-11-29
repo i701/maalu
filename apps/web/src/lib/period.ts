@@ -1,3 +1,4 @@
+import { addDays } from "./budget";
 import { monthBounds, monthLabel } from "./dashboard";
 
 export type Span = { date_from: string; date_to: string };
@@ -6,10 +7,6 @@ export type Span = { date_from: string; date_to: string };
 export const MAX_RANGE_DAYS = 400;
 
 const DAY = 86_400_000;
-
-export function addDays(on: string, days: number): string {
-	return new Date(Date.parse(on) + days * DAY).toISOString().slice(0, 10);
-}
 
 const dayCount = ({ date_from, date_to }: Span) =>
 	(Date.parse(date_to) - Date.parse(date_from)) / DAY + 1;

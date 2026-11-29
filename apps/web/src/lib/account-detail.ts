@@ -94,8 +94,10 @@ export function historySummary(history: BalanceHistory) {
 	};
 }
 
-/** "November 2026" -> "Nov": the dock has little room for a label. */
-const shortMonth = (monthLabel: string) => monthLabel.split(" ")[0]?.slice(0, 3) ?? monthLabel;
+/** "In Nov" for "November 2026"; a period named by its dates ("25 Nov – 24 Dec") is too long for
+ * the dock, which has little room for a label, so it is left off. */
+const dockLabel = (word: string, period: string) =>
+	/^[A-Za-z]/.test(period) ? `${word} ${period.slice(0, 3)}` : word;
 
 /**
  * The three figures of an account's page for a phone's banner dock: what it holds (or owes), and
@@ -104,24 +106,26 @@ const shortMonth = (monthLabel: string) => monthLabel.split(" ")[0]?.slice(0, 3)
  */
 export function accountDock(
 	account: Pick<Account, "balance" | "currency" | "credit_limit" | "group">,
-	totals: Pick<TransactionTotals, "income" | "expense" | "currency">,
-	monthLabel: string,
+	totals: (Pick<TransactionTotals, "income" | "expense" | "currency"> & { label: string }) | null,
 ): DockItem[] {
-	const month = shortMonth(monthLabel);
-	return [
+	const items: DockItem[] = [
 		{
 			label: creditUsage(account) ? "Owed" : "Balance",
 			value: formatMoneyCompact(account.balance, account.currency),
 			full: formatMoneyFull(account.balance, account.currency),
 			tone: account.balance.startsWith("-") ? "negative" : undefined,
 		},
+	];
+	if (!totals) return items;
+	return [
+		...items,
 		{
-			label: `In ${month}`,
+			label: dockLabel("In", totals.label),
 			value: formatMoneyCompact(totals.income, totals.currency),
 			full: formatMoneyFull(totals.income, totals.currency),
 		},
 		{
-			label: `Out ${month}`,
+			label: dockLabel("Out", totals.label),
 			value: formatMoneyCompact(totals.expense, totals.currency),
 			full: formatMoneyFull(totals.expense, totals.currency),
 		},

@@ -15,7 +15,7 @@ import { DEFAULT_HISTORY_RANGE, accountDock, balanceMap } from "#/lib/account-de
 import { accountIdentity } from "#/lib/accounts";
 import { repaymentSeed } from "#/lib/cards";
 import { sumDecimals } from "#/lib/format";
-import { monthBounds, monthLabel } from "#/lib/dashboard";
+import { spanLabel } from "#/lib/period";
 import { lastPageIfOutOfRange, pageSearch } from "#/lib/pagination";
 import { localToday } from "#/lib/planned";
 import { unwrap } from "#/lib/unwrap";
@@ -32,6 +32,7 @@ import { listSubscriptionsFn } from "#/server/subscriptions";
 import { listCardsFn } from "#/server/cards";
 import { listTagsFn } from "#/server/tags";
 import { listTemplatesFn } from "#/server/templates";
+import { findPeriods } from "#/server/periods";
 import { getTransactionTotalsFn, listTransactionsFn, listUpcomingFn } from "#/server/transactions";
 import { listVendorsFn } from "#/server/vendors";
 import { ACCOUNT_GROUP_LABELS, TRANSACTION_TYPES, type Card } from "#/types/api";
@@ -50,13 +51,22 @@ const searchSchema = z.object({
 		.catch(undefined),
 });
 
+/** What came into and went out of the account in the current budget period, and the period's
+ * name. Null when either cannot be had: the page shows the rest. */
+async function loadPeriodTotals(accountId: string, today: string) {
+	const period = (await findPeriods(today))?.current;
+	if (!period) return null;
+	const shown = { date_from: period.date_from, date_to: period.date_to };
+	const totals = await getTransactionTotalsFn({ data: { account_id: accountId, ...shown } });
+	return totals.ok ? { ...totals.data, label: spanLabel(shown) } : null;
+}
+
 export const Route = createFileRoute("/_protected/accounts/$id")({
 	validateSearch: searchSchema,
 	loaderDeps: ({ search }) => search,
 	loader: async ({ params, deps }) => {
 		if (!z.uuid().safeParse(params.id).success) throw notFound();
 		const today = localToday();
-		const month = monthBounds(today);
 		const [
 			account,
 			list,
@@ -76,9 +86,7 @@ export const Route = createFileRoute("/_protected/accounts/$id")({
 		] = await Promise.all([
 			getAccountFn({ data: { id: params.id } }),
 			listTransactionsFn({ data: { ...deps, account_id: params.id } }),
-			getTransactionTotalsFn({
-				data: { account_id: params.id, date_from: month.start, date_to: month.end },
-			}),
+			loadPeriodTotals(params.id, today),
 			listUpcomingFn(),
 			listVendorsFn(),
 			listSubscriptionsFn(),
@@ -113,13 +121,12 @@ export const Route = createFileRoute("/_protected/accounts/$id")({
 			history: unwrap(history),
 			statement: (statements.ok ? statements.data : []).find((x) => x.account_id === params.id),
 			balances: balanceMap(balancesAfter.ok ? balancesAfter.data : []),
-			totals: unwrap(totals),
+			totals,
 			// planned ones that touch this account, soonest first (the API already orders them)
 			planned: (upcoming.ok ? upcoming.data : []).filter(
 				(t) => t.account?.id === params.id || t.to_account?.id === params.id,
 			),
 			today,
-			month: monthLabel(month.start),
 			lists: {
 				vendors: unwrap(vendors),
 				subscriptions: unwrap(subscriptions),
@@ -142,19 +149,8 @@ export const Route = createFileRoute("/_protected/accounts/$id")({
 });
 
 function AccountPage() {
-	const {
-		account,
-		items,
-		total,
-		totals,
-		planned,
-		today,
-		month,
-		lists,
-		history,
-		balances,
-		statement,
-	} = Route.useLoaderData();
+	const { account, items, total, totals, planned, today, lists, history, balances, statement } =
+		Route.useLoaderData();
 	const { user } = Route.useRouteContext();
 	const search = Route.useSearch();
 	const navigate = Route.useNavigate();
@@ -183,7 +179,7 @@ function AccountPage() {
 					...(archived ? [{ symbol: "inventory_2", label: "Archived" }] : []),
 				]}
 				description={[identity, account.description].filter(Boolean).join(" · ") || "An account"}
-				dock={accountDock(account, totals, month)}
+				dock={accountDock(account, totals)}
 				action={
 					<AccountActions
 						account={account}
@@ -194,12 +190,7 @@ function AccountPage() {
 					/>
 				}
 			/>
-			<AccountSummary
-				account={account}
-				totals={totals}
-				baseCurrency={user.base_currency}
-				monthLabel={month}
-			/>
+			<AccountSummary account={account} totals={totals} baseCurrency={user.base_currency} />
 			{statement && (
 				<CardStatementPanel
 					statement={statement}

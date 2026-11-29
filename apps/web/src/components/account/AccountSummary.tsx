@@ -7,17 +7,16 @@ import CreditUsage from "../CreditUsage";
 import MetricCard from "../dashboard/MetricCard";
 
 /** The figures at the top of an account's page: what it holds, and what came in and went out this
- * month (in your base currency, transfers left out). */
+ * period (in your base currency, transfers left out). */
 export default function AccountSummary({
 	account,
 	totals,
 	baseCurrency,
-	monthLabel,
 }: {
 	account: Account;
-	totals: TransactionTotals;
+	/** The current period's, with its name; null shows the balance alone */
+	totals: (TransactionTotals & { label: string }) | null;
 	baseCurrency: string;
-	monthLabel: string;
 }) {
 	const foreign = account.currency !== baseCurrency;
 	return (
@@ -34,19 +33,23 @@ export default function AccountSummary({
 					label={creditUsage(account) ? "Owed" : "Balance"}
 					value={formatMoney(account.balance, account.currency)}
 				/>
-				<MetricCard
-					label={`In ${monthLabel}`}
-					value={formatMoney(totals.income, totals.currency)}
-				/>
-				<MetricCard
-					label={`Out in ${monthLabel}`}
-					value={formatMoney(totals.expense, totals.currency)}
-				/>
+				{totals && (
+					<>
+						<MetricCard
+							label={`In ${totals.label}`}
+							value={formatMoney(totals.income, totals.currency)}
+						/>
+						<MetricCard
+							label={`Out in ${totals.label}`}
+							value={formatMoney(totals.expense, totals.currency)}
+						/>
+					</>
+				)}
 			</Box>
 			{foreign && (
 				<Box sx={{ color: "text.secondary", fontSize: 13, mt: 1 }}>
 					Worth about <Money amount={account.base_balance} currency={baseCurrency} /> at{" "}
-					{Number(account.exchange_rate)}. This month's figures are in {baseCurrency}.
+					{Number(account.exchange_rate)}. In and out are in {baseCurrency}.
 				</Box>
 			)}
 			<CreditUsage account={account} />

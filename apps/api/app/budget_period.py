@@ -34,8 +34,9 @@ def period_bounds(on: date, start_day: int) -> tuple[date, date]:
 
 
 def period_label(on: date, start_day: int) -> str:
-    """The month ("2027-01") the period containing `on` is named after: the one most of it falls
-    in, so 25 December to 24 January is January. Fixed by the start day, so no two share a name."""
+    """The month ("2027-01") the period containing `on` is named after: the one it starts in with a
+    start day up to 15, the one it ends in from 16 (25 December to 24 January is January). Fixed by
+    the start day, so no two periods share a name."""
     start = period_start(on, start_day)
     if start_day > 15:
         start = next_period_start(start, start_day)
