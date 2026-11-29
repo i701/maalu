@@ -58,10 +58,11 @@ def income_rule(categories: list[CategoryTotal]) -> IncomeRule | None:
     for key, amount in amounts.items():
         percent = _percent(amount, income)
         target = RULE_TARGETS[key]
+        # judged on the exact amounts: 50.04% shows as 50.0 but is over
         if key == "save":
-            status = "on" if percent >= target else "below"
+            status = "on" if amount * 100 >= income * target else "below"
         else:
-            status = "on" if percent <= target else "over"
+            status = "on" if amount * 100 <= income * target else "over"
         rows.append(
             RuleRow(
                 key=key,

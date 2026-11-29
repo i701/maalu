@@ -60,6 +60,19 @@ async def test_a_month_against_the_rule_and_the_month_before(client: AsyncClient
     assert got["rule"]["unsorted"] == {"amount": "500.0000", "percent_of_income": 5.0}
 
 
+async def test_a_target_just_missed_is_not_rounded_into_on_target(client: AsyncClient, auth):
+    acc = (await account(client, auth))["id"]
+    await client.post("/api/v1/categories", json={"name": "Food", "kind": "need"}, headers=auth)
+    await spend(client, auth, acc, "Pay", "10000", "2026-03-01", "income")
+    await spend(client, auth, acc, "Food", "5004", "2026-03-02")
+    await spend(client, auth, acc, "Misc", "3000", "2026-03-03")  # leaves 1996 kept
+
+    got = (await client.get(SUMMARY, params={"on": "2026-03-01"}, headers=auth)).json()
+
+    rows = {r["key"]: (r["percent_of_income"], r["status"]) for r in got["rule"]["rows"]}
+    assert (rows["need"], rows["save"]) == ((50.0, "over"), (20.0, "below"))
+
+
 async def test_an_empty_month_has_no_rule_or_change(client: AsyncClient, auth):
     got = (await client.get(SUMMARY, params={"on": "2026-01-10"}, headers=auth)).json()
     assert got["rule"] is None
@@ -79,5 +92,9 @@ async def test_it_only_counts_your_own_money(client: AsyncClient, signup):
 async def test_an_account_says_how_much_of_its_credit_is_used(client: AsyncClient, auth):
     card = await account(client, auth, group="card", opening_amount="-125", credit_limit="1000")
     assert (card["credit_owed"], card["credit_used_percent"]) == ("125.0000", 13)
+    zero = await account(
+        client, auth, name="Closed", group="card", opening_amount="-5", credit_limit="0"
+    )
+    assert (zero["credit_owed"], zero["credit_used_percent"]) == ("5.0000", None)
     plain = await account(client, auth, name="Cash")
     assert (plain["credit_owed"], plain["credit_used_percent"]) == (None, None)

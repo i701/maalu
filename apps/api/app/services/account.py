@@ -338,8 +338,9 @@ class AccountService:
             moved, count = totals.get(a.id, (Decimal(0), 0))
             balance = a.opening_amount + moved
             owed = percent = None
-            if a.credit_limit is not None and a.credit_limit > 0:
+            if a.credit_limit is not None:
                 owed = max(-balance, Decimal(0))
+            if a.credit_limit:  # no percent of a zero limit
                 percent = int((owed * 100 / a.credit_limit).quantize(Decimal(1), ROUND_HALF_UP))
             out.append(
                 AccountResponse(
