@@ -22,7 +22,7 @@ import app.maalu.data.statusLabel
 import app.maalu.ui.theme.Accents
 
 /** What the Categories screen shows of one budget period; a part that could not be loaded is null and left out. */
-data class CategoryMonth(val on: String, val period: Span, val totals: CategoryTotals?, val budget: Budget?, val spend: Map<String, CategorySpend>)
+data class CategoryMonth(val on: String, val period: Span?, val totals: CategoryTotals?, val budget: Budget?, val spend: Map<String, CategorySpend>)
 
 val LimitRingSize = 44.dp
 

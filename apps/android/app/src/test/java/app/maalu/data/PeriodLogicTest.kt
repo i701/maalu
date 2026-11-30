@@ -17,6 +17,17 @@ class PeriodLogicTest {
             MonthlyPoint("2027-01", "0", "0", "2026-12-25", "2027-01-24").title(),
         )
         assertEquals("March 2026", MonthlyPoint("2026-03", "0", "0").title())
+        // an older server sends no days: its months are calendar months
+        assertEquals(span("2026-02-01", "2026-02-28"), MonthlyPoint("2026-02", "0", "0").span())
+    }
+
+    @Test fun aCustomRangeShowsItsYearsAndSaysWhatItIsHeldAgainst() {
+        assertEquals("1 Jan 2025 – 1 Jan 2026", span("2025-01-01", "2026-01-01").label(withYear = true))
+        assertEquals("October 2026", span("2026-10-01", "2026-10-31").label(withYear = true))
+        assertEquals("last month", comparedWith(span("2026-10-01", "2026-10-31"), custom = false))
+        assertEquals("last period", comparedWith(span("2026-12-25", "2027-01-24"), custom = false))
+        assertEquals("the 10 days before", comparedWith(span("2026-03-01", "2026-03-10"), custom = true))
+        assertEquals("the day before", comparedWith(span("2026-03-01", "2026-03-01"), custom = true))
     }
 
     @Test fun aRangeIsHeldAgainstTheSameNumberOfDaysBefore() {

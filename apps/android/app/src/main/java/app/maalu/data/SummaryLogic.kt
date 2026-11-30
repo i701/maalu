@@ -7,13 +7,13 @@ import kotlin.math.roundToInt
 fun shareOf(part: BigDecimal, whole: BigDecimal): Float? =
     if (whole.signum() <= 0) null else (part.toDouble() / whole.toDouble()).coerceIn(0.0, 1.0).toFloat()
 
-/** How this month's spending moved against last month's, in whole percent; null with nothing to compare with. */
-fun spendingChangeText(current: String, previous: String): String? {
+/** How spending moved against [against]'s, in whole percent; null with nothing to compare with. */
+fun spendingChangeText(current: String, previous: String, against: String = "last month"): String? {
     val percent = percentChange(current, previous)?.roundToInt() ?: return null
     return when {
-        percent > 0 -> "Up $percent% on last month"
-        percent < 0 -> "Down ${-percent}% on last month"
-        else -> "Same as last month"
+        percent > 0 -> "Up $percent% on $against"
+        percent < 0 -> "Down ${-percent}% on $against"
+        else -> "Same as $against"
     }
 }
 

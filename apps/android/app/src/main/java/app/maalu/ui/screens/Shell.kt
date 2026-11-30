@@ -2,6 +2,7 @@
 
 package app.maalu.ui.screens
 
+import androidx.compose.material.icons.outlined.Refresh
 import java.time.ZoneOffset
 import java.time.Instant
 import androidx.compose.material3.TextButton
@@ -166,11 +167,16 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
     androidx.compose.runtime.LaunchedEffect(route) { if (route != "docs") docSlug = null }
     val monthly = (onTab && !onAccountPage && (selected == DASHBOARD || selected == BUDGET)) || destination?.id == "categories"
     val onDashboard = onTab && selected == DASHBOARD
-    // the days of the period on screen; null until the server has said
-    val period by produceState<Span?>(null, on, route, selected, periodTick) {
+    // the days of the period on screen, kept with what was asked so an answer for another day is never used
+    val periodKey = "$on|$periodTick"
+    val asked by produceState<Pair<String, Span?>?>(null, on, route, selected, periodTick) {
         if (!monthly) return@produceState
-        value = api.periodOf(LocalDate.parse(on))
+        value = periodKey to api.periodOf(LocalDate.parse(on))
     }
+    // null until the server has answered for this day, so the arrows never step from the period before
+    val answer = asked?.takeIf { it.first == periodKey }
+    val period = answer?.second
+    val periodFailed = answer != null && period == null
         androidx.compose.runtime.CompositionLocalProvider(LocalSnackbar provides snackbar) { Scaffold(
             // clear, so the backdrop shows through the page and its top bar
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -190,7 +196,10 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                         else if (onAccountPage) IconButton(onClick = { openAccountId = null }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back to accounts") }
                         else if (!onTab) IconButton(onClick = { route = null }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
                     },
-                    subtitle = if (monthly) ({ Text((custom?.takeIf { onDashboard } ?: period)?.label() ?: "…") }) else null,
+                    subtitle = if (monthly) ({
+                        val range = custom?.takeIf { onDashboard }
+                        Text(range?.label(withYear = true) ?: period?.label() ?: if (periodFailed) "Period unavailable" else "…")
+                    }) else null,
                     actions = {
                         if (onTab && selected == MORE) IconButton(onClick = { route = "settings" }) { Icon(Icons.Outlined.Settings, "Settings") }
                         if (onDashboard && custom != null) IconButton(onClick = { range = null }) {
@@ -199,11 +208,15 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                         if (onDashboard) IconButton(onClick = { pickingRange = true }) {
                             Icon(Icons.Outlined.DateRange, "Choose a custom range")
                         }
-                        if (monthly && !(onDashboard && custom != null)) {
-                            IconButton(onClick = { period?.let { day = it.from.minusDays(1).toString() } }) {
+                        val stepping = monthly && !(onDashboard && custom != null)
+                        if (stepping && periodFailed) IconButton(onClick = { periodTick++ }) {
+                            Icon(Icons.Outlined.Refresh, "Try loading the period again")
+                        }
+                        if (stepping && !periodFailed) {
+                            IconButton(enabled = period != null, onClick = { period?.let { day = it.from.minusDays(1).toString() } }) {
                                 Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Previous period")
                             }
-                            IconButton(onClick = { period?.let { day = it.to.plusDays(1).toString() } }) {
+                            IconButton(enabled = period != null, onClick = { period?.let { day = it.to.plusDays(1).toString() } }) {
                                 Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Next period")
                             }
                         }

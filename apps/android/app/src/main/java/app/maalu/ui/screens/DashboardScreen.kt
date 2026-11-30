@@ -2,6 +2,7 @@
 
 package app.maalu.ui.screens
 
+import app.maalu.data.comparedWith
 import app.maalu.data.span
 import app.maalu.data.periods
 import app.maalu.data.before
@@ -111,10 +112,18 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import java.time.LocalDate
 
-private data class DashboardData(
+/** The figures for the dates shown. */
+private data class Figures(
     val totals: Totals,
     val before: Totals,
     val categories: List<CategoryTotal>,
+    /** What [totals] are held against, in words. */
+    val against: String,
+)
+
+private data class DashboardData(
+    /** Null when the budget period could not be had, so there are no dates to ask about. */
+    val figures: Figures?,
     val available: AvailableToSpend?,
     // the page works without any of these
     val monthly: List<MonthlyPoint> = emptyList(),
@@ -125,12 +134,15 @@ private data class DashboardData(
     val upcoming: List<Transaction>? = null,
     val accounts: List<Account> = emptyList(),
     val categoryMonths: CategoryMonths? = null,
-    /** The days the figures above are for. */
-    val shown: Span,
     /** Whether the budget period shown is the one today is in. */
     val isCurrent: Boolean = false,
     /** Something above failed to load, so a card may be missing. */
     val partial: Boolean = false,
+)
+
+/** The cards that say something about the dates shown, in their title's figures. */
+private val DatedSections = setOf(
+    DashboardSection.Metrics, DashboardSection.Spending, DashboardSection.Monthly, DashboardSection.NeedsWants, DashboardSection.MoneyFlow,
 )
 
 private sealed interface State {
@@ -161,53 +173,47 @@ fun DashboardScreen(api: Api, month: String, range: Span? = null, onOpenPlan: ()
         // the API knows where the budget periods fall, so the months come before what uses them
         val monthly = api.periods(range?.to ?: on, 12)
         val periods = (monthly as? ApiResult.Ok)?.data?.months.orEmpty()
-        val spans = periods.mapNotNull { it.span() }
+        val spans = periods.map { it.span() }
         val shown = range ?: spans.lastOrNull()
         val compared = range?.before() ?: spans.getOrNull(spans.lastIndex - 1)
-        if (shown == null || compared == null) {
-            value = State.Failed((monthly as? ApiResult.Failed)?.message ?: "This server doesn't say when your budget periods start.")
-            refreshing = false
-            return@produceState
-        }
         fun days(span: Span) = mapOf("date_from" to "${span.from}", "date_to" to "${span.to}")
         value = coroutineScope {
-            val totals = async { api.get<Totals>("transactions/summary", days(shown)) }
-            val before = async { api.get<Totals>("transactions/summary", days(compared)) }
-            val cats = async { api.get<CategoryTotals>("transactions/categories", days(shown)) }
+            // without the dates (the periods call failed and no range is chosen) the rest of the page still loads
+            val totals = shown?.let { async { api.get<Totals>("transactions/summary", days(it)) } }
+            val before = compared?.let { async { api.get<Totals>("transactions/summary", days(it)) } }
+            val cats = shown?.let { async { api.get<CategoryTotals>("transactions/categories", days(it)) } }
             val avail = async { api.get<AvailableToSpend>("stats/available-to-spend") }
             // always the current period, whatever the rest of the page shows
             val budgetCall = async { api.get<Budget>("budget") }
-            val categoryMonthsCall = async {
-                api.get<CategoryMonths>("transactions/categories/monthly", days(Span(spans.first().from, spans.last().to)) + ("periods" to "true"))
+            val categoryMonthsCall = spans.takeIf { it.isNotEmpty() }?.let {
+                async { api.get<CategoryMonths>("transactions/categories/monthly", days(Span(it.first().from, it.last().to)) + ("periods" to "true")) }
             }
             val goalsCall = async { api.get<List<Goal>>("goals") }
             val latestCall = async { api.get<List<Transaction>>("transactions", mapOf("limit" to "5")) }
             val accountsCall = async { api.get<List<Account>>("accounts") }
             val upcomingCall = async { api.get<List<Transaction>>("transactions", mapOf("planned" to "true", "limit" to "5")) }
-            val t = totals.await(); val b = before.await(); val c = cats.await(); val a = avail.await()
-            val extras = listOf(a, budgetCall.await(), categoryMonthsCall.await(), goalsCall.await(), latestCall.await(), upcomingCall.await(), accountsCall.await())
+            val t = totals?.await(); val b = before?.await(); val c = cats?.await(); val a = avail.await()
+            val categoryMonths = categoryMonthsCall?.await()
+            val extras = listOfNotNull(monthly, a, budgetCall.await(), categoryMonths, goalsCall.await(), latestCall.await(), upcomingCall.await(), accountsCall.await())
             val today = LocalDate.now()
-            when {
-                t is ApiResult.Failed -> State.Failed(t.message)
-                b is ApiResult.Failed -> State.Failed(b.message)
-                c is ApiResult.Failed -> State.Failed(c.message)
-                else -> State.Ready(
-                    DashboardData(
-                        (t as ApiResult.Ok).data, (b as ApiResult.Ok).data, (c as ApiResult.Ok).data.categories,
-                        (a as? ApiResult.Ok)?.data,
-                        periods,
-                        (budgetCall.await() as? ApiResult.Ok)?.data,
-                        (goalsCall.await() as? ApiResult.Ok)?.data.orEmpty(),
-                        (latestCall.await() as? ApiResult.Ok)?.data,
-                        (upcomingCall.await() as? ApiResult.Ok)?.data,
-                        (accountsCall.await() as? ApiResult.Ok)?.data.orEmpty(),
-                        categoryMonths = (categoryMonthsCall.await() as? ApiResult.Ok)?.data,
-                        shown = shown,
-                        isCurrent = range == null && today >= shown.from && today <= shown.to,
-                        partial = extras.any { it is ApiResult.Failed },
-                    ),
-                )
-            }
+            val failed = listOf(t, b, c).filterIsInstance<ApiResult.Failed>().firstOrNull()
+            if (failed != null) State.Failed(failed.message) else State.Ready(
+                DashboardData(
+                    figures = if (t is ApiResult.Ok && b is ApiResult.Ok && c is ApiResult.Ok && shown != null) {
+                        Figures(t.data, b.data, c.data.categories, comparedWith(shown, custom = range != null))
+                    } else null,
+                    available = (a as? ApiResult.Ok)?.data,
+                    monthly = periods,
+                    budget = (budgetCall.await() as? ApiResult.Ok)?.data,
+                    goals = (goalsCall.await() as? ApiResult.Ok)?.data.orEmpty(),
+                    latest = (latestCall.await() as? ApiResult.Ok)?.data,
+                    upcoming = (upcomingCall.await() as? ApiResult.Ok)?.data,
+                    accounts = (accountsCall.await() as? ApiResult.Ok)?.data.orEmpty(),
+                    categoryMonths = (categoryMonths as? ApiResult.Ok)?.data,
+                    isCurrent = range == null && (shown?.let { today >= it.from && today <= it.to } ?: (on == today)),
+                    partial = extras.any { it is ApiResult.Failed },
+                ),
+            )
         }
         refreshing = false
     }
@@ -232,7 +238,9 @@ fun DashboardScreen(api: Api, month: String, range: Span? = null, onOpenPlan: ()
                 val available = s.data.available?.takeIf { s.data.isCurrent }
                 val (order, off) = layout ?: return@LazyColumn
                 val defaults = dashboardSections(hasAvailable = available != null)
-                val onShow = orderSections(order, defaults).filter { it.id !in off }
+                val figures = s.data.figures
+                // the cards about the chosen dates wait until those can be had
+                val onShow = orderSections(order, defaults).filter { it.id !in off && (figures != null || it !in DatedSections) }
                 if (s.data.partial) item(key = "partial") {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("Part of the dashboard couldn't load.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
@@ -244,15 +252,15 @@ fun DashboardScreen(api: Api, month: String, range: Span? = null, onOpenPlan: ()
                     if (section.isSummary && onShow.getOrNull(i - 1)?.isSummary == true) HorizontalDivider(Modifier.padding(bottom = 12.dp))
                     when (section) {
                         DashboardSection.Available -> available?.let { AvailableSummary(it, onOpenPlan) }
-                        DashboardSection.Metrics -> KeptSummary(s.data.totals, s.data.before, s.data.monthly)
-                        DashboardSection.Spending -> SpendingCard(s.data.categories, s.data.totals.currency)
+                        DashboardSection.Metrics -> figures?.let { KeptSummary(it.totals, it.before, s.data.monthly, it.against) }
+                        DashboardSection.Spending -> figures?.let { SpendingCard(it.categories, it.totals.currency) }
                         // net worth is on Accounts, as on iOS; the id stays because a saved order may have it
                         DashboardSection.Balance -> Unit
-                        DashboardSection.Monthly -> CashFlowCard(s.data.monthly, s.data.totals.currency)
+                        DashboardSection.Monthly -> figures?.let { CashFlowCard(s.data.monthly, it.totals.currency) }
                         DashboardSection.Budget -> BudgetGoalsCard(s.data.budget, s.data.goals)
                         DashboardSection.SpendingTrend -> s.data.categoryMonths?.let { SpendingTrendCard(it, s.data.monthly) }
-                        DashboardSection.NeedsWants -> NeedsWantsCard(kindShares(s.data.categories), s.data.totals.currency, incomeRule(s.data.categories))
-                        DashboardSection.MoneyFlow -> MoneyFlowCard(s.data.categories, s.data.totals.currency)
+                        DashboardSection.NeedsWants -> figures?.let { NeedsWantsCard(kindShares(it.categories), it.totals.currency, incomeRule(it.categories)) }
+                        DashboardSection.MoneyFlow -> figures?.let { MoneyFlowCard(it.categories, it.totals.currency) }
                         DashboardSection.Credit -> CreditUsageCard(s.data.accounts)
                         DashboardSection.Upcoming -> TransactionsCard("Coming up", s.data.upcoming, "Nothing planned.", onOpen = { picked = it })
                         DashboardSection.Latest -> TransactionsCard("Latest transactions", s.data.latest, "No transactions yet.", onOpen = { picked = it }, onSeeAll = onOpenTransactions)
@@ -353,14 +361,14 @@ private fun Working(a: AvailableToSpend) {
 
 /** What was kept, how spending moved, and the income split into kept and spent with the last six months' bars. */
 @Composable
-private fun KeptSummary(now: Totals, before: Totals, months: List<MonthlyPoint>) {
+private fun KeptSummary(now: Totals, before: Totals, months: List<MonthlyPoint>, against: String) {
     val saved = kept(now.income, now.expense)
     val income = now.income.toBigDecimalOrNull() ?: BigDecimal.ZERO
     val spent = now.expense.toBigDecimalOrNull() ?: BigDecimal.ZERO
     FlatSummary(SummaryBlue) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Kept", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
-            spendingChangeText(now.expense, before.expense)?.let { SummaryPill(it) }
+            spendingChangeText(now.expense, before.expense, against)?.let { SummaryPill(it) }
         }
         MoneyText(saved, now.currency, style = MaterialTheme.typography.headlineMedium)
         // with no income there is nothing to divide

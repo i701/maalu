@@ -130,6 +130,7 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
     var failed by remember { mutableStateOf<String?>(null) }
     var month by remember { mutableStateOf<Totals?>(null) }
     var period by remember { mutableStateOf<Span?>(null) }
+    var periodFailed by remember { mutableStateOf(false) }
     var statement by remember { mutableStateOf<CardStatement?>(null) }
     var balances by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var range by remember { mutableStateOf(HistoryRange.Quarter) }
@@ -174,6 +175,7 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
         cards = (api.get<List<Card>>("cards") as? ApiResult.Ok)?.data.orEmpty()
         period = api.periodOf(LocalDate.now())
         month = period?.let { (api.get<Totals>("transactions/summary", mapOf("account_id" to accountId, "date_from" to "${it.from}", "date_to" to "${it.to}")) as? ApiResult.Ok)?.data }
+        periodFailed = month == null
         statement = if (acc.group == "card" && acc.statementDay != null) (api.get<CardStatement>("accounts/$accountId/statement") as? ApiResult.Ok)?.data else null
         balances = (api.get<List<BalanceAfter>>("accounts/$accountId/balances-after", mapOf("limit" to "500")) as? ApiResult.Ok)?.data.orEmpty().associate { it.transactionId to it.balance }
         refreshing = false
@@ -211,6 +213,11 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
             val groups = groupByDay(items.toList())
             LazyColumn(Modifier.fillMaxSize().fadeInOnAppear().fadingEdges(listState), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
                 item { Header(acc, month, period) }
+                if (periodFailed) item {
+                    TextButton(onClick = { reload++ }, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(horizontal = 8.dp)) {
+                        Text("Couldn't load this period's in and out. Try again")
+                    }
+                }
                 item {
                     Actions(
                         acc,

@@ -74,8 +74,7 @@ fun CompareScreen(api: Api) {
         val periods = if (chosen == ComparePreset.ThisMonth || chosen == ComparePreset.LastMonth) {
             when (val p = api.periods(today, 3)) {
                 is ApiResult.Failed -> { error = p.message; refreshing = false; return@LaunchedEffect }
-                // a server too old to give the days answers in calendar months
-                is ApiResult.Ok -> p.data.months.mapNotNull { it.span() }.let { if (it.size == 3) periodsFor(chosen, today, it) else periodsFor(chosen, today) }
+                is ApiResult.Ok -> periodsFor(chosen, today, p.data.months.map { it.span() })
             }
         } else periodsFor(chosen, today)
         shownPeriods = periods

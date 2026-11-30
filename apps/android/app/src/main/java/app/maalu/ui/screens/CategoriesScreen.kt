@@ -162,7 +162,7 @@ fun CategoriesScreen(api: Api, month: String, onOpenTransactions: (TxFilters) ->
     // the money is an extra: the categories work without it
     val loadedMonth by produceState<CategoryMonth?>(null, month, attempt) {
         val period = api.periodOf(LocalDate.parse(month))
-        value = if (period == null) null else coroutineScope {
+        value = if (period == null) CategoryMonth(month, null, null, null, emptyMap()) else coroutineScope {
             val totals = async { api.get<CategoryTotals>("transactions/categories", mapOf("date_from" to "${period.from}", "date_to" to "${period.to}")) }
             // asked for by the period's own day, so the limits are for the period on screen
             val budget = async { api.get<Budget>("budget", mapOf("on" to "${period.from}")) }
@@ -172,7 +172,7 @@ fun CategoriesScreen(api: Api, month: String, onOpenTransactions: (TxFilters) ->
     }
     // never another period's figures while the one picked is on its way
     val money = loadedMonth?.takeIf { it.on == month }
-    val openSpent = { c: Category -> money?.let { onOpenTransactions(categoryTransactions(c.id, c.name, it.period)) } ?: Unit }
+    val openSpent = { c: Category -> money?.period?.let { onOpenTransactions(categoryTransactions(c.id, c.name, it)) } ?: Unit }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -184,7 +184,12 @@ fun CategoriesScreen(api: Api, month: String, onOpenTransactions: (TxFilters) ->
                 if (all.any { !it.isSalary }) SecondaryButton(onClick = { sorting = true }, modifier = Modifier.padding(horizontal = 16.dp)) {
                     Text(sortKindsButtonLabel(unsortedCount(all)))
                 }
-                money?.let { m -> m.totals?.let { MonthSpent(it, m.period) } }
+                money?.let { m ->
+                    if (m.totals != null && m.period != null) MonthSpent(m.totals, m.period)
+                    else TextButton(onClick = { attempt++ }, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(horizontal = 8.dp)) {
+                        Text("Couldn't load this period's spending. Try again")
+                    }
+                }
             }
             when (val s = state) {
                 CatLoad.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -322,7 +327,7 @@ private fun CategorySheet(c: Category, money: CategoryMonth?, onSpent: () -> Uni
             money?.totals?.let { totals ->
                 val spend = money.spend[c.id]
                 Fact(
-                    "Spent in ${money.period.label()}",
+                    "Spent in ${money.period?.label().orEmpty()}",
                     spend?.let { formatMoney(it.total.toPlainString(), totals.currency) + if (it.fromChildren) ", with sub-categories" else "" } ?: "Nothing",
                 )
                 if (spend != null && spend.total.signum() != 0) TextButton(onClick = onSpent, shapes = ButtonDefaults.shapes()) { Text("Show these transactions") }
