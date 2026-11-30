@@ -201,7 +201,7 @@ private fun Legend(label: String, color: Color) {
 fun BudgetGoalsCard(budget: Budget?, goals: List<Goal>) {
     val running = budget?.let(::runningFixed).orEmpty()
     if ((budget == null || budget.lines.isEmpty()) && running.isEmpty() && goals.isEmpty()) return
-    SectionCard("Budget and goals") {
+    SectionCard("Budget and goals", "current period") {
         if (budget != null && budget.lines.isNotEmpty()) {
             val t = budget.totals
             SubHeading("Spending limits")

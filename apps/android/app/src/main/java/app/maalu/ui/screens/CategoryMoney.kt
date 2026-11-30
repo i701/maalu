@@ -1,5 +1,6 @@
 package app.maalu.ui.screens
 
+import app.maalu.data.Span
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
@@ -20,8 +21,8 @@ import app.maalu.data.formatMoney
 import app.maalu.data.statusLabel
 import app.maalu.ui.theme.Accents
 
-/** What the Categories screen shows of one month; a part that could not be loaded is null and left out. */
-data class CategoryMonth(val month: String, val totals: CategoryTotals?, val budget: Budget?, val spend: Map<String, CategorySpend>)
+/** What the Categories screen shows of one budget period; a part that could not be loaded is null and left out. */
+data class CategoryMonth(val on: String, val period: Span, val totals: CategoryTotals?, val budget: Budget?, val spend: Map<String, CategorySpend>)
 
 val LimitRingSize = 44.dp
 

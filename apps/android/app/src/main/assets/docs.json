@@ -198,7 +198,7 @@
 					"type": "list",
 					"items": [
 						"**Balance**, or **Owed** for a credit card, with its credit use if it has a limit.",
-						"**In** and **Out** this month, in your base currency. On the web, a month starts on your [start day](/settings).",
+						"**In** and **Out** this month, in your base currency. On the web and Android, a month starts on your [start day](/settings).",
 						"A **Planned** box with the upcoming bills and income that touch the account, linking to the [month plan](/plan).",
 						"The account's debit or credit cards, with **Repay** on a credit card."
 					]
@@ -1221,7 +1221,7 @@
 				},
 				{
 					"type": "p",
-					"text": "A period is a month. By default it is a calendar month, but if you are paid on the 25th you can line periods up with your pay: press the **Budget settings** button at the top of the page and set **A period starts on day**. The arrows beside the period name show earlier and later periods. On the web, the [dashboard](/dashboard) follows the same periods and you can also change the day from [Settings](/settings); the Android and iOS apps' dashboards still show calendar months. Pick a day just before your salary usually arrives, so a payment that is a few days late still counts in the right period."
+					"text": "A period is a month. By default it is a calendar month, but if you are paid on the 25th you can line periods up with your pay: press the **Budget settings** button at the top of the page and set **A period starts on day**. The arrows beside the period name show earlier and later periods. On the web and Android, the [dashboard](/dashboard) follows the same periods and you can also change the day from [Settings](/settings); the iOS app's dashboard still shows calendar months. Pick a day just before your salary usually arrives, so a payment that is a few days late still counts in the right period."
 				},
 				{
 					"type": "h2",
@@ -1947,7 +1947,7 @@
 					"type": "list",
 					"items": [
 						"Transfers between your accounts are neither income nor spending.",
-						"On the web, a month is your budget period: it starts on the day you chose in [Settings](/settings), so with day 25 January runs from 25 December to 24 January. The Android and iOS apps still use calendar months.",
+						"On the web and Android, a month is your budget period: it starts on the day you chose in [Settings](/settings), so with day 25 January runs from 25 December to 24 January. The iOS app still uses calendar months.",
 						"A refund takes away from spending in its category, in the month it arrived. A month with big refunds can even show spending below zero.",
 						"Planned transactions, the Trash, balance adjustments and accounts left out of totals are not counted.",
 						"Amounts are in your base currency, at the rate each transaction was saved with."

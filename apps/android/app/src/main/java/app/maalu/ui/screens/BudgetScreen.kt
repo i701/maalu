@@ -118,7 +118,7 @@ private fun statusColor(status: String): Color = when (status) {
  * set dates (read-only here) and the savings goals. Limits and goals are added, edited and removed from here.
  */
 @Composable
-fun BudgetScreen(api: Api, on: String) {
+fun BudgetScreen(api: Api, on: String, onPeriodsChanged: () -> Unit = {}) {
     var attempt by remember { mutableIntStateOf(0) }
     var refreshing by remember { mutableStateOf(false) }
     var line by remember { mutableStateOf<BudgetLine?>(null) }
@@ -212,7 +212,7 @@ fun BudgetScreen(api: Api, on: String) {
     moving?.let { l ->
         if (budgetNow != null) MoveMoneyDialog(api, budgetNow, l, onClose = { moving = null }) { msg -> moving = null; attempt++; scope.launch { snackbar?.showSnackbar(msg) } }
     }
-    if (settings && budgetNow != null) BudgetSettingsDialog(api, budgetNow, { settings = false }) { settings = false; attempt++; scope.launch { snackbar?.showSnackbar("Settings saved") } }
+    if (settings && budgetNow != null) BudgetSettingsDialog(api, budgetNow, { settings = false }) { settings = false; attempt++; onPeriodsChanged(); scope.launch { snackbar?.showSnackbar("Settings saved") } }
     history?.let { l -> MoveHistorySheet(api, l, currency, onClose = { history = null }) }
     limitForm?.let { lf ->
         if (budgetNow != null) LineFormScreen(api, currency, budgetNow, lf.start, lf.editingId, onClose = { limitForm = null }) {

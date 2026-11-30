@@ -2,6 +2,9 @@
 
 package app.maalu.ui.screens
 
+import app.maalu.data.periodOf
+import app.maalu.data.label
+import app.maalu.data.Span
 import androidx.compose.material.icons.outlined.History
 import app.maalu.ui.components.SecondaryButton
 import app.maalu.ui.components.DangerButton
@@ -91,7 +94,6 @@ import app.maalu.data.formatMoney
 import app.maalu.data.groupByDay
 import app.maalu.data.groupLabel
 import app.maalu.data.historySummary
-import app.maalu.data.monthBounds
 import app.maalu.data.repayForm
 import app.maalu.data.statementLine
 import app.maalu.data.suggestedMethod
@@ -127,6 +129,7 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
     var allAccounts by remember { mutableStateOf<List<Account>>(emptyList()) }
     var failed by remember { mutableStateOf<String?>(null) }
     var month by remember { mutableStateOf<Totals?>(null) }
+    var period by remember { mutableStateOf<Span?>(null) }
     var statement by remember { mutableStateOf<CardStatement?>(null) }
     var balances by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var range by remember { mutableStateOf(HistoryRange.Quarter) }
@@ -169,8 +172,8 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
         account = acc
         allAccounts = (api.get<List<Account>>("accounts") as? ApiResult.Ok)?.data.orEmpty()
         cards = (api.get<List<Card>>("cards") as? ApiResult.Ok)?.data.orEmpty()
-        val (from, to) = monthBounds(LocalDate.now())
-        month = (api.get<Totals>("transactions/summary", mapOf("account_id" to accountId, "date_from" to "$from", "date_to" to "$to")) as? ApiResult.Ok)?.data
+        period = api.periodOf(LocalDate.now())
+        month = period?.let { (api.get<Totals>("transactions/summary", mapOf("account_id" to accountId, "date_from" to "${it.from}", "date_to" to "${it.to}")) as? ApiResult.Ok)?.data }
         statement = if (acc.group == "card" && acc.statementDay != null) (api.get<CardStatement>("accounts/$accountId/statement") as? ApiResult.Ok)?.data else null
         balances = (api.get<List<BalanceAfter>>("accounts/$accountId/balances-after", mapOf("limit" to "500")) as? ApiResult.Ok)?.data.orEmpty().associate { it.transactionId to it.balance }
         refreshing = false
@@ -207,7 +210,7 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
         else -> PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; reload++ }, modifier = Modifier.fillMaxSize()) {
             val groups = groupByDay(items.toList())
             LazyColumn(Modifier.fillMaxSize().fadeInOnAppear().fadingEdges(listState), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
-                item { Header(acc, month) }
+                item { Header(acc, month, period) }
                 item {
                     Actions(
                         acc,
@@ -296,9 +299,15 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
     }
 }
 
-/** The balance, in its colour, with what came in and went out this month. */
+/** "this month", or "25 Nov – 24 Dec" when the budget period is not the calendar month. */
+private fun periodWords(period: Span?): String {
+    if (period == null || period.from.dayOfMonth == 1) return "this month"
+    return period.label()
+}
+
+/** The balance, in its colour, with what came in and went out this period. */
 @Composable
-private fun Header(a: Account, month: Totals?) {
+private fun Header(a: Account, month: Totals?, period: Span?) {
     val negative = a.balance.startsWith("-")
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Surface(modifier = Modifier.elevation(2, MaterialTheme.shapes.extraLarge), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -317,8 +326,8 @@ private fun Header(a: Account, month: Totals?) {
             }
         }
         if (month != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MonthCard("In this month", month.income, month.currency, Modifier.weight(1f))
-            MonthCard("Out this month", month.expense, month.currency, Modifier.weight(1f))
+            MonthCard("In ${periodWords(period)}", month.income, month.currency, Modifier.weight(1f))
+            MonthCard("Out ${periodWords(period)}", month.expense, month.currency, Modifier.weight(1f))
         }
     }
 }

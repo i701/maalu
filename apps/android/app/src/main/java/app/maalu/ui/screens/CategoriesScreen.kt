@@ -2,6 +2,9 @@
 
 package app.maalu.ui.screens
 
+import app.maalu.data.periodOf
+import app.maalu.data.label
+import app.maalu.data.Span
 import app.maalu.ui.components.SecondaryButton
 import app.maalu.ui.components.DangerButton
 import app.maalu.ui.components.fadingEdges
@@ -97,15 +100,11 @@ import app.maalu.ui.theme.Accents
 import androidx.compose.foundation.layout.Spacer
 import app.maalu.data.Budget
 import app.maalu.data.CategoryTotals
-import app.maalu.data.budgetDay
 import app.maalu.data.fixedInPeriod
 import app.maalu.data.formatMoney
 import app.maalu.data.kindShares
 import app.maalu.data.Kind
 import app.maalu.data.limitFor
-import app.maalu.data.monthBounds
-import app.maalu.data.monthLabel
-import app.maalu.data.shortDate
 import app.maalu.data.spendByCategory
 import app.maalu.data.totalSpent
 import app.maalu.ui.components.SummaryPill
@@ -162,18 +161,18 @@ fun CategoriesScreen(api: Api, month: String, onOpenTransactions: (TxFilters) ->
     val all = (state as? CatLoad.Loaded)?.items.orEmpty()
     // the money is an extra: the categories work without it
     val loadedMonth by produceState<CategoryMonth?>(null, month, attempt) {
-        val on = LocalDate.parse(month)
-        val (start, end) = monthBounds(on)
-        value = coroutineScope {
-            val totals = async { api.get<CategoryTotals>("transactions/categories", mapOf("date_from" to "$start", "date_to" to "$end")) }
-            val budget = async { api.get<Budget>("budget", mapOf("on" to "${budgetDay(on, LocalDate.now())}")) }
+        val period = api.periodOf(LocalDate.parse(month))
+        value = if (period == null) null else coroutineScope {
+            val totals = async { api.get<CategoryTotals>("transactions/categories", mapOf("date_from" to "${period.from}", "date_to" to "${period.to}")) }
+            // asked for by the period's own day, so the limits are for the period on screen
+            val budget = async { api.get<Budget>("budget", mapOf("on" to "${period.from}")) }
             val t = (totals.await() as? ApiResult.Ok)?.data
-            CategoryMonth(month, t, (budget.await() as? ApiResult.Ok)?.data, spendByCategory(t?.categories.orEmpty()))
+            CategoryMonth(month, period, t, (budget.await() as? ApiResult.Ok)?.data, spendByCategory(t?.categories.orEmpty()))
         }
     }
-    // never another month's figures while the one picked is on its way
-    val money = loadedMonth?.takeIf { it.month == month }
-    val openSpent = { c: Category -> onOpenTransactions(categoryTransactions(c.id, c.name, LocalDate.parse(month))) }
+    // never another period's figures while the one picked is on its way
+    val money = loadedMonth?.takeIf { it.on == month }
+    val openSpent = { c: Category -> money?.let { onOpenTransactions(categoryTransactions(c.id, c.name, it.period)) } ?: Unit }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -185,7 +184,7 @@ fun CategoriesScreen(api: Api, month: String, onOpenTransactions: (TxFilters) ->
                 if (all.any { !it.isSalary }) SecondaryButton(onClick = { sorting = true }, modifier = Modifier.padding(horizontal = 16.dp)) {
                     Text(sortKindsButtonLabel(unsortedCount(all)))
                 }
-                money?.totals?.let { MonthSpent(it, month) }
+                money?.let { m -> m.totals?.let { MonthSpent(it, m.period) } }
             }
             when (val s = state) {
                 CatLoad.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -300,12 +299,12 @@ private fun CategoryRow(c: Category, indented: Boolean = false, money: CategoryM
 
 /** The month's spending and how much of it is in categories not yet sorted into need or want. */
 @Composable
-private fun MonthSpent(totals: CategoryTotals, month: String) {
+private fun MonthSpent(totals: CategoryTotals, period: Span) {
     val spent = totalSpent(totals.categories)
     if (spent.signum() <= 0) return
     val unsorted = kindShares(totals.categories)?.firstOrNull { it.kind == Kind.Unsorted }?.share ?: 0.0
     FlowRow(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        SummaryPill("${formatMoney(spent.toPlainString(), totals.currency)} spent in ${monthLabel(LocalDate.parse(month))}")
+        SummaryPill("${formatMoney(spent.toPlainString(), totals.currency)} spent in ${period.label()}")
         if (unsorted > 0) SummaryPill("${(unsorted * 100).roundToInt()}% not sorted")
     }
 }
@@ -323,18 +322,13 @@ private fun CategorySheet(c: Category, money: CategoryMonth?, onSpent: () -> Uni
             money?.totals?.let { totals ->
                 val spend = money.spend[c.id]
                 Fact(
-                    "Spent in ${monthLabel(LocalDate.parse(money.month))}",
+                    "Spent in ${money.period.label()}",
                     spend?.let { formatMoney(it.total.toPlainString(), totals.currency) + if (it.fromChildren) ", with sub-categories" else "" } ?: "Nothing",
                 )
                 if (spend != null && spend.total.signum() != 0) TextButton(onClick = onSpent, shapes = ButtonDefaults.shapes()) { Text("Show these transactions") }
             }
             money?.budget?.let { budget ->
-                limitFor(budget, c.id, c.parentId)?.let { limit ->
-                    Fact("Limit", limitText(limit, budget.currency))
-                    // a budget period that starts mid-month is not the month picked: say which one the figure is for
-                    val (start, end) = monthBounds(LocalDate.parse(money.month))
-                    budget.period?.takeIf { it.start != "$start" || it.end != "$end" }?.let { Fact("Period", "${shortDate(it.start)} to ${shortDate(it.end)}") }
-                }
+                limitFor(budget, c.id, c.parentId)?.let { limit -> Fact("Limit", limitText(limit, budget.currency)) }
             }
             if (c.isSalary) Text("This is the default category for pay: it can't be renamed, merged or deleted.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

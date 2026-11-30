@@ -163,7 +163,12 @@ data class BalancePoint(val date: String, val total: String, val assets: String 
 data class BalanceTrend(val currency: String, val points: List<BalancePoint> = emptyList())
 
 @Serializable
-data class MonthlyPoint(val month: String, val income: String, val expense: String)
+data class MonthlyPoint(
+    val month: String, val income: String, val expense: String,
+    /** The days counted: a budget period, or the calendar month. */
+    @SerialName("date_from") val dateFrom: String = "",
+    @SerialName("date_to") val dateTo: String = "",
+)
 
 @Serializable
 data class Monthly(val currency: String, val months: List<MonthlyPoint> = emptyList())

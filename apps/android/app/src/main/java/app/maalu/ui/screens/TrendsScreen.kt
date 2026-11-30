@@ -2,6 +2,8 @@
 
 package app.maalu.ui.screens
 
+import app.maalu.data.span
+import app.maalu.data.periods
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.Surface
 import app.maalu.ui.components.fadingEdges
@@ -49,7 +51,6 @@ import app.maalu.data.heat
 import app.maalu.data.maxCell
 import app.maalu.data.monthColumn
 import app.maalu.data.monthlyAverage
-import app.maalu.data.trendBounds
 import app.maalu.ui.components.SegmentedPills
 import app.maalu.ui.theme.Accents
 import app.maalu.ui.theme.MoneyStyle
@@ -75,10 +76,20 @@ fun TrendsScreen(api: Api) {
     var refreshing by remember { mutableStateOf(false) }
 
     LaunchedEffect(months, reload) {
-        val (from, to) = trendBounds(months, LocalDate.now())
-        when (val r = api.get<CategoryMonths>("transactions/categories/monthly", mapOf("date_from" to "$from", "date_to" to "$to"))) {
-            is ApiResult.Ok -> { data = r.data; error = null }
-            is ApiResult.Failed -> error = r.message
+        // the columns are budget periods, so those come first
+        when (val p = api.periods(LocalDate.now(), months)) {
+            is ApiResult.Failed -> error = p.message
+            is ApiResult.Ok -> {
+                val query = buildMap {
+                    p.data.months.firstOrNull()?.span()?.let { put("date_from", "${it.from}") }
+                    p.data.months.lastOrNull()?.span()?.let { put("date_to", "${it.to}") }
+                    put("periods", "true")
+                }
+                when (val r = api.get<CategoryMonths>("transactions/categories/monthly", query)) {
+                    is ApiResult.Ok -> { data = r.data; error = null }
+                    is ApiResult.Failed -> error = r.message
+                }
+            }
         }
         refreshing = false
     }

@@ -2,6 +2,8 @@
 
 package app.maalu.ui.screens
 
+import app.maalu.data.span
+import app.maalu.data.periods
 import app.maalu.ui.components.fadingEdges
 import androidx.compose.foundation.lazy.rememberLazyListState
 import app.maalu.ui.components.fadeInOnAppear
@@ -64,9 +66,19 @@ fun CompareScreen(api: Api) {
     var reload by remember { mutableIntStateOf(0) }
     var refreshing by remember { mutableStateOf(false) }
     val chosen = ComparePreset.valueOf(preset)
-    val periods = periodsFor(chosen, LocalDate.now())
+    // the month presets are budget periods, which only the API knows; the others are plain dates
+    var shownPeriods by remember { mutableStateOf<app.maalu.data.Periods?>(null) }
 
     LaunchedEffect(preset, reload) {
+        val today = LocalDate.now()
+        val periods = if (chosen == ComparePreset.ThisMonth || chosen == ComparePreset.LastMonth) {
+            when (val p = api.periods(today, 3)) {
+                is ApiResult.Failed -> { error = p.message; refreshing = false; return@LaunchedEffect }
+                // a server too old to give the days answers in calendar months
+                is ApiResult.Ok -> p.data.months.mapNotNull { it.span() }.let { if (it.size == 3) periodsFor(chosen, today, it) else periodsFor(chosen, today) }
+            }
+        } else periodsFor(chosen, today)
+        shownPeriods = periods
         coroutineScope {
             val now = async { api.get<CategoryTotals>("transactions/categories", mapOf("date_from" to "${periods.now.from}", "date_to" to "${periods.now.to}")) }
             val before = async { api.get<CategoryTotals>("transactions/categories", mapOf("date_from" to "${periods.before.from}", "date_to" to "${periods.before.to}")) }
@@ -82,6 +94,7 @@ fun CompareScreen(api: Api) {
             ChipRow(ComparePreset.entries, chosen, { it.label }) { data = null; preset = it.name }
         }
         ReportState(data, error, onRetry = { error = null; reload++ }) { d ->
+            val periods = shownPeriods ?: return@ReportState
             val money = { a: String -> app.maalu.data.formatMoney(a, d.currency) }
             val totals = compareTotals(d.before, d.now)
             val spending = compareRows(d.before, d.now, "expense")

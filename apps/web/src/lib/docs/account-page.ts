@@ -21,7 +21,7 @@ export const accountPage: Doc = {
 			type: "list",
 			items: [
 				"**Balance**, or **Owed** for a credit card, with its credit use if it has a limit.",
-				"**In** and **Out** this month, in your base currency. On the web, a month starts on your [start day](/settings).",
+				"**In** and **Out** this month, in your base currency. On the web and Android, a month starts on your [start day](/settings).",
 				"A **Planned** box with the upcoming bills and income that touch the account, linking to the [month plan](/plan).",
 				"The account's debit or credit cards, with **Repay** on a credit card.",
 			],

@@ -26,6 +26,13 @@ class ReportsLogicTest {
         assertEquals(LocalDate.of(2027, 2, 28), sameDayYearsAgo(LocalDate.of(2028, 2, 29), 1))
     }
 
+    @Test fun monthPresetsTakeTheBudgetPeriodsGiven() {
+        val pay = listOf("2026-09", "2026-10", "2026-11").map { Span(LocalDate.parse("$it-25"), LocalDate.parse("$it-25").plusMonths(1).minusDays(1)) }
+        val last = periodsFor(ComparePreset.LastMonth, today, pay)
+        assertEquals("25 Oct – 24 Nov", last.now.label); assertEquals(LocalDate.of(2026, 9, 25), last.before.from)
+        assertEquals("25 Nov – 24 Dec", periodsFor(ComparePreset.ThisMonth, today, pay).now.label)
+    }
+
     @Test fun rowsLineUpByCategoryAndSortByTheBiggestMove() {
         val before = listOf(cat("a", "Food", "100"), cat("b", "Gone", "40"), cat("c", "Rent", "1000"))
         val now = listOf(cat("a", "Food", "250.50"), cat("c", "Rent", "1000"), cat("d", "New", "30"))
@@ -54,8 +61,6 @@ class ReportsLogicTest {
     }
 
     @Test fun trendsRangesAndColumns() {
-        val (from, to) = trendBounds(12, today)
-        assertEquals(LocalDate.of(2025, 12, 1), from); assertEquals(LocalDate.of(2026, 11, 30), to)
         assertEquals("Mar 26", monthColumn("2026-03")); assertEquals("Dec 25", monthColumn("2025-12"))
         val rows = listOf(
             CategoryMonthRow("expense", "a", "Food", "blue", amounts = listOf("10.10", "0", "30"), total = "40.10"),

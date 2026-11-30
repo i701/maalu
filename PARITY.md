@@ -9,19 +9,18 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 
 | | Web | Android | iOS |
 |---|---:|---:|---:|
-| ✅ done | 79 | 73 | 66 |
+| ✅ done | 79 | 74 | 66 |
 | 🟡 partial | 0 | 0 | 1 |
-| ❌ missing | 1 | 4 | 8 |
+| ❌ missing | 1 | 3 | 8 |
 | ➖ n/a | 3 | 6 | 8 |
 
 ## Still to build on Web (1)
 
 - ❌ **Search places** (Dashboard and reports).
 
-## Still to build on Android (4)
+## Still to build on Android (3)
 
 - ❌ **Export to Excel** (Transactions).
-- ❌ **Reports by budget period, and a custom range on the Dashboard** (Dashboard and reports).
 - ❌ **Push notifications** (Notifications). Needs a push channel in the API first.
 - ❌ **Backup and restore** (Settings and the rest).
 
@@ -139,7 +138,7 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 | Feature | Web | Android | iOS |
 |---|:---:|:---:|:---:|
 | **Dashboard**<br>Available to spend, the month strip, spending by category, net worth, cash flow, budget and goals, coming up and latest. | ✅ done | ✅ done | ✅ done |
-| **Reports by budget period, and a custom range on the Dashboard**<br>The Dashboard, Categories, Trends, Compare and the account page follow periods that start on the chosen day; the Dashboard can also show a custom range of dates, and the day can be changed from Settings. | ✅ done | ❌ missing | ❌ missing |
+| **Reports by budget period, and a custom range on the Dashboard**<br>The Dashboard, Categories, Trends, Compare and the account page follow periods that start on the chosen day; the Dashboard can also show a custom range of dates, and the day can be changed from Settings. | ✅ done | ✅ done | ❌ missing |
 | **Spending by month, stacked by category**<br>A Dashboard card of spending per month for the last 6 or 12 months, stacked by the biggest categories; press along the bars to pick a month, hold a category to follow it. | ✅ done | ✅ done | ✅ done |
 | **Dashboard summaries**<br>The Dashboard opens on Available to spend and Kept this month, the latter with a donut of income kept against spent. On the apps they are drawn flat on the page, and net worth, with a donut of assets against liabilities, is on Accounts. | ✅ done | ✅ done | ✅ done |
 | **Arrange the dashboard**<br>Drag the dashboard's cards, or move them with arrows or a move menu, into your own order; kept on the device, one per app. | ✅ done | ✅ done | ✅ done |

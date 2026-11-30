@@ -24,18 +24,25 @@ data class Range(val from: LocalDate, val to: LocalDate, val label: String)
 /** The two stretches being compared: [now] is the one being looked at and [before] the one it is held against. */
 data class Periods(val now: Range, val before: Range)
 
-private fun monthRange(on: LocalDate): Range { val (a, b) = monthBounds(on); return Range(a, b, monthLabel(on)) }
+private fun calendarSpan(on: LocalDate): Span = monthBounds(on).let { Span(it.first, it.second) }
+
+/** A whole period, named "October 2026" or, when it is not a calendar month, by its days. */
+private fun wholePeriod(span: Span) = Range(span.from, span.to, span.label())
 
 /** The same month and day [years] earlier; 29 February becomes the 28th when that year has none. */
 fun sameDayYearsAgo(day: LocalDate, years: Long): LocalDate = day.minusYears(years)
 
 /**
- * The two periods a preset stands for on [today]. A month is the whole month (so this one is not over yet), a year is the
+ * The two periods a preset stands for on [today]. A month is the whole budget period (so this one is not over yet), taken
+ * from [periods] (the last three, oldest first; calendar months when left out), a year is the
  * year so far held against the same days a year before, so the two are the same length.
  */
-fun periodsFor(preset: ComparePreset, today: LocalDate): Periods = when (preset) {
-    ComparePreset.ThisMonth -> Periods(monthRange(today), monthRange(today.minusMonths(1)))
-    ComparePreset.LastMonth -> Periods(monthRange(today.minusMonths(1)), monthRange(today.minusMonths(2)))
+fun periodsFor(
+    preset: ComparePreset, today: LocalDate,
+    periods: List<Span> = listOf(2L, 1L, 0L).map { calendarSpan(today.minusMonths(it)) },
+): Periods = when (preset) {
+    ComparePreset.ThisMonth -> periods.takeLast(2).let { Periods(wholePeriod(it[1]), wholePeriod(it[0])) }
+    ComparePreset.LastMonth -> periods.takeLast(3).let { Periods(wholePeriod(it[1]), wholePeriod(it[0])) }
     ComparePreset.Last30 -> Periods(
         Range(today.minusDays(29), today, "the last 30 days"),
         Range(today.minusDays(59), today.minusDays(30), "the 30 days before"),
@@ -114,10 +121,6 @@ data class CategoryMonthRow(
 data class CategoryMonths(val currency: String, val months: List<String> = emptyList(), val categories: List<CategoryMonthRow> = emptyList())
 
 val TrendRanges = listOf(6, 12, 24)
-
-/** The first and last day to ask for so that the table ends with the month [today] is in and spans [months] months. */
-fun trendBounds(months: Int, today: LocalDate): Pair<LocalDate, LocalDate> =
-    today.minusMonths((months - 1).toLong()).withDayOfMonth(1) to monthBounds(today).second
 
 /** "Mar 26" for "2026-03": short enough for a narrow column, with the year so a long range reads. */
 fun monthColumn(month: String): String {

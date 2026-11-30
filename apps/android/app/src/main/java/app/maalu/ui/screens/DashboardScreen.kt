@@ -2,6 +2,10 @@
 
 package app.maalu.ui.screens
 
+import app.maalu.data.span
+import app.maalu.data.periods
+import app.maalu.data.before
+import app.maalu.data.Span
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -99,8 +103,6 @@ import app.maalu.data.kindShares
 import app.maalu.data.formatMoney
 import app.maalu.ui.components.MoneyText
 import app.maalu.data.kept
-import app.maalu.data.monthBounds
-import app.maalu.data.monthLabel
 import app.maalu.data.percentChange
 import app.maalu.data.spendingRows
 import app.maalu.ui.theme.Accents
@@ -123,6 +125,10 @@ private data class DashboardData(
     val upcoming: List<Transaction>? = null,
     val accounts: List<Account> = emptyList(),
     val categoryMonths: CategoryMonths? = null,
+    /** The days the figures above are for. */
+    val shown: Span,
+    /** Whether the budget period shown is the one today is in. */
+    val isCurrent: Boolean = false,
     /** Something above failed to load, so a card may be missing. */
     val partial: Boolean = false,
 )
@@ -133,10 +139,10 @@ private sealed interface State {
     data class Failed(val message: String) : State
 }
 
-/** Home: available to spend, the month's income, spending and what was kept, and where it went. */
+/** Home: available to spend, the period's (or the chosen dates') income, spending and what was kept, and where it went. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DashboardScreen(api: Api, month: String, onOpenPlan: () -> Unit = {}, onOpenTransactions: () -> Unit = {}) {
+fun DashboardScreen(api: Api, month: String, range: Span? = null, onOpenPlan: () -> Unit = {}, onOpenTransactions: () -> Unit = {}) {
     // the transaction whose sheet is open
     var picked by remember { mutableStateOf<Transaction?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
@@ -150,26 +156,37 @@ fun DashboardScreen(api: Api, month: String, onOpenPlan: () -> Unit = {}, onOpen
     var arranging by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    val state by produceState<State>(State.Loading, month, attempt) {
+    val state by produceState<State>(State.Loading, month, range, attempt) {
         if (!refreshing) value = State.Loading
-        val (start, end) = monthBounds(on)
-        val (pStart, pEnd) = monthBounds(on.minusMonths(1))
+        // the API knows where the budget periods fall, so the months come before what uses them
+        val monthly = api.periods(range?.to ?: on, 12)
+        val periods = (monthly as? ApiResult.Ok)?.data?.months.orEmpty()
+        val spans = periods.mapNotNull { it.span() }
+        val shown = range ?: spans.lastOrNull()
+        val compared = range?.before() ?: spans.getOrNull(spans.lastIndex - 1)
+        if (shown == null || compared == null) {
+            value = State.Failed((monthly as? ApiResult.Failed)?.message ?: "This server doesn't say when your budget periods start.")
+            refreshing = false
+            return@produceState
+        }
+        fun days(span: Span) = mapOf("date_from" to "${span.from}", "date_to" to "${span.to}")
         value = coroutineScope {
-            val totals = async { api.get<Totals>("transactions/summary", mapOf("date_from" to "$start", "date_to" to "$end")) }
-            val before = async { api.get<Totals>("transactions/summary", mapOf("date_from" to "$pStart", "date_to" to "$pEnd")) }
-            val cats = async { api.get<CategoryTotals>("transactions/categories", mapOf("date_from" to "$start", "date_to" to "$end")) }
+            val totals = async { api.get<Totals>("transactions/summary", days(shown)) }
+            val before = async { api.get<Totals>("transactions/summary", days(compared)) }
+            val cats = async { api.get<CategoryTotals>("transactions/categories", days(shown)) }
             val avail = async { api.get<AvailableToSpend>("stats/available-to-spend") }
-            val monthlyCall = async { api.get<Monthly>("stats/monthly", mapOf("months" to "12", "to" to "$end")) }
-            val budgetCall = async { api.get<Budget>("budget", mapOf("on" to "$start")) }
+            // always the current period, whatever the rest of the page shows
+            val budgetCall = async { api.get<Budget>("budget") }
             val categoryMonthsCall = async {
-                api.get<CategoryMonths>("transactions/categories/monthly", mapOf("date_from" to "${start.minusMonths(11)}", "date_to" to "$end"))
+                api.get<CategoryMonths>("transactions/categories/monthly", days(Span(spans.first().from, spans.last().to)) + ("periods" to "true"))
             }
             val goalsCall = async { api.get<List<Goal>>("goals") }
             val latestCall = async { api.get<List<Transaction>>("transactions", mapOf("limit" to "5")) }
             val accountsCall = async { api.get<List<Account>>("accounts") }
             val upcomingCall = async { api.get<List<Transaction>>("transactions", mapOf("planned" to "true", "limit" to "5")) }
             val t = totals.await(); val b = before.await(); val c = cats.await(); val a = avail.await()
-            val extras = listOf(a, monthlyCall.await(), budgetCall.await(), categoryMonthsCall.await(), goalsCall.await(), latestCall.await(), upcomingCall.await(), accountsCall.await())
+            val extras = listOf(a, budgetCall.await(), categoryMonthsCall.await(), goalsCall.await(), latestCall.await(), upcomingCall.await(), accountsCall.await())
+            val today = LocalDate.now()
             when {
                 t is ApiResult.Failed -> State.Failed(t.message)
                 b is ApiResult.Failed -> State.Failed(b.message)
@@ -178,13 +195,15 @@ fun DashboardScreen(api: Api, month: String, onOpenPlan: () -> Unit = {}, onOpen
                     DashboardData(
                         (t as ApiResult.Ok).data, (b as ApiResult.Ok).data, (c as ApiResult.Ok).data.categories,
                         (a as? ApiResult.Ok)?.data,
-                        (monthlyCall.await() as? ApiResult.Ok)?.data?.months.orEmpty(),
+                        periods,
                         (budgetCall.await() as? ApiResult.Ok)?.data,
                         (goalsCall.await() as? ApiResult.Ok)?.data.orEmpty(),
                         (latestCall.await() as? ApiResult.Ok)?.data,
                         (upcomingCall.await() as? ApiResult.Ok)?.data,
                         (accountsCall.await() as? ApiResult.Ok)?.data.orEmpty(),
                         categoryMonths = (categoryMonthsCall.await() as? ApiResult.Ok)?.data,
+                        shown = shown,
+                        isCurrent = range == null && today >= shown.from && today <= shown.to,
                         partial = extras.any { it is ApiResult.Failed },
                     ),
                 )
@@ -209,9 +228,8 @@ fun DashboardScreen(api: Api, month: String, onOpenPlan: () -> Unit = {}, onOpen
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // available to spend is for the current budget period only, so it is hidden for other months
-                val isThisMonth = on == LocalDate.now().withDayOfMonth(1)
-                val available = s.data.available?.takeIf { isThisMonth }
+                // available to spend is for the current budget period only, so it is hidden for other dates
+                val available = s.data.available?.takeIf { s.data.isCurrent }
                 val (order, off) = layout ?: return@LazyColumn
                 val defaults = dashboardSections(hasAvailable = available != null)
                 val onShow = orderSections(order, defaults).filter { it.id !in off }
@@ -232,7 +250,7 @@ fun DashboardScreen(api: Api, month: String, onOpenPlan: () -> Unit = {}, onOpen
                         DashboardSection.Balance -> Unit
                         DashboardSection.Monthly -> CashFlowCard(s.data.monthly, s.data.totals.currency)
                         DashboardSection.Budget -> BudgetGoalsCard(s.data.budget, s.data.goals)
-                        DashboardSection.SpendingTrend -> s.data.categoryMonths?.let { SpendingTrendCard(it) }
+                        DashboardSection.SpendingTrend -> s.data.categoryMonths?.let { SpendingTrendCard(it, s.data.monthly) }
                         DashboardSection.NeedsWants -> NeedsWantsCard(kindShares(s.data.categories), s.data.totals.currency, incomeRule(s.data.categories))
                         DashboardSection.MoneyFlow -> MoneyFlowCard(s.data.categories, s.data.totals.currency)
                         DashboardSection.Credit -> CreditUsageCard(s.data.accounts)
@@ -247,7 +265,7 @@ fun DashboardScreen(api: Api, month: String, onOpenPlan: () -> Unit = {}, onOpen
                 }
             }
                 if (arranging) {
-                    val available = s.data.available?.takeIf { on == LocalDate.now().withDayOfMonth(1) }
+                    val available = s.data.available?.takeIf { s.data.isCurrent }
                     val defaults = dashboardSections(hasAvailable = available != null)
                     val saved = layout?.order.orEmpty()
                     val shown = orderSections(saved, defaults)
@@ -333,7 +351,7 @@ private fun Working(a: AvailableToSpend) {
     }
 }
 
-/** What was kept this month, how spending moved, and the income split into kept and spent with the last six months' bars. */
+/** What was kept, how spending moved, and the income split into kept and spent with the last six months' bars. */
 @Composable
 private fun KeptSummary(now: Totals, before: Totals, months: List<MonthlyPoint>) {
     val saved = kept(now.income, now.expense)
@@ -341,7 +359,7 @@ private fun KeptSummary(now: Totals, before: Totals, months: List<MonthlyPoint>)
     val spent = now.expense.toBigDecimalOrNull() ?: BigDecimal.ZERO
     FlatSummary(SummaryBlue) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Kept this month", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
+            Text("Kept", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
             spendingChangeText(now.expense, before.expense)?.let { SummaryPill(it) }
         }
         MoneyText(saved, now.currency, style = MaterialTheme.typography.headlineMedium)
@@ -365,7 +383,7 @@ private fun SpendingCard(categories: List<CategoryTotal>, currency: String) {
         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Spending by category", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             if (rows.isEmpty()) {
-                Text("No spending this month.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("No spending in these dates.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             rows.forEach { row ->
                 val color = Accents[row.color] ?: MaterialTheme.colorScheme.outline

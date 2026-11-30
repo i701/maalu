@@ -2,6 +2,8 @@
 
 package app.maalu.ui.screens
 
+import androidx.compose.material.icons.outlined.CalendarMonth
+import app.maalu.data.Budget
 import app.maalu.ui.components.SecondaryButton
 import app.maalu.ui.components.DangerButton
 import app.maalu.ui.components.elevation
@@ -80,7 +82,7 @@ import kotlinx.coroutines.launch
  * authenticator app, a code to confirm, recovery codes shown once), turn it off, or make new recovery codes.
  */
 @Composable
-fun SettingsScreen(api: Api) {
+fun SettingsScreen(api: Api, onPeriodsChanged: () -> Unit = {}) {
     val edges = rememberLazyListState()
     var reload by remember { mutableIntStateOf(0) }
     var refreshing by remember { mutableStateOf(false) }
@@ -99,6 +101,8 @@ fun SettingsScreen(api: Api) {
     var sessions by remember { mutableStateOf<List<SessionRow>>(emptyList()) }
     var emailOn by remember { mutableStateOf<EmailStatus?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var budget by remember { mutableStateOf<Budget?>(null) }
+    var changingPeriod by remember { mutableStateOf(false) }
     val snackbar = LocalSnackbar.current
     val scope = rememberCoroutineScope()
     fun say(text: String) { scope.launch { snackbar?.showSnackbar(text) } }
@@ -113,6 +117,7 @@ fun SettingsScreen(api: Api) {
         (api.get<List<Goal>>("goals") as? ApiResult.Ok)?.let { goals = it.data }
         (api.get<List<SalaryRule>>("salary-rules") as? ApiResult.Ok)?.let { rules = it.data }
         (api.get<List<SessionRow>>("auth/sessions") as? ApiResult.Ok)?.let { sessions = it.data }
+        (api.get<Budget>("budget") as? ApiResult.Ok)?.let { budget = it.data }
         (api.get<EmailStatus>("email/status") as? ApiResult.Ok)?.let { emailOn = it.data }
         refreshing = false
     }
@@ -177,6 +182,17 @@ fun SettingsScreen(api: Api) {
                             onPick = { r -> save({ it.copy(defaultAccountId = r?.id) }, defaultAccountJson(r?.id)) },
                         )
                         Text("A new transaction starts in this account.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                budget?.let { b ->
+                    item {
+                        SettingsGroup("Your month", Icons.Outlined.CalendarMonth) {
+                            Text(
+                                (if (b.periodStartDay == 1) "Calendar months." else "Periods start on day ${b.periodStartDay}.") + " The budget and the reports follow this.",
+                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            SecondaryButton(onClick = { changingPeriod = true }, modifier = Modifier.fillMaxWidth()) { Text("Change") }
+                        }
                     }
                 }
                 item { SalaryRulesCard(api, rules, allAccounts, goals, user.baseCurrency, onChanged = { reload++ }) }
@@ -254,6 +270,9 @@ fun SettingsScreen(api: Api) {
         }
     }
 
+    budget?.takeIf { changingPeriod }?.let { b ->
+        BudgetSettingsDialog(api, b, { changingPeriod = false }) { changingPeriod = false; reload++; onPeriodsChanged(); say("Settings saved") }
+    }
     if (changingPassword) ChangePasswordDialog(
         api, twoFactor = user?.twoFactorEnabled == true, onClose = { changingPassword = false },
         onDone = { changingPassword = false; reload++; say("Password changed. Your other devices were signed out.") },

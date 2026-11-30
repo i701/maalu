@@ -23,9 +23,9 @@ class CategorySpendLogicTest {
         assertEquals(CategorySpend(BigDecimal("800"), true), spendByCategory(listOf(total("dining", "800", "food")))["food"])
     }
 
-    @Test fun aFigureFiltersTransactionsToItsCategoryAndMonth() {
-        val query = categoryTransactions("food", "Food", LocalDate.of(2026, 11, 1)).query()
-        assertEquals(mapOf("date_from" to "2026-11-01", "date_to" to "2026-11-30", "category_id" to "food"), query)
+    @Test fun aFigureFiltersTransactionsToItsCategoryAndPeriod() {
+        val query = categoryTransactions("food", "Food", Span(LocalDate.of(2026, 10, 25), LocalDate.of(2026, 11, 24))).query()
+        assertEquals(mapOf("date_from" to "2026-10-25", "date_to" to "2026-11-24", "category_id" to "food"), query)
     }
 
     private fun line(id: String, category: String) = BudgetLine(
@@ -56,11 +56,5 @@ class CategorySpendLogicTest {
     @Test fun theTotalCountsCarryAndMovesAndThePlaceCountsEveryLimit() {
         assertEquals(BigDecimal("115"), limitFor(budget, "food", null)?.total)
         assertEquals(2, limitFor(budget, "dining", null)?.place)
-    }
-
-    @Test fun anotherMonthIsAskedAboutMidMonth() {
-        val today = LocalDate.of(2026, 11, 27)
-        assertEquals(today, budgetDay(LocalDate.of(2026, 11, 1), today))
-        assertEquals(LocalDate.of(2026, 10, 15), budgetDay(LocalDate.of(2026, 10, 1), today))
     }
 }

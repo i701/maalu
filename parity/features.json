@@ -1667,7 +1667,12 @@
         ]
       },
       "android": {
-        "status": "missing"
+        "status": "done",
+        "evidence": [
+          "apps/android/app/src/main/java/app/maalu/data/PeriodLogic.kt",
+          "apps/android/app/src/main/java/app/maalu/ui/screens/Shell.kt",
+          "apps/android/app/src/main/java/app/maalu/ui/screens/SettingsScreen.kt"
+        ]
       },
       "ios": {
         "status": "missing"

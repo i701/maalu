@@ -2,6 +2,21 @@
 
 package app.maalu.ui.screens
 
+import java.time.ZoneOffset
+import java.time.Instant
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDateRangePickerState
+import androidx.compose.material3.DateRangePicker
+import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.runtime.produceState
+import app.maalu.ui.components.glowDatePickerColors
+import app.maalu.ui.components.DatePickerDialog
+import app.maalu.data.MAX_RANGE_DAYS
+import app.maalu.data.isUsableRange
+import app.maalu.data.periodOf
+import app.maalu.data.label
+import app.maalu.data.Span
 import app.maalu.R
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.luminance
@@ -40,7 +55,6 @@ import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.mutableStateOf
-import app.maalu.data.monthLabel
 import java.time.LocalDate
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -109,8 +123,16 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
     // back from a destination returns to the tab you were on
     androidx.activity.compose.BackHandler(enabled = destination != null) { route = null }
     androidx.activity.compose.BackHandler(enabled = destination == null && openAccountId != null) { openAccountId = null }
-    // the month lives here so the app bar can move it for the Dashboard, the Budget and the Categories
-    var month by rememberSaveable { mutableStateOf(LocalDate.now().withDayOfMonth(1).toString()) }
+    // a day in the budget period on screen lives here so the app bar can move it for the Dashboard, the Budget and the
+    // Categories; null is today
+    var day by rememberSaveable { mutableStateOf<String?>(null) }
+    // the Dashboard's custom range, "from,to"; null steps through periods
+    var range by rememberSaveable { mutableStateOf<String?>(null) }
+    var pickingRange by remember { mutableStateOf(false) }
+    // bumped when the day periods start on changes, so the app bar asks again
+    var periodTick by remember { mutableIntStateOf(0) }
+    val on = day ?: LocalDate.now().toString()
+    val custom = range?.split(",")?.let { Span(LocalDate.parse(it[0]), LocalDate.parse(it[1])) }
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
     // the person's own: the short-numbers setting, and the name (changed in Settings) that the Dashboard greets them with
@@ -143,6 +165,12 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
     // leaving Docs closes the guide, so coming back starts at the list
     androidx.compose.runtime.LaunchedEffect(route) { if (route != "docs") docSlug = null }
     val monthly = (onTab && !onAccountPage && (selected == DASHBOARD || selected == BUDGET)) || destination?.id == "categories"
+    val onDashboard = onTab && selected == DASHBOARD
+    // the days of the period on screen; null until the server has said
+    val period by produceState<Span?>(null, on, route, selected, periodTick) {
+        if (!monthly) return@produceState
+        value = api.periodOf(LocalDate.parse(on))
+    }
         androidx.compose.runtime.CompositionLocalProvider(LocalSnackbar provides snackbar) { Scaffold(
             // clear, so the backdrop shows through the page and its top bar
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -162,15 +190,21 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                         else if (onAccountPage) IconButton(onClick = { openAccountId = null }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back to accounts") }
                         else if (!onTab) IconButton(onClick = { route = null }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
                     },
-                    subtitle = if (monthly) ({ Text(monthLabel(LocalDate.parse(month))) }) else null,
+                    subtitle = if (monthly) ({ Text((custom?.takeIf { onDashboard } ?: period)?.label() ?: "…") }) else null,
                     actions = {
                         if (onTab && selected == MORE) IconButton(onClick = { route = "settings" }) { Icon(Icons.Outlined.Settings, "Settings") }
-                        if (monthly) {
-                            IconButton(onClick = { month = LocalDate.parse(month).minusMonths(1).toString() }) {
-                                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Previous month")
+                        if (onDashboard && custom != null) IconButton(onClick = { range = null }) {
+                            Icon(Icons.Outlined.Close, "Back to periods")
+                        }
+                        if (onDashboard) IconButton(onClick = { pickingRange = true }) {
+                            Icon(Icons.Outlined.DateRange, "Choose a custom range")
+                        }
+                        if (monthly && !(onDashboard && custom != null)) {
+                            IconButton(onClick = { period?.let { day = it.from.minusDays(1).toString() } }) {
+                                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Previous period")
                             }
-                            IconButton(onClick = { month = LocalDate.parse(month).plusMonths(1).toString() }) {
-                                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Next month")
+                            IconButton(onClick = { period?.let { day = it.to.plusDays(1).toString() } }) {
+                                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Next period")
                             }
                         }
                         IconButton(onClick = { route = "notifications" }) {
@@ -216,11 +250,11 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                 ) { (r, tab, acct) ->
                 val dest = destinationById(r)
                     if (dest != null) when (dest.id) {
-                        "categories" -> CategoriesScreen(api, month, onOpenTransactions = { txSeed = it.toJson(); selected = TRANSACTIONS; route = null })
+                        "categories" -> CategoriesScreen(api, on, onOpenTransactions = { txSeed = it.toJson(); selected = TRANSACTIONS; route = null })
                         "tags" -> TagsScreen(api)
                         "vendors" -> VendorsScreen(api)
                         "subscriptions" -> SubscriptionsScreen(api)
-                        "settings" -> SettingsScreen(api)
+                        "settings" -> SettingsScreen(api, onPeriodsChanged = { periodTick++ })
                         "pending" -> PendingScreen(api, onChanged = { bellTick++ })
                         "trash" -> TrashScreen(api)
                         "groups" -> GroupsScreen(api)
@@ -234,20 +268,48 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                         "plan" -> PlanScreen(api, onOpenAccount = { id, name -> openAccountId = id; openAccountName = name; selected = ACCOUNTS; route = null })
                     }
                     else when (tab) {
-                        DASHBOARD -> DashboardScreen(api, month, onOpenPlan = { route = "plan" }, onOpenTransactions = { selected = TRANSACTIONS })
+                        DASHBOARD -> DashboardScreen(api, on, custom, onOpenPlan = { route = "plan" }, onOpenTransactions = { selected = TRANSACTIONS })
                         TRANSACTIONS -> TransactionsScreen(api, initial = txSeed?.let(::txFiltersFromJson), onInitialUsed = { txSeed = null })
                         ACCOUNTS -> {
                             val id = acct
                             if (id == null) AccountsScreen(api, onOpen = { openAccountId = it.id; openAccountName = it.name })
                             else AccountDetailScreen(api, id, onBack = { openAccountId = null })
                         }
-                        BUDGET -> BudgetScreen(api, month)
+                        BUDGET -> BudgetScreen(api, on, onPeriodsChanged = { periodTick++ })
                         MORE -> MoreScreen(themeMode, onThemeMode, onOpen = { route = it.id }, onSignOut = onSignOut, badges = mapOf("pending" to pending))
                     }
                 }
             }
         }
         }
+    if (pickingRange) RangeDialog(
+        onDismiss = { pickingRange = false },
+        onPick = { picked ->
+            pickingRange = false
+            if (picked.isUsableRange()) range = "${picked.from},${picked.to}"
+            else scope.launch { snackbar.showSnackbar("Pick at most $MAX_RANGE_DAYS days") }
+        },
+    )
+}
+
+/** Two dates for the Dashboard to show instead of a budget period. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RangeDialog(onDismiss: () -> Unit, onPick: (Span) -> Unit) {
+    val state = rememberDateRangePickerState()
+    fun date(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                shapes = ButtonDefaults.shapes(), enabled = state.selectedStartDateMillis != null,
+                onClick = {
+                    state.selectedStartDateMillis?.let { from -> onPick(Span(date(from), date(state.selectedEndDateMillis ?: from))) }
+                },
+            ) { Text("OK") }
+        },
+        dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") } },
+    ) { DateRangePicker(state, modifier = Modifier.weight(1f, fill = false), colors = glowDatePickerColors()) }
 }
 
 /** The mark and name, heading the More tab. */

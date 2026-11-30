@@ -2,6 +2,8 @@
 
 package app.maalu.ui.screens
 
+import app.maalu.data.title
+import app.maalu.data.MonthlyPoint
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.stateDescription
@@ -55,7 +57,7 @@ private val Ranked = listOf(Color(0xFF3D7BFF), Color(0xFFD77BF2), Color(0xFFFF7A
  * along the bars to pick a month; press a chip to follow one category through them.
  */
 @Composable
-fun SpendingTrendCard(data: CategoryMonths) {
+fun SpendingTrendCard(data: CategoryMonths, periods: List<MonthlyPoint> = emptyList()) {
     var count by remember { mutableIntStateOf(6) }
     val stack = remember(data, count) { spendingStack(data, count) } ?: return
     var picked by remember(data, count) { mutableStateOf<Int?>(null) }
@@ -70,7 +72,8 @@ fun SpendingTrendCard(data: CategoryMonths) {
 
     SectionCard("Spending by month") {
         MoneyText(stack.amount(month, held).toPlainString(), data.currency, style = MaterialTheme.typography.headlineSmall)
-        val monthName = month?.let { "${monthShort(it.month)} ${it.month.take(4)}" }
+        // with its days, when the column is a budget period and not the calendar month
+        val monthName = month?.let { m -> periods.firstOrNull { it.month == m.month }?.title() ?: "${monthShort(m.month)} ${m.month.take(4)}" }
         Text(listOfNotNull(held, monthName ?: span).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (data.months.size > 6) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(6, 12).forEach { n -> ChoiceChip(count == n, { count = n }, { Text("$n months") }) }

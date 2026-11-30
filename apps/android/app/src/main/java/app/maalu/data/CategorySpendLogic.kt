@@ -1,7 +1,6 @@
 package app.maalu.data
 
 import java.math.BigDecimal
-import java.time.LocalDate
 
 // Ported from `spendByCategory` (lib/categories.ts) and `limitFor` / `limitColor` (lib/budget.ts) in the web app.
 
@@ -18,11 +17,9 @@ fun spendByCategory(totals: List<CategoryTotal>): Map<String, CategorySpend> {
     }
 }
 
-/** The Transactions filters behind a category's figure for a month; the API counts a parent's sub-categories in. */
-fun categoryTransactions(categoryId: String, name: String, month: LocalDate): TxFilters {
-    val (start, end) = monthBounds(month)
-    return TxFilters(category = Ref(categoryId, name), dateFrom = "$start", dateTo = "$end")
-}
+/** The Transactions filters behind a category's figure for a period; the API counts a parent's sub-categories in. */
+fun categoryTransactions(categoryId: String, name: String, period: Span): TxFilters =
+    TxFilters(category = Ref(categoryId, name), dateFrom = "${period.from}", dateTo = "${period.to}")
 
 /** Everything spent in the month, each category counted once. */
 fun totalSpent(totals: List<CategoryTotal>): BigDecimal =
@@ -54,7 +51,3 @@ fun limitFor(budget: Budget, categoryId: String, parentId: String?): CategoryLim
     }
     return covering(categoryId) ?: parentId?.let(::covering)
 }
-
-/** The day to ask the budget about: today's period for this month, else the period holding most of that month. */
-fun budgetDay(month: LocalDate, today: LocalDate): LocalDate =
-    if (monthBounds(month) == monthBounds(today)) today else month.withDayOfMonth(15)

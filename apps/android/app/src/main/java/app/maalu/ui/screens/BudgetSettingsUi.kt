@@ -59,7 +59,7 @@ fun BudgetSettingsDialog(api: Api, budget: Budget, onClose: () -> Unit, onDone: 
     ) {
         Section("Month starts on day", Icons.Outlined.CalendarMonth) {
             CompactField(day, { day = it.filter(Char::isDigit).take(2); dayProblem = null }, "Day of the month", keyboard = KeyboardOptions(keyboardType = KeyboardType.Number), enabled = !busy, isError = dayProblem != null, placeholder = "1")
-            Text(dayProblem ?: "1 to $MAX_START_DAY. Set it to the day you are paid to budget from payday to payday.", style = MaterialTheme.typography.bodySmall, color = if (dayProblem != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(dayProblem ?: "1 to $MAX_START_DAY. Set it just before the day you are usually paid. The budget and the reports both follow it.", style = MaterialTheme.typography.bodySmall, color = if (dayProblem != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Section("Warn at ${percent.roundToInt()}%", Icons.Outlined.Warning) {
             Slider(value = percent, onValueChange = { percent = it }, valueRange = 1f..100f, enabled = !busy, steps = 0, modifier = Modifier.fillMaxWidth())
