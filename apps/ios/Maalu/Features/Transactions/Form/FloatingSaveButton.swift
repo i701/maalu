@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The transaction form's confirm button as a big Liquid Glass button floating at the bottom, with a spinner in its place while the save is on its way. It lives in a `safeAreaBar`, so the form scrolls under it with a soft blurred edge.
+/// A form's confirm button as a big Liquid Glass button floating at the bottom, with a spinner in its place while the save is on its way. It lives in a `safeAreaBar`, so the form scrolls under it with a soft blurred edge.
 struct FloatingSaveButton: View {
     let isSaving: Bool
     let isEnabled: Bool
@@ -18,7 +18,8 @@ struct FloatingSaveButton: View {
             .frame(maxWidth: .infinity, minHeight: 46)
         }
         .buttonStyle(.glassProminent)
-        .tint(.brand)
+        // a disabled prominent button keeps its tint, so grey has to be asked for; saving stays blue behind the spinner
+        .tint(isEnabled || isSaving ? Color.brand : Color.gray)
         .disabled(!isEnabled || isSaving)
         .padding(.horizontal, 28)
         .padding(.bottom, 10)

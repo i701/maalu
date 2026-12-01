@@ -138,6 +138,35 @@ struct CategoriesTests {
         #expect(CategoryGroup.split(closed, categories: all) { _ in false }.map(\.hasLimits) == [false])
     }
 
+    @Test func theColourDialReadsThePieceByAngle() {
+        let size = CGSize(width: 280, height: 157)
+        func index(_ x: Double, _ y: Double, chosen: Int? = nil) -> Int {
+            ColorDial.index(at: CGPoint(x: x, y: y), in: size, chosen: chosen)
+        }
+        #expect(index(17, 140) == 0)
+        #expect(index(130, 17) == 3)
+        #expect(index(150, 17) == 4)
+        #expect(index(263, 140) == 7)
+        // dragged below the ends
+        #expect(index(0, 300) == 0)
+        #expect(index(280, 300) == 7)
+        // choosing a piece keeps it under the finger
+        for x in stride(from: 20.0, through: 260, by: 10) {
+            for before in ColorDial.names.indices {
+                let first = index(x, 40, chosen: before)
+                #expect(index(x, 40, chosen: first) == first)
+            }
+        }
+    }
+
+    @Test func theChosenColourIsLonger() {
+        let slots = ColorDial.slots(chosen: 2)
+        #expect(slots.first?.lowerBound == 0)
+        #expect(slots.last?.upperBound == 1)
+        let lengths = slots.map { $0.upperBound - $0.lowerBound }
+        #expect(abs(lengths[2] - 2.5 * lengths[0]) < 1e-9)
+    }
+
     @Test func decodingMapsTheWireNames() throws {
         let category = try category(from: categoryJSON(kind: "want", effectiveKind: "want", parentId: "food", parent: "Food", childCount: 2, transactionCount: 4, subscriptionCount: 1))
         #expect(category.id == "1")

@@ -13,59 +13,35 @@ struct CategoryFormView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    TextField("Name", text: $model.draft.name)
-                        .disabled(model.isSalary)
-                } footer: {
-                    if model.isSalary {
-                        Text("The default Salary category keeps its name.")
-                    }
-                }
-                Section {
-                    ColorSwatchGrid(selection: model.draft.color, allowsAutomatic: !model.isEditing) { color in
-                        model.draft.color = color
-                    }
-                } footer: {
-                    if !model.isEditing {
-                        Text("Left automatic, the colour you use least is picked.")
-                    }
-                }
-                Section("Parent") {
-                    if model.parentChoices.isEmpty {
-                        Text(model.isSalary ? "The default Salary category is top-level." : "A category with sub-categories cannot be nested.")
-                            .foregroundStyle(.secondary)
-                    } else {
-                        Picker("Parent", selection: $model.draft.parentId) {
-                            Text("None").tag(String?.none)
-                            ForEach(model.parentChoices) { category in
-                                Text(category.name).tag(Optional(category.id))
-                            }
-                        }
-                    }
-                }
-                Section("Need or want") {
-                    Picker("Kind", selection: $model.draft.kind) {
+            ScrollView {
+                VStack(spacing: 16) {
+                    CategoryColorCard(model: model)
+                    Picker("Need or want", selection: $model.draft.kind) {
+                        Text(String(localized: CategoryKind.need.title)).tag(Optional(CategoryKind.need))
                         Text("Not sorted").tag(CategoryKind?.none)
-                        ForEach(CategoryKind.allCases) { kind in
-                            Text(String(localized: kind.title)).tag(Optional(kind))
-                        }
+                        Text(String(localized: CategoryKind.want.title)).tag(Optional(CategoryKind.want))
                     }
                     .pickerStyle(.segmented)
+                    .controlSize(.large)
+                    CategoryParentRow(model: model)
+                    if let message = model.errorMessage {
+                        Text(message).foregroundStyle(.red)
+                    }
                 }
-                if let message = model.errorMessage {
-                    Text(message).foregroundStyle(.red)
-                }
+                .padding(.horizontal, Spacing.screen)
+                .padding(.vertical, 8)
             }
+            .scrollDismissesKeyboard(.interactively)
+            .safeAreaBar(edge: .bottom) {
+                FloatingSaveButton(isSaving: model.isSaving, isEnabled: model.canSave, action: save)
+            }
+            .gradientHeader(.accentPink)
             .saving(model.isSaving)
             .navigationTitle(model.isEditing ? "Edit Category" : "New Category")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", role: .cancel) { dismiss() }.disabled(model.isSaving)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    SaveButton(isSaving: model.isSaving, isEnabled: model.canSave, action: save)
                 }
             }
             .task { await load() }
