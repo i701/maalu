@@ -58,7 +58,7 @@ struct CategoriesView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("Options", systemImage: "ellipsis.circle") {
                     Button("Add Category", systemImage: "plus") { sheet = .add }
-                    Button("Needs and wants", systemImage: "tune") { isSorting = true }
+                    Button("Needs and wants", systemImage: "slider.horizontal.3") { isSorting = true }
                 }
                 .accentTint(.accentPink)
             }
