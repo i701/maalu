@@ -15,15 +15,7 @@ struct AccountsView: View {
                     AccountsSummarySection(summary: summary, accounts: model.accounts)
                 }
                 ForEach(model.sections) { section in
-                    CardSection {
-                        ForEach(section.accounts) { account in
-                            CardLink(value: AccountRoute(id: account.id)) {
-                                AccountRow(account: account, trend: model.trends[account.id], statement: model.statements[account.id])
-                            }
-                        }
-                    } header: {
-                        SectionTitle(verbatim: section.title)
-                    }
+                    AccountTileGroup(section: section, model: model)
                 }
             }
             .overlay { AccountsPlaceholder(model: model) }

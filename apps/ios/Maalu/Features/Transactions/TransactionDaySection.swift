@@ -19,9 +19,14 @@ struct TransactionDaySection: View {
                 }
                 .contentShape(.rect)
                 .listRowSeparator(.hidden)
-                // the cards' fill; a plain list's own would be pure black in dark mode
-                .listRowBackground(Color(.secondarySystemGroupedBackground))
-                .listRowInsets(EdgeInsets(top: 7, leading: Spacing.screen + Spacing.card, bottom: 7, trailing: Spacing.screen + Spacing.card))
+                // the cards' fill, inset as a tile with a 2pt gap; a plain list's own would be pure black in dark mode
+                .listRowBackground(
+                    UnevenRoundedRectangle.tile(isFirst: day.transactions.first?.id == transaction.id, isLast: day.transactions.last?.id == transaction.id)
+                        .fill(Color(.secondarySystemGroupedBackground))
+                        .padding(.horizontal, Spacing.screen)
+                        .padding(.vertical, 1)
+                )
+                .listRowInsets(EdgeInsets(top: 13, leading: Spacing.screen + 14, bottom: 13, trailing: Spacing.screen + 14))
                 .onTapGesture { onTap(transaction) }
                 .onLongPressGesture { onHold(transaction) }
                 .accessibilityAddTraits(selection.contains(transaction.id) ? [.isButton, .isSelected] : .isButton)
@@ -29,10 +34,9 @@ struct TransactionDaySection: View {
             }
         } header: {
             Text(day.heading())
-                .font(.footnote.weight(.semibold))
-                .textCase(.uppercase)
-                .tracking(0.3)
-                .padding(.horizontal, Spacing.card - Spacing.screen)
+                .font(.subheadline)
+                .textCase(nil)
+                .padding(.horizontal, 4)
         }
     }
 }
