@@ -7,6 +7,7 @@ final class CategoriesModel {
     private(set) var isLoading = true
     private(set) var errorMessage: String?
     var search = ""
+    private(set) var openParents: Set<String> = []
     /// A day in the budget period to show; nil is today.
     var day: Date?
     private(set) var period: Span?
@@ -24,16 +25,7 @@ final class CategoriesModel {
     var canStepForward: Bool { canStepBack && period?.contains(.now) == false && (period?.end ?? .now) < .now }
 
     func limit(for category: Category) -> CategoryLimit? {
-        budget.flatMap { CategoryLimit.covering(category.id, parent: category.parentId, in: $0) }
-    }
-
-    /// The filters behind a category's figure; the API counts a parent's sub-categories in.
-    func transactionFilter(for category: Category) -> TransactionFilter {
-        var filter = TransactionFilter()
-        filter.categoryID = category.id
-        filter.dateFrom = period?.start
-        filter.dateTo = period?.end
-        return filter
+        budget.flatMap { CategoryLimit.covering(category.id, in: $0) }
     }
 
     func previousPeriod() {
@@ -65,11 +57,13 @@ final class CategoriesModel {
         periodFailed = totals == nil
     }
 
-    /// What the search leaves; the list is small, so it is done here.
-    var visible: [Category] {
-        let typed = search.trimmingCharacters(in: .whitespaces)
-        guard !typed.isEmpty else { return categories }
-        return categories.filter { $0.path.localizedStandardContains(typed) }
+    var rows: [CategoryTreeRow] { CategoryTreeRow.rows(categories, open: openParents, search: search) }
+    /// The rows as the screen's two cards.
+    var groups: [CategoryGroup] { CategoryGroup.split(rows, categories: categories) { limit(for: $0) != nil } }
+    var isSearching: Bool { !search.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    func toggle(_ category: Category) {
+        openParents.formSymmetricDifference([category.id])
     }
 
     var unsortedCount: Int { categories.filter { $0.effectiveKind == nil }.count }

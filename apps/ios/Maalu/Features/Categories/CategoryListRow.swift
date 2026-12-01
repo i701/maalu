@@ -1,40 +1,107 @@
 import SwiftUI
 
-/// A category with what it spent in the period. The row opens the category; the figure opens the transactions behind it.
+/// A line of the category tree: name, spent, limit bar and limit. Tapping opens the category; holding the row names its limit.
 struct CategoryListRow: View {
-    let category: Category
+    let row: CategoryTreeRow
+    /// Off in the group without limits, where the figure takes the trailing edge.
+    let showsLimitColumns: Bool
     let model: CategoriesModel
+    let onOpen: () -> Void
     let onEdit: () -> Void
-    let onShowTransactions: () -> Void
+    @ScaledMetric private var childIndent = 20.0
+    @ScaledMetric private var height = 34.0
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let widths = CategoryColumnWidths()
+
+    private var category: Category { row.category }
 
     var body: some View {
         let limit = model.limit(for: category)
-        HStack {
-            Button(action: onEdit) {
-                VStack(alignment: .leading, spacing: 4) {
-                    CategoryRow(category: category)
-                    if let limit, limit.status != "ok" {
-                        Label(BudgetStatus.title(limit.status), systemImage: BudgetStatus.systemImage(limit.status))
-                            .font(.caption)
-                            .foregroundStyle(Color(budgetStatus: limit.status))
+        // a shared limit has a line of its own under the family
+        let ownLimit = limit.flatMap { $0.isShared ? nil : $0 }
+        // at the largest text sizes the columns go under the name
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 8))
+        layout {
+            HStack(spacing: 4) {
+                Button(action: onOpen) {
+                    HStack(spacing: 8) {
+                        Circle()
+                            .fill(Color(accent: category.color))
+                            .frame(width: 8, height: 8)
+                        Text(category.name)
+                            .foregroundStyle(row.isChild ? Color.secondary : Color.primary)
+                    }
+                    .padding(.leading, row.isChild ? childIndent : 0)
+                    .frame(minHeight: height)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                if row.hasChildren {
+                    Button(action: toggle) {
+                        Label(row.isOpen ? "Hide \(category.name) sub-categories" : "Show \(category.name) sub-categories", systemImage: "chevron.right")
+                            .labelStyle(.iconOnly)
+                            .font(.footnote)
+                            .rotationEffect(.degrees(row.isOpen ? 90 : 0))
+                            .frame(minWidth: 28, minHeight: height, alignment: .leading)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(model.isSearching)
+                }
+                // the rest of the name column opens it too; VoiceOver already has the name's button
+                Button(action: onOpen) {
+                    Color.clear
+                        .frame(maxWidth: .infinity, minHeight: height)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHidden(true)
+                // takes only what the name leaves, or it wraps
+                .layoutPriority(-1)
+            }
+            if let currency = model.currency {
+                HStack(spacing: 8) {
+                    CategorySpentCell(spent: model.spend[category.id]?.total ?? 0, limit: ownLimit, isLimited: limit != nil, currency: currency)
+                        .frame(width: widths.spent, alignment: .trailing)
+                    if showsLimitColumns {
+                        Group {
+                            if let ownLimit {
+                                CategoryLimitBar(limit: ownLimit)
+                                    .accessibilityElement(children: .ignore)
+                                    .accessibilityLabel(ownLimit.summary(currency: currency))
+                            } else {
+                                Color.clear
+                            }
+                        }
+                        .frame(width: widths.bar)
+                        .frame(maxHeight: height)
+                        Text(ownLimit.map { MoneyFormat.column($0.total) } ?? "")
+                            .numericFont()
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .frame(width: widths.limit, alignment: .trailing)
+                            // the bar's label already says the limit
+                            .accessibilityHidden(true)
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            if let currency = model.currency, let spend = model.spend[category.id], spend.total != 0 {
-                Button(action: onShowTransactions) {
-                    Text(MoneyFormat.string(spend.total, currency: currency))
-                        .font(.subheadline)
-                        .numericFont()
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel("\(MoneyFormat.string(spend.total, currency: currency)) spent. Show \(category.name) transactions")
-            }
-            if let limit, let currency = model.currency {
-                CategoryLimitRing(limit: limit, currency: currency)
+                .onTapGesture(perform: onOpen)
             }
         }
+        .font(.subheadline)
+        .contextMenu {
+            Section(category.summary) {
+                if let limit, let currency = model.currency {
+                    Text(limit.summary(currency: currency))
+                }
+                Button("Edit", systemImage: "pencil", action: onEdit)
+            }
+        }
+    }
+
+    private func toggle() {
+        withAnimation(reduceMotion ? nil : .snappy) { model.toggle(category) }
     }
 }

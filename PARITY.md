@@ -9,18 +9,20 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 
 | | Web | Android | iOS |
 |---|---:|---:|---:|
-| ✅ done | 79 | 74 | 70 |
+| ✅ done | 79 | 74 | 71 |
 | 🟡 partial | 0 | 0 | 1 |
-| ❌ missing | 1 | 3 | 4 |
+| ❌ missing | 2 | 4 | 4 |
 | ➖ n/a | 3 | 6 | 8 |
 
-## Still to build on Web (1)
+## Still to build on Web (2)
 
+- ❌ **Category history** (Categories, tags and vendors).
 - ❌ **Search places** (Dashboard and reports).
 
-## Still to build on Android (3)
+## Still to build on Android (4)
 
 - ❌ **Export to Excel** (Transactions).
+- ❌ **Category history** (Categories, tags and vendors).
 - ❌ **Push notifications** (Notifications). Needs a push channel in the API first.
 - ❌ **Backup and restore** (Settings and the rest).
 
@@ -105,6 +107,7 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 | **Categories**<br>Colours, one level of sub-categories, need or want, merge, and the default Salary category. | ✅ done | ✅ done | ✅ done |
 | **Sort every category into need or want**<br>One dialog to sort all categories (or only the unsorted ones) at once. | ✅ done | ✅ done | ✅ done |
 | **Spent this month and limit per category**<br>The Categories table shows what each category spent in the month you pick (a parent with its sub-categories), a donut for the limit that covers it (its own colour, red when close or over), and a summary of the month's spending. | ✅ done | ✅ done | ✅ done |
+| **Category history**<br>A category's last twelve budget periods against its limit, with the transactions of the period picked. | ❌ missing | ❌ missing | ✅ done |
 | **Tags**<br>Coloured labels that cut across categories, with merge. | ✅ done | ✅ done | ✅ done |
 | **Vendors**<br>Address, contact, local or foreign, currency, usual category and tags, merge. | ✅ done | ✅ done | ✅ done |
 | **A vendor's usual place**<br>A usual pin that a new transaction picks up. | ✅ done | ✅ done | ✅ done |

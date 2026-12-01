@@ -10,8 +10,6 @@ struct CategoriesPlaceholder: View {
             } else if model.errorMessage == nil {
                 ContentUnavailableView("No categories yet", systemImage: "folder", description: Text("They are created as you type them on a transaction."))
             }
-        } else if model.visible.isEmpty {
-            ContentUnavailableView.search
         }
     }
 }

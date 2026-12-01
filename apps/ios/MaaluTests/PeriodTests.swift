@@ -86,7 +86,7 @@ struct PeriodTests {
         #expect(spend["pay"] == nil)
     }
 
-    @Test func aCategoryCountsAgainstItsOwnLimitThenItsParents() throws {
+    @Test func aCategoryShowsOnlyALimitThatListsIt() throws {
         let budget = try Api.decoder.decode(Budget.self, from: Data(#"""
         {"currency":"MVR","period_start_day":25,"warn_percent":80,"attention":0,"moves":[],
          "period":{"start":"2026-11-25","end":"2026-12-24","is_current":true},
@@ -96,14 +96,15 @@ struct PeriodTests {
           {"id":"2","name":"Old trip","activity":"0","amount":"10","available":"10","percent":0,"status":"ok","state":"ended","start_date":"2026-01-01","end_date":"2026-01-31","categories":[{"id":"bus","name":"Bus"}]},
           {"id":"3","name":"Trip","activity":"5","amount":"40","available":"35","percent":12,"status":"ok","state":"active","start_date":"2026-12-01","end_date":"2026-12-10","categories":[{"id":"bus","name":"Bus"},{"id":"veg","name":"Veg"}]}]}
         """#.utf8))
-        let parents = try #require(CategoryLimit.covering("fruit", parent: "food", in: budget))
-        #expect(parents.name == "Eating")
-        #expect(parents.total == 110)
-        // its own limit for set dates comes before the parent's monthly one
-        #expect(CategoryLimit.covering("veg", parent: "food", in: budget)?.name == "Trip")
+        let monthly = try #require(CategoryLimit.covering("food", in: budget))
+        #expect(monthly.name == "Eating")
+        #expect(monthly.total == 110)
+        // a sub-category no limit lists shows none, not its parent's
+        #expect(CategoryLimit.covering("fruit", in: budget) == nil)
+        #expect(CategoryLimit.covering("veg", in: budget)?.name == "Trip")
         // a limit whose dates miss the period is not shown
-        #expect(CategoryLimit.covering("bus", parent: nil, in: budget)?.place == 2)
-        #expect(CategoryLimit.covering("pay", parent: nil, in: budget) == nil)
+        #expect(CategoryLimit.covering("bus", in: budget)?.place == 2)
+        #expect(CategoryLimit.covering("pay", in: budget) == nil)
     }
 
     @Test func aSteppedPeriodIsNotSteppedAgainUntilItArrives() {
@@ -113,9 +114,8 @@ struct PeriodTests {
         #expect(model.dates.day == nil)
     }
 
-    @Test func aCategorysFigureFiltersToItsPeriod() throws {
-        let category = Maalu.Category(id: "food", name: "Food", color: "blue", kind: nil, effectiveKind: nil, isSalary: false, parentId: nil, parent: nil, childCount: 0, transactionCount: 0, subscriptionCount: 0)
-        let filter = CategoriesModel().transactionFilter(for: category)
+    @Test func aCategorysTransactionsAreNotDatedBeforeItsPeriodsArrive() {
+        let filter = CategoryDetailModel().transactionFilter(categoryID: "food")
         #expect(filter.categoryID == "food")
         #expect(filter.dateFrom == nil)
     }

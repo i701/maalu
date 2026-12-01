@@ -1205,6 +1205,26 @@
       ]
     },
     {
+      "id": "category-history",
+      "area": "organise",
+      "name": "Category history",
+      "summary": "A category's last twelve budget periods against its limit, with the transactions of the period picked.",
+      "web": {
+        "status": "missing"
+      },
+      "android": {
+        "status": "missing"
+      },
+      "ios": {
+        "status": "done",
+        "evidence": [
+          "apps/ios/Maalu/Features/Categories/Detail/CategoryDetailView.swift"
+        ]
+      },
+      "routes": [],
+      "api": []
+    },
+    {
       "id": "tags",
       "area": "organise",
       "name": "Tags",

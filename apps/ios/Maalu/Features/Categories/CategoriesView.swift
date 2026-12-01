@@ -9,34 +9,39 @@ struct CategoriesView: View {
     @State private var isConfirmingDelete = false
     @State private var isSorting = false
     @State private var errorMessage: String?
-    @State private var showingSpend: Category?
+    @State private var showing: Category?
 
     var body: some View {
+        @Bindable var model = model
         List {
             if let message = model.errorMessage {
                 Text(message).foregroundStyle(.red)
             }
-            CategoriesPeriodSection(model: model, retry: reloadNow)
-            Section {
-                ForEach(model.visible) { category in
-                    CategoryListRow(category: category, model: model, onEdit: { sheet = .edit(category) }, onShowTransactions: { showingSpend = category })
-                    .swipeActions(edge: .trailing) {
-                        if !category.isSalary {
-                            Button("Delete", systemImage: "trash", role: .destructive) {
-                                deleting = category
-                                isConfirmingDelete = true
-                            }
-                            Button("Merge", systemImage: "arrow.triangle.merge") { merging = category }
-                        }
-                    }
+            CategoriesSummary(model: model, retry: reloadNow)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            if !model.categories.isEmpty {
+                CategorySearchField(text: $model.search)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                if model.rows.isEmpty {
+                    // a row under the field, not an overlay: the keyboard would push a centred one onto it
+                    ContentUnavailableView.search
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                 }
             }
+            ForEach(model.groups) { group in
+                CategoryGroupSection(group: group, model: model, onOpen: { showing = $0 }, onEdit: { sheet = .edit($0) }, onMerge: { merging = $0 }, onDelete: confirmDelete)
+            }
         }
+        .listStyle(.plain)
+        .scrollDismissesKeyboard(.immediately)
+        .environment(\.defaultMinListRowHeight, 32)
         .overlay { CategoriesPlaceholder(model: model) }
         .gradientHeader(.accentPink)
         .navigationTitle("Categories")
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $model.search, prompt: "Search categories")
         .navigationSubtitle(model.period?.label() ?? "")
         .toolbar {
             // plain buttons, not `PeriodSwitcher`: on a pushed screen its `ControlGroup` is drawn empty or pushes the menu out
@@ -89,8 +94,9 @@ struct CategoriesView: View {
         } message: { message in
             Text(message)
         }
-        .sheet(item: $showingSpend, onDismiss: reloadNow) { category in
-            TransactionsView(filter: model.transactionFilter(for: category), isSheet: true)
+        .sheet(item: $showing) { category in
+            CategoryDetailView(id: category.id, categories: model, onChanged: reloadNow)
+                .accentTint(.accentPink)
         }
         .refreshable { await load() }
         .task(id: model.day) { await load() }
@@ -109,6 +115,11 @@ struct CategoriesView: View {
     private func merge(_ category: Category, into target: Category) async -> String? {
         guard let api = session.api else { return "Something went wrong." }
         return await model.merge(category, into: target, using: api)
+    }
+
+    private func confirmDelete(_ category: Category) {
+        deleting = category
+        isConfirmingDelete = true
     }
 
     private func deleteSelected() {

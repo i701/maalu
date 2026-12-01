@@ -44,6 +44,100 @@ struct CategoriesTests {
         return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
+    @Test func theTreeShowsSubCategoriesOnlyWhenOpenOrFound() throws {
+        let all = try categories()
+        #expect(CategoryTreeRow.rows(all, open: []).map(\.id) == ["food", "salary", "fun"])
+        #expect(CategoryTreeRow.rows(all, open: ["food"]).map(\.id) == ["food", "groceries", "salary", "fun"])
+        let found = CategoryTreeRow.rows(all, open: [], search: "grocer")
+        #expect(found.map(\.id) == ["food", "groceries"])
+        #expect(found.map(\.isChild) == [false, true])
+        #expect(CategoryTreeRow.rows(all, open: [], search: "nothing").isEmpty)
+        // a sub-category whose parent is missing is not lost
+        #expect(CategoryTreeRow.rows([all[1]], open: []).map(\.id) == ["groceries"])
+    }
+
+    @Test func aFamilyIsOneTileWithEachSharedLimitOnce() throws {
+        let all = try categories()
+        let rows = CategoryTreeRow.rows(all, open: ["food"])
+        let shared = CategoryLimit(name: "x", activity: "1", total: 2, percent: 50, status: "ok", place: 0, isShared: true)
+        let families = CategoryFamily.split(rows) { $0.id == "fun" ? nil : shared }
+        #expect(families.map { $0.rows.map(\.id) } == [["food", "groceries"], ["salary"], ["fun"]])
+        #expect(families.map(\.sharedLimits.count) == [1, 1, 0])
+    }
+
+    @Test func columnFiguresDropCentsAndShortenWhenAsked() {
+        #expect(MoneyFormat.column(Decimal(string: "1674.40") ?? 0, short: false) == 1674.formatted(.number))
+        #expect(MoneyFormat.column(999, short: true) == "999")
+    }
+
+    @Test func theGaugeMergesTheSmallestAndNeverOverflows() throws {
+        let lines = try ["10", "50", "0", "40", "-5", "30", "20", "5"].enumerated().map { index, activity in
+            try Api.decoder.decode(BudgetLine.self, from: Data(#"""
+            {"id":"\#(index)","name":"L\#(index)","activity":"\#(activity)","amount":"100","available":"0","carried":"0","moved_in":"0","moved_out":"0","rollover":false,"percent":0,"status":"ok","categories":[]}
+            """#.utf8))
+        }
+        let segments = LimitGaugeSegment.segments(from: lines)
+        #expect(segments.map(\.id) == ["1", "3", "5", "6", LimitGaugeSegment.otherID])
+        #expect(segments.map(\.amount) == [50, 40, 30, 20, 15])
+        let last = try #require(LimitGaugeSegment.spans(segments, total: 310).last)
+        #expect(abs(last.lowerBound - 140.0 / 310) < 1e-9)
+        #expect(last.upperBound == 0.5)
+        // past the total the pieces fill the gauge exactly
+        #expect(LimitGaugeSegment.spans(segments, total: 100).last?.upperBound == 1)
+        #expect(LimitGaugeSegment.spans([], total: 0).isEmpty)
+    }
+
+    @Test func historyTakesInSubCategoriesAndJudgesOnlyFinishedPeriods() throws {
+        let all = try categories()
+        let months = [MonthlyPoint(month: "2026-11", income: "0", expense: "0"), MonthlyPoint(month: "2026-12", income: "0", expense: "0")]
+        let spending = try Api.decoder.decode(CategoryMonths.self, from: Data(#"""
+        {"currency":"MVR","months":["2026-11","2026-12"],"categories":[
+         {"category_id":"food","category":"Food","color":"green","type":"expense","parent":null,"amounts":["10","1"],"total":"11"},
+         {"category_id":"groceries","category":"Groceries","color":"lime","type":"expense","parent":"Food","amounts":["20","2"],"total":"22"},
+         {"category_id":"fun","category":"Fun","color":"orange","type":"expense","parent":null,"amounts":["99","99"],"total":"198"}]}
+        """#.utf8))
+        let history = CategoryPeriod.history(of: all[0], months: months, spending: spending, budgets: [:])
+        #expect(history.map(\.spent) == [30, 3])
+        #expect(history.allSatisfy { $0.limit == nil })
+
+        let now = try #require(ISODate.date("2026-12-10"))
+        let over = CategoryLimit(name: "x", activity: "2", total: 1, percent: 200, status: "over", place: 0)
+        let judged = history.map { CategoryPeriod(id: $0.id, span: $0.span, spent: $0.spent, limit: over) }
+        #expect(CategoryPeriod.record(judged, now: now) == (0, 1))
+        let empty = CategoryPeriod(id: "2026-10", span: history[0].span, spent: 0, limit: CategoryLimit(name: "x", activity: "0", total: 1, percent: 0, status: "ok", place: 0))
+        #expect(CategoryPeriod.record([empty] + judged, now: now) == (0, 1))
+    }
+
+    @Test func aTubeIsFilledToItsLimitAndBreaksOutWhenOver() throws {
+        let span = try #require(Span(from: "2026-11-01", to: "2026-11-30"))
+        func heights(_ spent: Decimal, limit: Decimal?) -> CategoryTubeHeights {
+            let limit = limit.map { CategoryLimit(name: "x", activity: "\(spent)", total: $0, percent: 0, status: "ok", place: 0) }
+            return CategoryTubeHeights(CategoryPeriod(id: "2026-11", span: span, spent: spent, limit: limit), biggest: 200)
+        }
+        let half = heights(50, limit: 100)
+        #expect(half.fill == CategoryTubeHeights.tube / 2)
+        #expect(half.overflow == 0)
+        let far = heights(900, limit: 100)
+        #expect(far.fill == CategoryTubeHeights.tube)
+        #expect(far.overflow == CategoryTubeHeights.headroom)
+        #expect(heights(1, limit: 1000).fill == CategoryTubeHeights.fillWidth)
+        #expect(heights(0, limit: 100).fill == 0)
+        #expect(heights(100, limit: nil).fill == CategoryTubeHeights.tube / 2)
+        #expect(heights(5, limit: 0).overflow == CategoryTubeHeights.headroom)
+    }
+
+    @Test func familiesWithALimitAnywhereComeFirstAndStayTogether() throws {
+        let all = try categories()
+        let closed = CategoryTreeRow.rows(all, open: [])
+        // only the sub-category is limited, yet its closed parent moves up with it
+        let groups = CategoryGroup.split(closed, categories: all) { $0.id == "groceries" || $0.id == "fun" }
+        #expect(groups.map(\.hasLimits) == [true, false])
+        #expect(groups.map { $0.rows.map(\.id) } == [["food", "fun"], ["salary"]])
+        let open = CategoryGroup.split(CategoryTreeRow.rows(all, open: ["food"]), categories: all) { $0.id == "food" }
+        #expect(open.first?.rows.map(\.id) == ["food", "groceries"])
+        #expect(CategoryGroup.split(closed, categories: all) { _ in false }.map(\.hasLimits) == [false])
+    }
+
     @Test func decodingMapsTheWireNames() throws {
         let category = try category(from: categoryJSON(kind: "want", effectiveKind: "want", parentId: "food", parent: "Food", childCount: 2, transactionCount: 4, subscriptionCount: 1))
         #expect(category.id == "1")
