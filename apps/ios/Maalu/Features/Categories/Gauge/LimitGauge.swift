@@ -7,7 +7,7 @@ struct LimitGauge: View {
 
     static let width = 280.0
     static let trackWidth = 34.0
-    private static let pieceWidth = 20.0
+    static let pieceWidth = 20.0
     private static let gap = 3.0
 
     var body: some View {
@@ -23,7 +23,7 @@ struct LimitGauge: View {
                 .accessibilityHidden(true)
             ForEach(Array(zip(segments, spans).enumerated()), id: \.element.0.id) { rank, piece in
                 let (segment, span) = piece
-                let arc = GaugeArc(span: inset(span), margin: margin)
+                let arc = GaugeArc(span: Self.inset(span), margin: margin)
                 Button {
                     heldID = heldID == segment.id ? nil : segment.id
                 } label: {
@@ -43,9 +43,9 @@ struct LimitGauge: View {
     }
 
     /// Pulls a piece in from its neighbours by the width of its round ends; the two ends of the gauge stay put, level with the track's.
-    private func inset(_ span: ClosedRange<Double>) -> ClosedRange<Double> {
-        let length = Double.pi * (Self.width - Self.trackWidth) / 2
-        let end = (Self.pieceWidth + Self.gap) / 2 / length
+    static func inset(_ span: ClosedRange<Double>) -> ClosedRange<Double> {
+        let length = Double.pi * (width - trackWidth) / 2
+        let end = (pieceWidth + gap) / 2 / length
         let low = span.lowerBound + (span.lowerBound > 0 ? end : 0)
         let high = span.upperBound - (span.upperBound < 1 ? end : 0)
         // too small for its own ends: a dot in its middle

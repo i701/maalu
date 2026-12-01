@@ -82,7 +82,7 @@ struct CategoriesView: View {
         }
         .sheet(isPresented: $isSorting) {
             Group {
-                SortKindsSheet(categories: model.categories, onSaved: reloadNow)
+                SortKindsSheet(categories: model.categories, totals: model.totals?.categories, period: model.period?.label(), onSaved: reloadNow)
             }
             .accentTint(.accentPink)
         }

@@ -167,6 +167,33 @@ struct CategoriesTests {
         #expect(abs(lengths[2] - 2.5 * lengths[0]) < 1e-9)
     }
 
+    @Test @MainActor func anInheritedKindIsNotAChange() throws {
+        let all = [
+            try category(from: categoryJSON(id: "salary", name: "Salary")),
+            try category(from: categoryJSON(id: "food", name: "Food", kind: "need", effectiveKind: "need", childCount: 1)),
+            try category(from: categoryJSON(id: "dining", name: "Dining", effectiveKind: "need", parentId: "food", parent: "Food")),
+        ]
+        let totals = [CategoryTotal(categoryId: "dining", category: "Dining", color: "blue", total: "10", type: "expense", kind: "need", parentId: "food")]
+        let model = SortKindsModel(categories: all, totals: totals)
+        #expect(model.changedCount == 0)
+        // unsorted families first
+        #expect(model.families.map { $0.map(\.id) } == [["salary"], ["food", "dining"]])
+
+        // the parent's new kind reaches the sub-category without changing it
+        model.toggle(.want, for: "food")
+        #expect(model.effectiveKind(of: "dining") == .want)
+        #expect(model.previewTotals?.first?.kind == "want")
+        #expect(model.changes().wants == ["food"])
+        #expect(model.changedCount == 1)
+
+        model.toggle(.need, for: "dining")
+        #expect(model.previewTotals?.first?.kind == "need")
+        // pressed again it follows the parent once more
+        model.toggle(.need, for: "dining")
+        #expect(model.changedCount == 1)
+        #expect(model.families.map { $0.map(\.id) } == [["salary"], ["food", "dining"]])
+    }
+
     @Test func decodingMapsTheWireNames() throws {
         let category = try category(from: categoryJSON(kind: "want", effectiveKind: "want", parentId: "food", parent: "Food", childCount: 2, transactionCount: 4, subscriptionCount: 1))
         #expect(category.id == "1")

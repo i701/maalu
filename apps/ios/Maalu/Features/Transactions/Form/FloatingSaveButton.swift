@@ -2,6 +2,7 @@ import SwiftUI
 
 /// A form's confirm button as a big Liquid Glass button floating at the bottom, with a spinner in its place while the save is on its way. It lives in a `safeAreaBar`, so the form scrolls under it with a soft blurred edge.
 struct FloatingSaveButton: View {
+    var title: LocalizedStringResource = "Save"
     let isSaving: Bool
     let isEnabled: Bool
     let action: () -> Void
@@ -12,7 +13,7 @@ struct FloatingSaveButton: View {
                 if isSaving {
                     ProgressView().accessibilityLabel("Saving")
                 } else {
-                    Text("Save").font(.body.weight(.semibold))
+                    Text(title).font(.body.weight(.semibold))
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 46)

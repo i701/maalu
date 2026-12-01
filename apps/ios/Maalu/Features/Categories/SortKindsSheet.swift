@@ -1,46 +1,52 @@
 import SwiftUI
 
-/// Sort every category into need or want at once (or only the ones not sorted yet).
+/// Sort every category into need or want at once, watching what it does to the period's split.
 struct SortKindsSheet: View {
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
     @State private var model: SortKindsModel
+    private let period: String?
     private let onSaved: () -> Void
 
-    init(categories: [Category], onSaved: @escaping () -> Void) {
-        _model = State(initialValue: SortKindsModel(categories: categories))
+    init(categories: [Category], totals: [CategoryTotal]?, period: String?, onSaved: @escaping () -> Void) {
+        _model = State(initialValue: SortKindsModel(categories: categories, totals: totals))
+        self.period = period
         self.onSaved = onSaved
     }
 
     var body: some View {
-        @Bindable var model = model
         NavigationStack {
-            Form {
-                Section {
-                    Toggle("Only the ones not sorted yet", isOn: $model.onlyUnsorted)
-                } footer: {
-                    Text("A need is something you cannot go without, a want is everything else. Spending is judged against 50/30/20 from these.")
-                }
-                if let message = model.errorMessage {
-                    Text(message).foregroundStyle(.red)
-                }
-                Section {
-                    ForEach($model.choices) { $choice in
-                        if !model.onlyUnsorted || choice.category.effectiveKind == nil {
-                            VStack(alignment: .leading) {
-                                Text(choice.category.path)
-                                Picker("Kind", selection: $choice.kind) {
-                                    Text("Not sorted").tag(CategoryKind?.none)
-                                    ForEach(CategoryKind.allCases) { kind in
-                                        Text(String(localized: kind.title)).tag(Optional(kind))
-                                    }
-                                }
-                                .pickerStyle(.segmented)
+            ScrollView {
+                LazyVStack(spacing: 16) {
+                    if let totals = model.previewTotals {
+                        KindSplitCard(totals: totals, period: period)
+                    }
+                    if let message = model.errorMessage {
+                        Text(message).foregroundStyle(.red)
+                    }
+                    let families = model.families
+                    LazyVStack(spacing: 4) {
+                        ForEach(families, id: \.first?.id) { family in
+                            let shape = UnevenRoundedRectangle.tile(isFirst: family.first?.id == families.first?.first?.id, isLast: family.first?.id == families.last?.first?.id)
+                            VStack(spacing: 4) {
+                                ForEach(family) { SortKindsRow(row: $0, model: model) }
                             }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(Color(.secondarySystemGroupedBackground), in: shape)
                         }
                     }
+                    Text("A need is something you cannot go without; a want is everything else.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
+                .padding(.horizontal, Spacing.screen)
+                .padding(.vertical, 8)
             }
+            .safeAreaBar(edge: .bottom) {
+                FloatingSaveButton(title: saveTitle, isSaving: model.isSaving, isEnabled: model.changedCount > 0, action: save)
+            }
+            .gradientHeader(.accentPink)
             .saving(model.isSaving)
             .navigationTitle("Needs and wants")
             .navigationBarTitleDisplayMode(.inline)
@@ -48,10 +54,15 @@ struct SortKindsSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", role: .cancel) { dismiss() }.disabled(model.isSaving)
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    SaveButton(isSaving: model.isSaving, isEnabled: model.changedCount > 0, action: save)
-                }
             }
+        }
+    }
+
+    private var saveTitle: LocalizedStringResource {
+        switch model.changedCount {
+        case 0: "Save"
+        case 1: "Save 1 Change"
+        default: "Save \(model.changedCount) Changes"
         }
     }
 
