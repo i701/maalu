@@ -6,7 +6,7 @@ struct TransactionRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(transaction.rowTitle)
                     .fontWeight(.medium)
                     .lineLimit(1)
@@ -21,6 +21,7 @@ struct TransactionRow: View {
             }
             .fixedSize()
         }
+        .font(.subheadline)
         .accessibilityElement(children: .combine)
     }
 }

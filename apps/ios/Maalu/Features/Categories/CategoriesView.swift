@@ -40,6 +40,7 @@ struct CategoriesView: View {
         .scrollDismissesKeyboard(.immediately)
         .environment(\.defaultMinListRowHeight, 32)
         .overlay { CategoriesPlaceholder(model: model) }
+        .environment(\.revealScreen, "categories")
         .gradientHeader(.accentPink)
         .navigationTitle("Categories")
         .navigationBarTitleDisplayMode(.inline)

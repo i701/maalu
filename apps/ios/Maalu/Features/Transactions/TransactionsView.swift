@@ -66,6 +66,7 @@ struct TransactionsView: View {
                 }
             }
             .listStyle(.plain)
+            .environment(\.defaultMinListRowHeight, 32)
             // the list's frame starts where the bar ends, and moves as the large title collapses
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { listTop = $0 }
             // back at the top, where the search card is in view, the title says today again

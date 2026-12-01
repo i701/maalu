@@ -22,7 +22,7 @@ struct TransactionDaySection: View {
                 .onCrossingTopBar(at: topBarLine, perform: onReachTop)
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 16, leading: Spacing.screen + 4, bottom: 8, trailing: Spacing.screen))
+                .listRowInsets(EdgeInsets(top: 12, leading: Spacing.screen + 4, bottom: 6, trailing: Spacing.screen))
             ForEach(day.transactions) { transaction in
                 HStack {
                     if selection.isSelecting {
@@ -41,7 +41,7 @@ struct TransactionDaySection: View {
                         .padding(.horizontal, Spacing.screen)
                         .padding(.vertical, 1)
                 )
-                .listRowInsets(EdgeInsets(top: 13, leading: Spacing.screen + 14, bottom: 13, trailing: Spacing.screen + 14))
+                .listRowInsets(EdgeInsets(top: 8, leading: Spacing.screen + 14, bottom: 8, trailing: Spacing.screen + 14))
                 .onTapGesture { onTap(transaction) }
                 .onLongPressGesture { onHold(transaction) }
                 .accessibilityAddTraits(selection.contains(transaction.id) ? [.isButton, .isSelected] : .isButton)

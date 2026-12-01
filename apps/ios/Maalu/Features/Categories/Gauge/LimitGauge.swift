@@ -44,7 +44,7 @@ struct LimitGauge: View {
                 GaugeArc(span: 0...sweep, margin: margin)
                     .stroke(style: StrokeStyle(lineWidth: Self.trackWidth, lineCap: .round))
             }
-            LimitGaugeReading(held: held, left: left, limit: spent + left, currency: budget.currency)
+            LimitGaugeReading(held: held, left: left, limit: spent + left, currency: budget.currency, isShown: sweep > 0)
                 .frame(maxWidth: Self.width - 2 * Self.trackWidth - 24)
                 .allowsHitTesting(false)
         }
@@ -56,7 +56,7 @@ struct LimitGauge: View {
     }
 
     private func sweepIn() {
-        withAnimation(reduceMotion ? nil : .smooth(duration: 0.9)) { sweep = 1 }
+        withAnimation(reduceMotion ? nil : .smooth(duration: 1.8)) { sweep = 1 }
     }
 
     /// Pulls a piece in from its neighbours by the width of its round ends; the two ends of the gauge stay put, level with the track's.

@@ -6,22 +6,25 @@ struct LimitGaugeReading: View {
     let left: Decimal
     let limit: Decimal
     let currency: String
+    /// False until the gauge sweeps in, so the figure rolls up from zero with it.
+    var isShown = true
 
     private var isOver: Bool { held == nil && left < 0 }
 
     var body: some View {
         let amount = held?.amount ?? abs(left)
+        let shown = isShown ? amount : 0
         VStack(spacing: 0) {
             HStack(spacing: 6) {
                 if isOver {
                     Image(systemName: BudgetStatus.systemImage("over"))
                         .font(.title3)
                 }
-                Text(MoneyFormat.column(amount))
+                Text(MoneyFormat.column(shown))
                     .font(.largeTitle)
                     .bold()
                     .numericFont()
-                    .contentTransition(.numericText())
+                    .contentTransition(.numericText(value: NSDecimalNumber(decimal: shown).doubleValue))
             }
             .foregroundStyle(isOver ? Color.red : Color.primary)
             Group {

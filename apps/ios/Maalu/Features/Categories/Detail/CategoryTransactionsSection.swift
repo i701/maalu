@@ -27,7 +27,7 @@ struct CategoryTransactionsSection: View {
                             Button { onOpen(transaction) } label: {
                                 TransactionRow(transaction: transaction)
                                     .padding(.horizontal, 14)
-                                    .padding(.vertical, 13)
+                                    .padding(.vertical, 8)
                                     .background(Color(.secondarySystemGroupedBackground), in: shape)
                                     .contentShape(shape)
                             }

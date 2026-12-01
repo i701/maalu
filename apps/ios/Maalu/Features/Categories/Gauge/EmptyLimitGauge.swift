@@ -6,6 +6,12 @@ struct EmptyLimitGauge: View {
     let currency: String
     /// Nil for a period that is over: a limit added now would not show in it.
     let onAddLimit: (() -> Void)?
+    @State private var isShown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private func rollUp() {
+        withAnimation(reduceMotion ? nil : .smooth(duration: 1.8)) { isShown = true }
+    }
 
     var body: some View {
         VStack(spacing: 12) {
@@ -14,10 +20,11 @@ struct EmptyLimitGauge: View {
                     .stroke(Color(.tertiarySystemFill), style: StrokeStyle(lineWidth: LimitGauge.trackWidth, lineCap: .round))
                     .accessibilityHidden(true)
                 VStack(spacing: 0) {
-                    Text(MoneyFormat.column(spent))
+                    Text(MoneyFormat.column(isShown ? spent : 0))
                         .font(.largeTitle)
                         .bold()
                         .numericFont()
+                        .contentTransition(.numericText(value: NSDecimalNumber(decimal: isShown ? spent : 0).doubleValue))
                     Text("\(currency) spent in all")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -37,5 +44,6 @@ struct EmptyLimitGauge: View {
                     .buttonStyle(.glassProminent)
             }
         }
+        .onAppear(perform: rollUp)
     }
 }
