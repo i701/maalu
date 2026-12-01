@@ -10,6 +10,7 @@ struct CategoriesView: View {
     @State private var isSorting = false
     @State private var errorMessage: String?
     @State private var showing: Category?
+    @State private var isAddingLimit = false
 
     var body: some View {
         @Bindable var model = model
@@ -17,7 +18,7 @@ struct CategoriesView: View {
             if let message = model.errorMessage {
                 Text(message).foregroundStyle(.red)
             }
-            CategoriesSummary(model: model, retry: reloadNow)
+            CategoriesSummary(model: model, retry: reloadNow, onAddLimit: { isAddingLimit = true })
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
             if !model.categories.isEmpty {
@@ -93,6 +94,12 @@ struct CategoriesView: View {
         .alert("Something went wrong", item: $errorMessage) { _ in
         } message: { message in
             Text(message)
+        }
+        .sheet(isPresented: $isAddingLimit) {
+            if let budget = model.budget {
+                BudgetLineFormView(budget: budget, onSaved: reloadNow)
+                    .accentTint(.accentPink)
+            }
         }
         .sheet(item: $showing) { category in
             CategoryDetailView(id: category.id, categories: model, onChanged: reloadNow)

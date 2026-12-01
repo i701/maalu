@@ -5,8 +5,8 @@ struct LimitGauge: View {
     let budget: Budget
     @State private var heldID: String?
 
-    private static let width = 280.0
-    private static let trackWidth = 34.0
+    static let width = 280.0
+    static let trackWidth = 34.0
     private static let pieceWidth = 20.0
     private static let gap = 3.0
 
