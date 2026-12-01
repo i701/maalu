@@ -17,6 +17,6 @@ struct CashFlowTableView: View {
             }
         }
         .navigationTitle("Cash Flow")
-        .navigationSubtitle("The last \(months.count) months")
+        .datedTitle("The last \(months.count) months")
     }
 }

@@ -15,6 +15,9 @@ struct TransactionsView: View {
     @State private var isBulkEditing = false
     @State private var isConfirmingDelete = false
     @FocusState private var isSearchFocused: Bool
+    @State private var listTop: CGFloat = 0
+    /// How far the list scrolls before the title takes a day's name: about the search card.
+    private static let topSlack: CGFloat = 60
 
     init(filter: TransactionFilter = TransactionFilter(), isSheet: Bool = false) {
         _model = State(initialValue: TransactionsModel(filter: filter))
@@ -50,7 +53,7 @@ struct TransactionsView: View {
                     TransferSuggestionsSection(suggestions: model.transferSuggestions, onChanged: changed, onFailed: { notice = $0 })
                 }
                 ForEach(model.days) { day in
-                    TransactionDaySection(day: day, selection: selection, onTap: tap, onHold: hold)
+                    TransactionDaySection(day: day, topBarLine: listTop, onReachTop: { model.topDayID = day.id }, selection: selection, onTap: tap, onHold: hold)
                 }
                 if model.hasMore {
                     if model.errorMessage == nil {
@@ -63,6 +66,10 @@ struct TransactionsView: View {
                 }
             }
             .listStyle(.plain)
+            // the list's frame starts where the bar ends, and moves as the large title collapses
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { listTop = $0 }
+            // back at the top, where the search card is in view, the title says today again
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top < Self.topSlack } action: { model.isAtTop = $1 }
             .scrollDismissesKeyboard(.immediately)
             .simultaneousGesture(TapGesture().onEnded { isSearchFocused = false })
             .gradientHeader()
@@ -70,7 +77,7 @@ struct TransactionsView: View {
             .animation(.smooth(duration: 0.35), value: model.displayedTotals != nil)
             .animation(.smooth(duration: 0.35), value: chips.map(\.id))
             .navigationTitle("Transactions")
-            .navigationSubtitle(selection.isSelecting ? Text(selection.isWide ? "All \(selection.count) matching are selected" : "\(selection.count) selected") : Text(""))
+            .datedTitle(selection.isSelecting ? Text(selection.isWide ? "All \(selection.count) matching are selected" : "\(selection.count) selected") : Text(model.titleDates))
             .sensoryFeedback(.selection, trigger: selection.count)
             .toolbar {
                 if isSheet && !selection.isSelecting {

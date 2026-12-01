@@ -22,7 +22,7 @@ struct BudgetView: View {
             .overlay { BudgetPlaceholder(model: model, retry: reloadNow) }
             .gradientHeader(.accentAmber)
             .navigationTitle("Budget")
-            .navigationSubtitle(model.period?.label() ?? "")
+            .datedTitle(model.period?.label() ?? "")
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
                     PeriodSwitcher(canGoBack: model.canStep, canGoForward: model.canStep, previous: model.previousPeriod, next: model.nextPeriod)

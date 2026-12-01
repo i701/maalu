@@ -22,6 +22,7 @@ struct PlanView: View {
         .gradientHeader(.accentAmber)
         .navigationTitle("Month plan")
         .navigationBarTitleDisplayMode(.inline)
+        .datedTitle(model.available.flatMap { Span(from: $0.periodStart, to: $0.periodEnd)?.label() } ?? "")
         .markPaidDialog(dialog, session: session)
         .refreshable { await load() }
         .task { await load() }

@@ -43,7 +43,7 @@ struct CategoriesView: View {
         .gradientHeader(.accentPink)
         .navigationTitle("Categories")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationSubtitle(model.period?.label() ?? "")
+        .datedTitle(model.period?.label() ?? "")
         .toolbar {
             // plain buttons, not `PeriodSwitcher`: on a pushed screen its `ControlGroup` is drawn empty or pushes the menu out
             ToolbarItemGroup(placement: .topBarTrailing) {

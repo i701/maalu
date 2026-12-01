@@ -114,6 +114,25 @@ struct PeriodTests {
         #expect(model.dates.day == nil)
     }
 
+    @Test func theTransactionsTitleSaysTheDatesFilteredTo() throws {
+        let today = try #require(ISODate.date("2026-12-01"))
+        var filter = TransactionFilter()
+        #expect(filter.titleDates(today: today) == today.titleDate)
+        filter.dateFrom = ISODate.date("2026-11-01")
+        filter.dateTo = ISODate.date("2026-11-30")
+        #expect(filter.titleDates(today: today) == Span.month(containing: try #require(filter.dateFrom)).label())
+        filter.dateTo = nil
+        #expect(filter.titleDates(today: today).hasPrefix("From "))
+    }
+
+    @Test @MainActor func theTransactionsTitleFallsBackWhenNoDayIsAtTheTop() {
+        let model = TransactionsModel()
+        #expect(model.titleDates == model.filter.titleDates())
+        // a day the list no longer holds
+        model.topDayID = "2026-11-28"
+        #expect(model.titleDates == model.filter.titleDates())
+    }
+
     @Test func aCategorysTransactionsAreNotDatedBeforeItsPeriodsArrive() {
         let filter = CategoryDetailModel().transactionFilter(categoryID: "food")
         #expect(filter.categoryID == "food")

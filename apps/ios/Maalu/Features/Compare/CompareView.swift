@@ -75,6 +75,7 @@ struct CompareView: View {
         .gradientHeader(.accentViolet)
         .navigationTitle("Compare")
         .navigationBarTitleDisplayMode(.inline)
+        .datedTitle(model.periods.flatMap { Span(from: $0.now.from, to: $0.now.to)?.label() } ?? "")
         .refreshable { await load() }
         .task(id: model.queryKey) { await load() }
     }

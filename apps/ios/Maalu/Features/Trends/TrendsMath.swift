@@ -10,6 +10,12 @@ enum TrendsMath {
         return date.formatted(.dateTime.month(.abbreviated).year(.twoDigits))
     }
 
+    /// "Jan 26 – Dec 26", the first and last columns.
+    static func monthRange(_ months: [String]) -> String {
+        guard let first = months.first, let last = months.last else { return "" }
+        return "\(monthColumn(first)) – \(monthColumn(last))"
+    }
+
     /// What every row came to in each month, added up exactly, for the footer.
     static func columnTotals(_ rows: [CategoryMonthRow], count: Int) -> [Decimal] {
         (0..<count).map { month in rows.reduce(0) { $0 + $1.value(at: month) } }

@@ -17,6 +17,17 @@ struct TransactionFilter: Hashable {
     var minAmount: Decimal?
     var maxAmount: Decimal?
 
+    /// The line under the Transactions title: the dates filtered to, or today while there are none.
+    func titleDates(today: Date = .now) -> String {
+        let day = Date.FormatStyle.dateTime.day().month(.abbreviated)
+        switch (dateFrom, dateTo) {
+        case (let from?, let to?): return Span(start: from, end: to).label()
+        case (let from?, nil): return String(localized: "From \(from.formatted(day))")
+        case (nil, let to?): return String(localized: "Until \(to.formatted(day))")
+        case (nil, nil): return today.titleDate
+        }
+    }
+
     /// What the date pickers show: the chosen day, or today while none is chosen.
     var fromDate: Date {
         get { dateFrom ?? .now }

@@ -25,7 +25,7 @@ struct DashboardView: View {
             .environment(\.revealScreen, "dashboard")
             .overlay { DashboardPlaceholder(model: model, retry: reloadNow) }
             .navigationTitle(model.name.map { String(localized: "Hi, \($0)") } ?? String(localized: "Dashboard"))
-            .navigationSubtitle(model.subtitle)
+            .datedTitle(model.subtitle)
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
                     if model.dates.range == nil {

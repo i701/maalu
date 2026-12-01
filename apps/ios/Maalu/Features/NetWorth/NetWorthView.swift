@@ -64,6 +64,7 @@ struct NetWorthView: View {
         .gradientHeader(.accentGreen)
         .navigationTitle("Net Worth")
         .navigationBarTitleDisplayMode(.inline)
+        .datedTitle(model.data.flatMap { Span(from: $0.startDate, to: $0.endDate)?.label() } ?? "")
         .refreshable { await load() }
         .task(id: model.queryKey) { await load() }
     }

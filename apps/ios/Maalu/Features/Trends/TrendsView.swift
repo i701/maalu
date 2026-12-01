@@ -46,6 +46,7 @@ struct TrendsView: View {
         .gradientHeader(.accentLime)
         .navigationTitle("Trends")
         .navigationBarTitleDisplayMode(.inline)
+        .datedTitle(model.data.map { TrendsMath.monthRange($0.months) } ?? "")
         .refreshable { await load() }
         .task(id: model.months) { await load() }
     }

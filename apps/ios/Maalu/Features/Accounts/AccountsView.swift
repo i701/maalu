@@ -22,6 +22,7 @@ struct AccountsView: View {
             .gradientHeader(.accentGreen)
             .environment(\.revealScreen, "accounts")
             .navigationTitle(model.showsArchived ? "Archived Accounts" : "Accounts")
+            .datedTitle(Date.now.titleDate)
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
                     AccountsViewMenu(model: model)

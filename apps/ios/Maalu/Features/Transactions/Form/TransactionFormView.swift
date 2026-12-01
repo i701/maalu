@@ -70,7 +70,7 @@ struct TransactionFormView: View {
             .onChange(of: position) { if isPositioned, let position { model.draft.type = position } }
             .onChange(of: model.draft.type) { if position != model.draft.type { position = model.draft.type } }
             .sensoryFeedback(.selection, trigger: position)
-            .gradientHeader(height: 320)
+            .gradientHeader(height: 320, blursTopBar: false)
             .sensoryFeedback(.success, trigger: model.savedCount)
             .overlay { if model.isLoading { ProgressView() } }
             .saving(model.isSaving)

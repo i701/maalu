@@ -2,6 +2,9 @@ import SwiftUI
 
 struct TransactionDaySection: View {
     let day: TransactionDay
+    /// Where the top bar ends, and what to call as a row of this day passes under it.
+    let topBarLine: CGFloat
+    let onReachTop: () -> Void
     let selection: TransactionSelection
     let onTap: (Transaction) -> Void
     /// Press and hold starts picking with this row ticked.
@@ -9,6 +12,17 @@ struct TransactionDaySection: View {
 
     var body: some View {
         Section {
+            // a row, not a section header: a header would pin itself over the rows, and the title already says the day
+            Text(day.heading())
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                // before the list row modifiers: after them, it loses them
+                .onCrossingTopBar(at: topBarLine, perform: onReachTop)
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 16, leading: Spacing.screen + 4, bottom: 8, trailing: Spacing.screen))
             ForEach(day.transactions) { transaction in
                 HStack {
                     if selection.isSelecting {
@@ -17,6 +31,7 @@ struct TransactionDaySection: View {
                     }
                     TransactionRow(transaction: transaction)
                 }
+                .onCrossingTopBar(at: topBarLine, perform: onReachTop)
                 .contentShape(.rect)
                 .listRowSeparator(.hidden)
                 // the cards' fill, inset as a tile with a 2pt gap; a plain list's own would be pure black in dark mode
@@ -32,11 +47,6 @@ struct TransactionDaySection: View {
                 .accessibilityAddTraits(selection.contains(transaction.id) ? [.isButton, .isSelected] : .isButton)
                 .accessibilityAction(named: "Select") { onHold(transaction) }
             }
-        } header: {
-            Text(day.heading())
-                .font(.subheadline)
-                .textCase(nil)
-                .padding(.horizontal, 4)
         }
     }
 }

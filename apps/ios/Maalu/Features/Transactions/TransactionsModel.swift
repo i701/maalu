@@ -6,6 +6,9 @@ import SwiftUI
 final class TransactionsModel {
     var filter: TransactionFilter
     private(set) var days: [TransactionDay] = []
+    /// The day whose rows last passed under the top bar.
+    var topDayID: TransactionDay.ID?
+    var isAtTop = true
     private(set) var totals: TransactionTotals?
     /// The base currency the totals are in, learnt once, so the totals can show zeros the moment a filter is on instead of waiting for the server.
     private var totalsCurrency = ""
@@ -29,6 +32,11 @@ final class TransactionsModel {
     }
 
     var isEmpty: Bool { transactions.isEmpty }
+
+    /// The line under the title: the day scrolled to, else the dates filtered to, else today.
+    var titleDates: String {
+        (isAtTop ? nil : days.first { $0.id == topDayID }?.heading()) ?? filter.titleDates()
+    }
 
     /// The totals line is for a narrowed list; planned rows are not counted in totals.
     private var showsTotals: Bool { filter.isActive && !filter.planned }
