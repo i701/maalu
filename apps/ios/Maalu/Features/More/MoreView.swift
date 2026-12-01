@@ -3,18 +3,19 @@ import SwiftUI
 struct MoreView: View {
     @Environment(Session.self) private var session
 
-    private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+    private let columns = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
+                VStack(alignment: .leading, spacing: 16) {
                     ForEach(MoreDestinations.groups) { group in
-                        VStack(alignment: .leading, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 8) {
                             Text(group.title)
-                                .font(.title3.weight(.semibold))
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
                                 .padding(.horizontal, 4)
-                            LazyVGrid(columns: columns, spacing: 12) {
+                            LazyVGrid(columns: columns, spacing: 8) {
                                 ForEach(group.items) { item in
                                     NavigationLink(value: item) { MoreTile(item: item) }
                                         .buttonStyle(.plain)
