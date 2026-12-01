@@ -9,7 +9,7 @@ struct LimitGauge: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let width = 280.0
-    static let trackWidth = 34.0
+    nonisolated static let trackWidth = 34.0
     static let pieceWidth = 20.0
     private static let gap = 3.0
 
