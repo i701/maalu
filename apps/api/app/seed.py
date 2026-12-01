@@ -461,18 +461,19 @@ async def seed(
         await goals.add_entry(
             laptop, GoalEntryCreate(amount=Decimal("600"), entry_date=first, note="Set aside")
         )
-        second = first + timedelta(days=1)
-        await move(second, "bml", "mib", "2000", "Spending money for the month")
-        await move(second, "bml", "cash", "800", "Cash withdrawal")
-        top_up = Decimal("700")
-        await move(
-            second,
-            "bml",
-            "usd",
-            str(top_up),
-            "Top up USD account",
-            to_amount=(top_up / USD_RATE).quantize(Decimal("0.01")),
-        )
+        second = day(first, 1)
+        if second is not None:
+            await move(second, "bml", "mib", "2000", "Spending money for the month")
+            await move(second, "bml", "cash", "800", "Cash withdrawal")
+            top_up = Decimal("700")
+            await move(
+                second,
+                "bml",
+                "usd",
+                str(top_up),
+                "Top up USD account",
+                to_amount=(top_up / USD_RATE).quantize(Decimal("0.01")),
+            )
         for sub, bill in zip(subscriptions, BILLS, strict=True):
             _, vendor, amount, currency, due_day, source, method, category, varies, real = bill
             due = day(first, due_day - 1)

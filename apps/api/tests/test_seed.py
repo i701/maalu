@@ -72,6 +72,13 @@ async def test_seeds_a_realistic_first_month(db: AsyncSession):
     assert all(a > 0 for a in amounts)
 
 
+async def test_nothing_is_posted_in_the_future_on_the_first_of_a_month(db: AsyncSession):
+    first = TODAY.replace(day=1)
+    await seed_module.seed(db, rng=random.Random(1), today=first, email=seed_module.DEMO_EMAIL)
+    posted = select(func.max(Transaction.transaction_date)).where(Transaction.planned.is_(False))
+    assert await db.scalar(posted) == first
+
+
 async def test_salaries_of_ten_thousand_are_split_and_the_next_is_expected(db: AsyncSession):
     await run(db)
     posted = (
