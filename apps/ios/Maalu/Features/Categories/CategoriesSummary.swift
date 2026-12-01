@@ -32,6 +32,11 @@ struct CategoriesSummary: View {
             .frame(maxWidth: .infinity)
             .padding(Spacing.card)
             .card()
+        } else {
+            LimitGaugeSkeleton()
+                .frame(maxWidth: .infinity)
+                .padding(Spacing.card)
+                .card()
         }
     }
 }

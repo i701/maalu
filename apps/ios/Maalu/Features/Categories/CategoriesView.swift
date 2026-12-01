@@ -21,7 +21,7 @@ struct CategoriesView: View {
             CategoriesSummary(model: model, retry: reloadNow, onAddLimit: { isAddingLimit = true })
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
-            if !model.categories.isEmpty {
+            if !model.categories.isEmpty, model.currency != nil || model.periodFailed {
                 CategorySearchField(text: $model.search)
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
@@ -32,7 +32,7 @@ struct CategoriesView: View {
                         .listRowSeparator(.hidden)
                 }
             }
-            ForEach(model.groups) { group in
+            ForEach(model.currency != nil || model.periodFailed ? model.groups : []) { group in
                 CategoryGroupSection(group: group, model: model, onOpen: { showing = $0 }, onEdit: { sheet = .edit($0) }, onMerge: { merging = $0 }, onDelete: confirmDelete)
             }
         }
