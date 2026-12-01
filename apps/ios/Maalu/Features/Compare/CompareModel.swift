@@ -110,7 +110,24 @@ final class CompareModel {
 
     func load(using api: Api) async {
         today = ISODate.string(.now)
-        periods = ComparePreset.periods(for: preset, on: today, nowFrom: nowFrom, nowTo: nowTo, beforeFrom: beforeFrom, beforeTo: beforeTo)
+        var budgetPeriods: [Span] = []
+        if preset.isByPeriod {
+            isLoading = true
+            let result = await api.periods(to: .now, months: 3)
+            guard !Task.isCancelled else { return }
+            switch result {
+            case .ok(let stats, _):
+                budgetPeriods = stats.months.compactMap(\.span)
+            case .failed(_, let message):
+                isLoading = false
+                periods = nil
+                now = nil
+                before = nil
+                errorMessage = message
+                return
+            }
+        }
+        periods = ComparePreset.periods(for: preset, on: today, nowFrom: nowFrom, nowTo: nowTo, beforeFrom: beforeFrom, beforeTo: beforeTo, budgetPeriods: budgetPeriods)
         guard let periods else {
             now = nil
             before = nil

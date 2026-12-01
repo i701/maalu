@@ -24,8 +24,13 @@ struct AccountDetailView: View {
                             .font(.largeTitle)
                     }
                 }
-                if let month = model.month {
-                    AccountMonthSection(month: month)
+                if let totals = model.periodTotals, let period = model.period {
+                    AccountPeriodSection(totals: totals, period: period)
+                }
+                if model.periodFailed {
+                    Section {
+                        Button("Couldn't load this period's in and out. Try again", systemImage: "arrow.clockwise", action: reloadPeriod)
+                    }
                 }
                 if let statement = model.statement {
                     AccountStatementSection(statement: statement, onRepay: model.repayingCard.map { card in { sheet = .repay(card, amount: Money.decimal(statement.remaining)) } })
@@ -114,6 +119,13 @@ struct AccountDetailView: View {
     private func loadTransactions(debounced: Bool = false) async {
         guard let api = session.api else { return }
         await model.loadTransactions(accountID: id, using: api, debounced: debounced)
+    }
+
+    private func reloadPeriod() {
+        Task {
+            guard let api = session.api else { return }
+            await model.loadPeriod(accountID: id, using: api)
+        }
     }
 
     private func loadMore() {

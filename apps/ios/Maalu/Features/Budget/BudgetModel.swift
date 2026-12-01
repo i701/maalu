@@ -3,19 +3,16 @@ import Observation
 
 @MainActor @Observable
 final class BudgetModel {
-    var month = MonthRange(containing: .now)
+    /// A day in the budget period to show; nil is today.
+    var day: Date?
     private(set) var budget: Budget?
     private(set) var goals: [Goal] = []
     private(set) var isLoading = true
     private(set) var errorMessage: String?
 
-    var isCurrentMonth: Bool { month.isCurrent() }
-    /// The budget's own dates, when its months don't start on the 1st and so don't match the calendar month.
-    var periodDates: Range<Date>? {
-        guard let budget, budget.periodStartDay != 1,
-              let start = ISODate.date(budget.period.start), let end = ISODate.date(budget.period.end) else { return nil }
-        return start..<end
-    }
+    var period: Span? { budget.flatMap { Span(from: $0.period.start, to: $0.period.end) } }
+    /// Not while another period is on its way, so a step is never taken from the one before.
+    var canStep: Bool { period?.contains(day ?? .now) == true }
 
     var kindTotals: [BudgetKindTotal] { BudgetKindTotal.totals(of: budget?.lines ?? []) }
 
@@ -63,12 +60,16 @@ final class BudgetModel {
         return nil
     }
 
-    func move(by months: Int) {
-        month = month.shifted(by: months)
+    func previousPeriod() {
+        if let period, canStep { day = period.dayBefore }
+    }
+
+    func nextPeriod() {
+        if let period, canStep { day = period.dayAfter }
     }
 
     func load(using api: Api) async {
-        let on = [URLQueryItem(name: "on", value: ISODate.string(month.start))]
+        let on = day.map { [URLQueryItem(name: "on", value: ISODate.string($0))] } ?? []
         async let budgetResult: ApiResult<Budget> = api.get("budget", query: on)
         async let goalsResult: ApiResult<[Goal]> = api.get("goals", query: on)
         let (budget, goals) = await (budgetResult, goalsResult)
@@ -77,8 +78,10 @@ final class BudgetModel {
 
         if case .ok(let value, _) = budget { self.budget = value }
         if case .ok(let value, _) = goals { self.goals = value }
-        if case .failed(_, let message) = budget, self.budget == nil {
-            errorMessage = message
+        if case .failed(_, let message) = budget {
+            // another period's limits must not stand in for the one asked for
+            if !canStep { self.budget = nil }
+            errorMessage = self.budget == nil ? message : nil
         } else {
             errorMessage = nil
         }

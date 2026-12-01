@@ -17,11 +17,7 @@ final class TrendsModel {
 
     func load(using api: Api) async {
         isLoading = true
-        let range = TrendsMath.bounds(months: months, today: ISODate.string(.now))
-        let result: ApiResult<CategoryMonths> = await api.get("transactions/categories/monthly", query: [
-            URLQueryItem(name: "date_from", value: range.from),
-            URLQueryItem(name: "date_to", value: range.to),
-        ])
+        let result = await categoryMonths(using: api)
         guard !Task.isCancelled else { return }
         isLoading = false
         switch result {
@@ -30,6 +26,21 @@ final class TrendsModel {
             errorMessage = nil
         case .failed(_, let message):
             errorMessage = message
+        }
+    }
+
+    /// The columns are budget periods, so those are asked for first.
+    private func categoryMonths(using api: Api) async -> ApiResult<CategoryMonths> {
+        switch await api.periods(to: .now, months: months) {
+        case .failed(let status, let message):
+            return .failed(status: status, message: message)
+        case .ok(let stats, _):
+            guard let first = stats.months.first?.span, let last = stats.months.last?.span else {
+                return .failed(status: 0, message: String(localized: "The server did not say which periods to show."))
+            }
+            return await api.get("transactions/categories/monthly", query: Span(start: first.start, end: last.end).query + [
+                URLQueryItem(name: "periods", value: "true"),
+            ])
         }
     }
 }

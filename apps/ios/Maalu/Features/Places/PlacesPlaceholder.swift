@@ -10,6 +10,8 @@ struct PlacesPlaceholder: View {
             } else if model.errorMessage == nil {
                 ContentUnavailableView("No places yet", systemImage: "map", description: Text("Spending shows here once purchases are marked on the map."))
             }
+        } else if model.visible.isEmpty {
+            ContentUnavailableView.search
         }
     }
 }

@@ -1190,7 +1190,11 @@
         ]
       },
       "ios": {
-        "status": "missing"
+        "status": "done",
+        "evidence": [
+          "apps/ios/Maalu/Features/Categories/CategoryListRow.swift",
+          "apps/ios/Maalu/Features/Categories/CategoryLimit.swift"
+        ]
       },
       "routes": [
         "/categories"
@@ -1675,7 +1679,12 @@
         ]
       },
       "ios": {
-        "status": "missing"
+        "status": "done",
+        "evidence": [
+          "apps/ios/Maalu/Shared/Period/Span.swift",
+          "apps/ios/Maalu/Features/Dashboard/DateRangeSheet.swift",
+          "apps/ios/Maalu/Features/Settings/YourMonthSection.swift"
+        ]
       },
       "routes": [
         "/dashboard",
@@ -2208,7 +2217,10 @@
         ]
       },
       "ios": {
-        "status": "missing"
+        "status": "done",
+        "evidence": [
+          "apps/ios/Maalu/Features/Places/PlacesView.swift"
+        ]
       },
       "routes": [],
       "api": []
@@ -2263,7 +2275,10 @@
         ]
       },
       "ios": {
-        "status": "missing"
+        "status": "done",
+        "evidence": [
+          "apps/ios/Maalu/Features/Settings/SettingsView.swift"
+        ]
       },
       "api": [
         "/api/v1/email/status",

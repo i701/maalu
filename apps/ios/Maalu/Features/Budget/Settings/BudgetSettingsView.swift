@@ -17,7 +17,7 @@ struct BudgetSettingsView: View {
                 Section {
                     Stepper("Month starts on day \(model.startDay)", value: $model.startDay, in: 1...BudgetSettingsModel.maxStartDay)
                 } footer: {
-                    Text("Set it to the day you are paid to budget from payday to payday.")
+                    Text("Set it just before the day you are usually paid. The budget and the reports both follow it.")
                 }
                 Section {
                     LabeledContent("Warn at", value: "\(model.warnPercent)%")

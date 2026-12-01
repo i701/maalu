@@ -27,7 +27,7 @@ struct SpendingStack {
     /// The figure and its line for what is picked: a month, a category, both or neither.
     func reading(month: SpendingStackMonth?, held name: String?) -> (amount: Decimal, caption: String) {
         let span = String(localized: "Last \(months.count) months")
-        let monthName = month?.start.formatted(.dateTime.month(.wide).year())
+        let monthName = month.map { $0.title ?? $0.start.formatted(.dateTime.month(.wide).year()) }
         switch (month, name) {
         case (let month?, let name?): return (month.value(of: name), "\(name) · \(monthName ?? "")")
         case (let month?, nil): return (month.total, monthName ?? "")
@@ -36,7 +36,7 @@ struct SpendingStack {
         }
     }
 
-    static func make(from data: CategoryMonths, last count: Int, top: Int = 4) -> SpendingStack? {
+    static func make(from data: CategoryMonths, last count: Int, top: Int = 4, periods: [MonthlyPoint] = []) -> SpendingStack? {
         let slots = Array(data.months.indices.suffix(count))
         let ranked = data.categories
             .filter { $0.type == "expense" }
@@ -56,7 +56,9 @@ struct SpendingStack {
             }
             let other = rest.reduce(Decimal.zero) { $0 + max($1.row.value(at: slot), 0) }
             if other > 0 { pieces.append(SpendingStackPiece(name: otherName, rank: shown.count, value: other)) }
-            return SpendingStackMonth(id: data.months[slot], start: start(of: data.months[slot]), pieces: pieces)
+            let month = data.months[slot]
+            let title = periods.first { $0.month == month }?.title
+            return SpendingStackMonth(id: month, start: start(of: month), pieces: pieces, title: title)
         }
         return SpendingStack(months: months, names: names, hasOther: !rest.isEmpty)
     }

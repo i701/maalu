@@ -14,8 +14,8 @@ struct CashFlowSection: View {
             }
             .pickerStyle(.segmented)
             CashFlowChart(months: shown.map(\.point))
-            if let latest = months.last, let start = latest.start {
-                Text(start, format: .dateTime.month(.wide).year())
+            if let latest = months.last {
+                Text(latest.title)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 LabeledContent("Income") { MoneyText(latest.incomeValue, currency: currency) }

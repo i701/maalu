@@ -25,7 +25,7 @@ struct CompareView: View {
                     Button("Clear the custom dates", role: .destructive, action: model.clearCustom)
                 }
             } footer: {
-                Text("A month is the whole month, so this one is not over yet; a year is the year so far against the same days a year before.")
+                Text("A month is the whole budget period, so this one is not over yet; a year is the year so far against the same days a year before.")
             }
             if let message = model.errorMessage {
                 Text(message).foregroundStyle(.red)
@@ -82,7 +82,7 @@ struct CompareView: View {
     private func rangeLine(_ periods: ComparePeriods) -> String {
         var line = "Now: \(ComparePreset.describeRange(periods.now.from, periods.now.to)) · Before: \(ComparePreset.describeRange(periods.before.from, periods.before.to))"
         if model.preset == .thisMonth {
-            line += " · \(String(localized: "this month is not over yet"))"
+            line += " · \(String(localized: "this period is not over yet"))"
         }
         return line
     }

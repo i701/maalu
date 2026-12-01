@@ -2,7 +2,10 @@ import SwiftUI
 
 struct TransactionsView: View {
     @Environment(Session.self) private var session
-    @State private var model = TransactionsModel()
+    @Environment(\.dismiss) private var dismiss
+    @State private var model: TransactionsModel
+    /// Shown over another screen, so it needs its own way out.
+    private let isSheet: Bool
     @State private var isAdding = false
     @State private var isFiltering = false
     @State private var opened: Transaction?
@@ -12,6 +15,11 @@ struct TransactionsView: View {
     @State private var isBulkEditing = false
     @State private var isConfirmingDelete = false
     @FocusState private var isSearchFocused: Bool
+
+    init(filter: TransactionFilter = TransactionFilter(), isSheet: Bool = false) {
+        _model = State(initialValue: TransactionsModel(filter: filter))
+        self.isSheet = isSheet
+    }
 
     var body: some View {
         NavigationStack {
@@ -65,6 +73,11 @@ struct TransactionsView: View {
             .navigationSubtitle(selection.isSelecting ? Text(selection.isWide ? "All \(selection.count) matching are selected" : "\(selection.count) selected") : Text(""))
             .sensoryFeedback(.selection, trigger: selection.count)
             .toolbar {
+                if isSheet && !selection.isSelecting {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Close", systemImage: "xmark", action: dismiss.callAsFunction)
+                    }
+                }
                 if selection.isSelecting {
                     ToolbarItemGroup(placement: .primaryAction) {
                         TransactionSelectionMenu(selection: selection, onEdit: { isBulkEditing = true }, onDelete: { isConfirmingDelete = true }, onSelectAll: selectAll)

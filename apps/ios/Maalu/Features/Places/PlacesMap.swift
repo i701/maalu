@@ -11,7 +11,7 @@ struct PlacesMap: View {
 
     var body: some View {
         Map(position: $position) {
-            ForEach(model.places) { place in
+            ForEach(model.visible) { place in
                 Annotation(place.label, coordinate: place.coordinate, anchor: .center) {
                     Button { onSelect(place) } label: {
                         let isSelected = place.id == model.selectedID

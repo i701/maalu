@@ -1,22 +1,23 @@
 import SwiftUI
 
-/// What was kept this month, how spending moved against last month, and income against spending.
+/// What was kept, how spending moved, and income against spending.
 struct MonthSummarySection: View {
     let totals: TransactionTotals
     let previous: TransactionTotals?
+    let against: String
 
     var body: some View {
         CardSection {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Kept this month")
+                    Text("Kept")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                     MoneyText(totals.kept, currency: totals.currency)
                         .font(.largeTitle)
                         .foregroundStyle(totals.kept < 0 ? Color.red : Color.primary)
                 }
-                if let change = SpendingChange(current: totals.expenseValue, previous: previous?.expenseValue) {
+                if let change = SpendingChange(current: totals.expenseValue, previous: previous?.expenseValue, against: against) {
                     SpendingChangeChip(change: change)
                 }
                 IncomeSpendBar(income: totals.incomeValue, spent: totals.expenseValue)

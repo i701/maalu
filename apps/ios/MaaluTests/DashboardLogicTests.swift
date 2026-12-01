@@ -60,27 +60,6 @@ struct DashboardLogicTests {
         #expect(PercentChange.between(10, 0) == nil)
     }
 
-    @Test func aMonthRunsFromItsFirstToItsLastDay() {
-        let november = MonthRange(containing: date(2026, 11, 12), calendar: calendar)
-        #expect(calendar.component(.day, from: november.start) == 1)
-        #expect(calendar.component(.day, from: november.end) == 30)
-
-        let december = november.shifted(by: 1, calendar: calendar)
-        #expect(calendar.component(.month, from: december.start) == 12)
-        let october = november.shifted(by: -1, calendar: calendar)
-        #expect(calendar.component(.day, from: october.end) == 31)
-    }
-
-    @Test func theCurrentMonthIsRecognisedAndItsTrendStopsToday() {
-        let now = date(2026, 11, 12)
-        let november = MonthRange(containing: now, calendar: calendar)
-        #expect(november.isCurrent(now: now, calendar: calendar))
-        #expect(!november.shifted(by: -1, calendar: calendar).isCurrent(now: now, calendar: calendar))
-        #expect(november.trendEnd(now: now) == now)
-        let october = november.shifted(by: -1, calendar: calendar)
-        #expect(october.trendEnd(now: now) == october.end)
-    }
-
     @Test func keptRunsFromTheFirstMonthShownAndCanGoNegative() {
         let months = KeptMonth.months(from: [
             MonthlyPoint(month: "2026-09", income: "1000.10", expense: "400"),

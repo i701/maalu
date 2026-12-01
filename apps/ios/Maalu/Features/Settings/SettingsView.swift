@@ -3,8 +3,10 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(Session.self) private var session
     @State private var model = SettingsModel()
+    @State private var isChangingPeriod = false
 
     var body: some View {
+        @Bindable var model = model
         List {
             if let message = model.errorMessage {
                 Text(message).foregroundStyle(.red)
@@ -14,6 +16,9 @@ struct SettingsView: View {
                     LabeledContent("Email", value: settings.email)
                 }
                 ShortNumbersSection()
+                if let budget = model.budget {
+                    YourMonthSection(startDay: budget.periodStartDay) { isChangingPeriod = true }
+                }
                 Section {
                     Toggle("Start from a template", isOn: flag("start_from_template", settings.startFromTemplate) { $0.startFromTemplate = $1 })
                     Picker("Default account", selection: defaultAccount(settings)) {
@@ -35,6 +40,8 @@ struct SettingsView: View {
                     if model.canEmail {
                         Toggle("Email me", isOn: flag("notify_email", settings.notifyEmail) { $0.notifyEmail = $1 })
                         Toggle("Sign-in alerts", isOn: flag("notify_login", settings.notifyLogin) { $0.notifyLogin = $1 })
+                        Button(model.isSendingTest ? "Sending…" : "Send a test email", action: sendTestEmail)
+                            .disabled(model.isSendingTest)
                     }
                 } header: {
                     Text("Notifications")
@@ -60,6 +67,15 @@ struct SettingsView: View {
             case .salaryRules: SalaryRulesView()
             }
         }
+        .sheet(isPresented: $isChangingPeriod) {
+            if let budget = model.budget {
+                BudgetSettingsView(budget: budget, onSaved: reloadNow)
+            }
+        }
+        .alert("Test email", item: $model.testEmailMessage) { _ in
+        } message: { message in
+            Text(message)
+        }
         .refreshable { await load() }
         .task { await load() }
     }
@@ -77,6 +93,17 @@ struct SettingsView: View {
             guard let api = session.api else { return }
             await model.save(key, value, change: change, using: api)
         }
+    }
+
+    private func sendTestEmail() {
+        Task {
+            guard let api = session.api else { return }
+            await model.sendTestEmail(using: api)
+        }
+    }
+
+    private func reloadNow() {
+        Task { await load() }
     }
 
     private func load() async {

@@ -6,6 +6,8 @@ struct SpendingStackMonth: Identifiable {
     let id: String
     let start: Date
     let pieces: [SpendingStackPiece]
+    /// The name with its days, when the column is a budget period.
+    var title: String?
 
     var total: Decimal { pieces.reduce(0) { $0 + $1.value } }
 

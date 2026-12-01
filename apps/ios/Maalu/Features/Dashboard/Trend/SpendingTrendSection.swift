@@ -4,12 +4,13 @@ import SwiftUI
 /// The design is Bencho's Traffic block (MIT, bencho.dev), redrawn with Swift Charts.
 struct SpendingTrendSection: View {
     let categoryMonths: CategoryMonths
+    let periods: [MonthlyPoint]
     @State private var count = 6
     @State private var selectedDate: Date?
     @State private var held: String?
 
     var body: some View {
-        let stack = SpendingStack.make(from: categoryMonths, last: count)
+        let stack = SpendingStack.make(from: categoryMonths, last: count, periods: periods)
         VStack(alignment: .leading, spacing: 10) {
             SectionTitle("Spending by month")
                 .foregroundStyle(.secondary)

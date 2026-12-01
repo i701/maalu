@@ -10,11 +10,11 @@ struct DashboardSectionContent: View {
         case .available:
             if let available = model.available { AvailableToSpendSection(available: available) }
         case .metrics:
-            if let totals = model.totals { MonthSummarySection(totals: totals, previous: model.previousTotals) }
+            if let totals = model.totals { MonthSummarySection(totals: totals, previous: model.previousTotals, against: model.comparison) }
         case .spending:
             SpendingSection(rows: model.spendingRows, currency: model.currency)
         case .spendingTrend:
-            if let months = model.categoryMonths { SpendingTrendSection(categoryMonths: months) }
+            if let months = model.categoryMonths { SpendingTrendSection(categoryMonths: months, periods: model.months) }
         case .balance:
             EmptyView()
         case .monthly:
@@ -30,9 +30,17 @@ struct DashboardSectionContent: View {
         case .credit:
             CreditUsedSection(cards: model.creditCards)
         case .upcoming:
-            TransactionsPreviewSection(title: "Coming up", transactions: model.upcoming, emptyText: "Nothing planned.")
+            TransactionsPreviewSection(title: "Coming up", transactions: model.upcoming, emptyText: "Nothing planned.", onOpen: open)
         case .latest:
-            TransactionsPreviewSection(title: "Latest transactions", transactions: model.latest, emptyText: "No transactions yet.")
+            TransactionsPreviewSection(title: "Latest transactions", transactions: model.latest, emptyText: "No transactions yet.", onOpen: open, onShowAll: showAll)
         }
+    }
+
+    private func open(_ transaction: Transaction) {
+        model.openedTransaction = transaction
+    }
+
+    private func showAll() {
+        model.isShowingTransactions = true
     }
 }

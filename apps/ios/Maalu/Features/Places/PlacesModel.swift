@@ -5,12 +5,19 @@ import Observation
 final class PlacesModel {
     var range = PlaceRange.threeMonths
     var selectedID: String?
+    var search = ""
     private(set) var totals: PlaceTotals?
     private(set) var isLoading = true
     private(set) var errorMessage: String?
 
     var places: [PlaceTotal] { totals?.places ?? [] }
     var currency: String { totals?.currency ?? "" }
+    /// The spots whose name (or coordinates, for one with no name) contains what was typed.
+    var visible: [PlaceTotal] {
+        let typed = search.trimmingCharacters(in: .whitespaces)
+        guard !typed.isEmpty else { return places }
+        return places.filter { $0.label.localizedStandardContains(typed) }
+    }
     var selected: PlaceTotal? { places.first { $0.id == selectedID } }
 
     /// A spot's circle on screen, in points: by area, so twice the spend looks twice as big, from 14 to 48.

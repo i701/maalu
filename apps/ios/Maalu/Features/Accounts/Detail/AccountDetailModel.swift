@@ -6,7 +6,10 @@ final class AccountDetailModel {
     var range = AccountHistoryRange.quarter
     var query = ""
     private(set) var points: [AccountBalancePoint] = []
-    private(set) var month: TransactionTotals?
+    /// What came in and went out in the current budget period.
+    private(set) var periodTotals: TransactionTotals?
+    private(set) var period: Span?
+    private(set) var periodFailed = false
     private(set) var transactions: [Transaction] = []
     private(set) var balances: [String: String] = [:]
     private(set) var baseCurrency = ""
@@ -29,29 +32,40 @@ final class AccountDetailModel {
     var repayingCard: Card? { cards.first { $0.kind == .credit && $0.repayAccount != nil } }
 
     func load(accountID: String, hasStatement: Bool = false, using api: Api, now: Date = .now) async {
-        let month = MonthRange(containing: now)
         async let historyResult: ApiResult<BalanceHistory> = api.get("accounts/\(accountID)/balance-history", query: [
             URLQueryItem(name: "days", value: String(range.rawValue)),
-        ])
-        async let monthResult: ApiResult<TransactionTotals> = api.get("transactions/summary", query: [
-            URLQueryItem(name: "account_id", value: accountID),
-            URLQueryItem(name: "date_from", value: ISODate.string(month.start)),
-            URLQueryItem(name: "date_to", value: ISODate.string(month.end)),
         ])
         async let afterResult: ApiResult<[BalanceAfter]> = api.get("accounts/\(accountID)/balances-after", query: [
             URLQueryItem(name: "limit", value: String(Self.balancesLimit)),
         ])
+        async let periodLoad: Void = loadPeriod(accountID: accountID, using: api, now: now)
         async let profileResult: ApiResult<Profile> = api.get("users/me")
         async let cardsResult: ApiResult<[Card]> = api.get("cards")
         let statementResult: ApiResult<CardStatement>? = hasStatement ? await api.get("accounts/\(accountID)/statement") : nil
-        let (history, totals, after, me, cards) = await (historyResult, monthResult, afterResult, profileResult, cardsResult)
+        let (history, after, me, cards, _) = await (historyResult, afterResult, profileResult, cardsResult, periodLoad)
         if case .ok(let me, _) = me { baseCurrency = me.baseCurrency }
         guard !Task.isCancelled else { return }
         if case .ok(let value, _) = history { points = value.points }
-        if case .ok(let value, _) = totals { self.month = value }
         if case .ok(let value, _)? = statementResult { statement = value } else if !hasStatement { statement = nil }
         if case .ok(let value, _) = cards { self.cards = value.filter { $0.account.id == accountID } }
         if case .ok(let value, _) = after { balances = Dictionary(value.map { ($0.transactionId, $0.balance) }, uniquingKeysWith: { first, _ in first }) }
+    }
+
+    func loadPeriod(accountID: String, using api: Api, now: Date = .now) async {
+        var shown: Span?
+        if case .ok(let stats, _) = await api.periods(to: now) { shown = stats.months.last?.span }
+        var totals: ApiResult<TransactionTotals>?
+        if let shown {
+            totals = await api.get("transactions/summary", query: [URLQueryItem(name: "account_id", value: accountID)] + shown.query)
+        }
+        guard !Task.isCancelled else { return }
+        if case .ok(let value, _)? = totals {
+            period = shown
+            periodTotals = value
+            periodFailed = false
+        } else {
+            periodFailed = true
+        }
     }
 
     func loadTransactions(accountID: String, using api: Api, debounced: Bool = false) async {

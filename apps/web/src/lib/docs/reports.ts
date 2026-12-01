@@ -24,7 +24,7 @@ export const reports: Doc = {
 			type: "list",
 			items: [
 				"Transfers between your accounts are neither income nor spending.",
-				"On the web and Android, a month is your budget period: it starts on the day you chose in [Settings](/settings), so with day 25 January runs from 25 December to 24 January. The iOS app still uses calendar months.",
+				"A month is your budget period: it starts on the day you chose in [Settings](/settings), so with day 25 January runs from 25 December to 24 January.",
 				"A refund takes away from spending in its category, in the month it arrived. A month with big refunds can even show spending below zero.",
 				"Planned transactions, the Trash, balance adjustments and accounts left out of totals are not counted.",
 				"Amounts are in your base currency, at the rate each transaction was saved with.",

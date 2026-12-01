@@ -4,7 +4,7 @@ import SwiftUI
 
 @MainActor @Observable
 final class TransactionsModel {
-    var filter = TransactionFilter()
+    var filter: TransactionFilter
     private(set) var days: [TransactionDay] = []
     private(set) var totals: TransactionTotals?
     /// The base currency the totals are in, learnt once, so the totals can show zeros the moment a filter is on instead of waiting for the server.
@@ -17,6 +17,16 @@ final class TransactionsModel {
     private var total = 0
 
     private static let pageSize = 50
+
+    init(filter: TransactionFilter = TransactionFilter()) {
+        self.filter = filter
+    }
+
+    /// A list that already holds one transaction, to show its details without waiting for the page it is on.
+    convenience init(showing transaction: Transaction) {
+        self.init(filter: TransactionFilter(planned: transaction.planned))
+        transactions = [transaction]
+    }
 
     var isEmpty: Bool { transactions.isEmpty }
 

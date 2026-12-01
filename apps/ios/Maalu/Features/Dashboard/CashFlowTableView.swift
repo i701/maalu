@@ -13,9 +13,7 @@ struct CashFlowTableView: View {
                 AmountRow { Text("Kept") } amount: { MoneyText(month.kept, currency: currency) }
                 AmountRow { Text("Kept in total") } amount: { MoneyText(month.running, currency: currency) }
             } header: {
-                if let start = month.point.start {
-                    Text(start, format: .dateTime.month(.wide).year())
-                }
+                Text(month.point.title)
             }
         }
         .navigationTitle("Cash Flow")

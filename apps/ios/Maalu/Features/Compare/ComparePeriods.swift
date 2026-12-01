@@ -29,8 +29,12 @@ enum ComparePreset: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The two periods a preset stands for on `today`. A month is the whole month (so this one is
-    /// not over yet), a year is the year so far held against the same days a year before, so the
+    /// The month presets are budget periods, which only the API knows.
+    var isByPeriod: Bool { self == .thisMonth || self == .lastMonth }
+
+    /// The two periods a preset stands for on `today`. A month is the whole budget period (so this one is
+    /// not over yet), taken from `budgetPeriods` (oldest first, ending with this one; calendar months when
+    /// fewer than three are given), a year is the year so far held against the same days a year before, so the
     /// two are the same length. `custom` takes the ranges as typed, or nil when they are not both
     /// complete and in order.
     static func periods(
@@ -39,13 +43,17 @@ enum ComparePreset: String, CaseIterable, Identifiable {
         nowFrom: String?,
         nowTo: String?,
         beforeFrom: String?,
-        beforeTo: String?
+        beforeTo: String?,
+        budgetPeriods: [Span] = []
     ) -> ComparePeriods? {
+        let recent = budgetPeriods.count >= 3
+            ? budgetPeriods.suffix(3).map(periodRange)
+            : [-2, -1, 0].map { monthRange(on: shiftMonth(today, by: $0)) }
         switch preset {
         case .thisMonth:
-            return ComparePeriods(now: monthRange(on: today), before: monthRange(on: shiftMonth(today, by: -1)))
+            return ComparePeriods(now: recent[2], before: recent[1])
         case .lastMonth:
-            return ComparePeriods(now: monthRange(on: shiftMonth(today, by: -1)), before: monthRange(on: shiftMonth(today, by: -2)))
+            return ComparePeriods(now: recent[1], before: recent[0])
         case .last30:
             return ComparePeriods(
                 now: CompareRange(from: addDays(today, -29), to: today, label: String(localized: "the last 30 days")),
@@ -146,6 +154,10 @@ enum ComparePreset: String, CaseIterable, Identifiable {
 
     private static func formatDate(_ isoDate: String) -> String {
         ISODate.date(isoDate)?.formatted(.dateTime.day().month(.abbreviated).year()) ?? isoDate
+    }
+
+    private static func periodRange(_ span: Span) -> CompareRange {
+        CompareRange(from: ISODate.string(span.start), to: ISODate.string(span.end), label: span.label())
     }
 
     private static func monthRange(on isoDate: String) -> CompareRange {

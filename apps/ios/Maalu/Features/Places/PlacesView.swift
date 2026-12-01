@@ -22,7 +22,7 @@ struct PlacesView: View {
             if let message = model.errorMessage {
                 Text(message).foregroundStyle(.red)
             }
-            if !model.places.isEmpty {
+            if !model.visible.isEmpty {
                 Section {
                     PlacesMap(model: model, position: $position, isFullScreen: $isFullScreen, onSelect: select)
                         .frame(height: 320)
@@ -31,7 +31,7 @@ struct PlacesView: View {
                     Text("Each circle is a spot, sized by what was spent there. Tap one, or a spot below, to find it.")
                 }
                 Section("Spots") {
-                    ForEach(model.places) { place in
+                    ForEach(model.visible) { place in
                         Button { select(place) } label: {
                             PlaceRow(place: place, currency: model.currency, isSelected: place.id == model.selectedID)
                                 .contentShape(Rectangle())
@@ -48,6 +48,8 @@ struct PlacesView: View {
         }
         .navigationTitle("Places")
         .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $model.search, prompt: "Search places")
+        .onChange(of: model.search, searchChanged)
         .refreshable { await load() }
         .task(id: model.range) { await load() }
     }
@@ -55,6 +57,12 @@ struct PlacesView: View {
     private func load() async {
         guard let api = session.api else { return }
         await model.load(using: api)
+        position = .automatic
+    }
+
+    /// A pick points into the narrowed list, so a new search drops it and fits the map again.
+    private func searchChanged() {
+        model.selectedID = nil
         position = .automatic
     }
 

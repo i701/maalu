@@ -8,13 +8,6 @@ struct TrendsTests {
         return CategoryMonthRow(categoryId: name, category: name, color: color, type: type, parent: parent, amounts: amounts, total: "\(total)")
     }
 
-    @Test func theTableEndsWithThisMonthAndSpansTheRange() {
-        let range = TrendsMath.bounds(months: 12, today: "2026-11-20")
-        #expect(range.from == "2025-12-01")
-        #expect(range.to == "2026-11-30")
-        #expect(TrendsMath.bounds(months: 6, today: "2026-02-10").to == "2026-02-28")
-    }
-
     @Test func columnsAreAddedExactly() {
         let rows = [row("Food", ["0.10", "5"]), row("Rent", ["0.20", "10"])]
         #expect(TrendsMath.columnTotals(rows, count: 2) == [Decimal(string: "0.30"), 15])

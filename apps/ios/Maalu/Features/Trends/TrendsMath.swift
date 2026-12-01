@@ -4,13 +4,6 @@ import Foundation
 enum TrendsMath {
     static let ranges = [6, 12, 24]
 
-    /// The first and last day to ask for so the table ends with the month `today` is in and spans `months` months.
-    static func bounds(months: Int, today: String) -> (from: String, to: String) {
-        let first = ComparePreset.shiftMonth(today, by: -(months - 1))
-        let last = ComparePreset.addDays(ComparePreset.shiftMonth(today, by: 1), -1)
-        return (first, last)
-    }
-
     /// "Mar 26" for "2026-03": short enough for a narrow column, with the year so a long range reads.
     static func monthColumn(_ month: String) -> String {
         guard let date = ISODate.date("\(month)-01") else { return month }

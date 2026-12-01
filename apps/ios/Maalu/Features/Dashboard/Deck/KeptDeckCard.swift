@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// The second deck card: what was kept this month, how spending moved against last month, and a donut of the income kept against spent.
+/// The second deck card: what was kept, how spending moved, and a donut of the income kept against spent.
 struct KeptDeckCard: View {
     let totals: TransactionTotals
     let previous: TransactionTotals?
+    let against: String
     /// The months loaded, oldest first, ending with the one shown; the last few are drawn as bars.
     let months: [MonthlyPoint]
 
@@ -11,11 +12,11 @@ struct KeptDeckCard: View {
         DeckCardFrame(color: .brand.mix(with: .cyan, by: 0.4)) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text("Kept this month")
+                    Text("Kept")
                         .font(.subheadline.weight(.medium))
                         .opacity(0.8)
                     Spacer()
-                    if let change = SpendingChange(current: totals.expenseValue, previous: previous?.expenseValue) {
+                    if let change = SpendingChange(current: totals.expenseValue, previous: previous?.expenseValue, against: against) {
                         DeckPill(title: change.text, systemImage: change.symbol)
                     }
                 }

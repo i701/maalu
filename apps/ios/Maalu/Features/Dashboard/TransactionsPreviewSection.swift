@@ -4,6 +4,8 @@ struct TransactionsPreviewSection: View {
     let title: LocalizedStringResource
     let transactions: [Transaction]
     let emptyText: LocalizedStringResource
+    let onOpen: (Transaction) -> Void
+    var onShowAll: (() -> Void)?
 
     var body: some View {
         CardSection {
@@ -11,7 +13,14 @@ struct TransactionsPreviewSection: View {
                 Text(emptyText).foregroundStyle(.secondary)
             }
             ForEach(transactions) { transaction in
-                TransactionRow(transaction: transaction)
+                Button { onOpen(transaction) } label: {
+                    TransactionRow(transaction: transaction)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+            }
+            if let onShowAll, !transactions.isEmpty {
+                Button("Show All", action: onShowAll)
             }
         } header: {
             SectionTitle(title)

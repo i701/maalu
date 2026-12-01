@@ -41,7 +41,7 @@ export const budget: Doc = {
 		{ type: "h2", id: "periods", text: "Periods" },
 		{
 			type: "p",
-			text: "A period is a month. By default it is a calendar month, but if you are paid on the 25th you can line periods up with your pay: press the **Budget settings** button at the top of the page and set **A period starts on day**. The arrows beside the period name show earlier and later periods. On the web and Android, the [dashboard](/dashboard) follows the same periods and you can also change the day from [Settings](/settings); the iOS app's dashboard still shows calendar months. Pick a day just before your salary usually arrives, so a payment that is a few days late still counts in the right period.",
+			text: "A period is a month. By default it is a calendar month, but if you are paid on the 25th you can line periods up with your pay: press the **Budget settings** button at the top of the page and set **A period starts on day**. The arrows beside the period name show earlier and later periods. The [dashboard](/dashboard) follows the same periods and you can also change the day from [Settings](/settings). Pick a day just before your salary usually arrives, so a payment that is a few days late still counts in the right period.",
 		},
 
 		{ type: "h2", id: "reading-it", text: "Reading a limit" },

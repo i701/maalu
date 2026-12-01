@@ -29,7 +29,7 @@ struct BudgetGoalsSection: View {
                 GoalProgressRow(goal: goal)
             }
         } header: {
-            SectionTitle("Budget and goals")
+            SectionTitle("Budget and goals now")
         }
     }
 }

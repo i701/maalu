@@ -22,10 +22,10 @@ struct BudgetView: View {
             .overlay { BudgetPlaceholder(model: model, retry: reloadNow) }
             .gradientHeader(.accentAmber)
             .navigationTitle("Budget")
-            .navigationSubtitle(model.periodDates.map { Text($0, format: .interval.month(.abbreviated).day()) } ?? Text(model.month.start, format: .dateTime.month(.wide).year()))
+            .navigationSubtitle(model.period?.label() ?? "")
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
-                    MonthSwitcher(canGoForward: true, previous: previousMonth, next: nextMonth)
+                    PeriodSwitcher(canGoBack: model.canStep, canGoForward: model.canStep, previous: model.previousPeriod, next: model.nextPeriod)
                         .accentTint(.accentAmber)
                     Menu("Add", systemImage: "plus") {
                         Button("New Limit", systemImage: "gauge.with.needle") { addition = .limit }
@@ -69,21 +69,13 @@ struct BudgetView: View {
                 }
             }
             .refreshable { await load() }
-            .task(id: model.month) { await load() }
+            .task(id: model.day) { await load() }
         }
     }
 
     private func load() async {
         guard let api = session.api else { return }
         await model.load(using: api)
-    }
-
-    private func previousMonth() {
-        model.move(by: -1)
-    }
-
-    private func nextMonth() {
-        model.move(by: 1)
     }
 
     private func reloadNow() {

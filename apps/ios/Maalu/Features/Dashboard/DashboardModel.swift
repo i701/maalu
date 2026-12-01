@@ -3,7 +3,14 @@ import Observation
 
 @MainActor @Observable
 final class DashboardModel {
-    var month = MonthRange(containing: .now)
+    var dates = DashboardDates()
+    /// The days the figures below are for; nil until the server has said, or when it could not.
+    private(set) var period: Span?
+    /// Something failed to load, so a card may be missing.
+    private(set) var isPartial = false
+    /// The preview row being looked at, and whether the whole list is.
+    var openedTransaction: Transaction?
+    var isShowingTransactions = false
     private(set) var available: AvailableToSpend?
     private(set) var totals: TransactionTotals?
     private(set) var previousTotals: TransactionTotals?
@@ -40,7 +47,18 @@ final class DashboardModel {
     }
 
     var hasContent: Bool { totals != nil || summary != nil || !months.isEmpty }
-    var isCurrentMonth: Bool { month.isCurrent() }
+    /// Whether the budget period shown is the one today is in.
+    var isCurrent: Bool { dates.range == nil && (period?.contains(.now) ?? (dates.day == nil)) }
+    /// Not while another period is on its way, so a step is never taken from the one before.
+    var canStepBack: Bool { dates.range == nil && period?.contains(dates.day ?? .now) == true }
+    var canStepForward: Bool { canStepBack && !isCurrent && (period?.end ?? .now) < .now }
+    var subtitle: String {
+        if let range = dates.range { return range.label(withYear: true) }
+        if let period { return period.label() }
+        return isLoading ? "" : String(localized: "Period unavailable")
+    }
+    /// What the figures are held against, in words.
+    var comparison: String { period?.comparison(isCustom: dates.range != nil) ?? String(localized: "last period") }
     var spendingRows: [SpendingRow] { SpendingRow.rows(from: categories) }
     var kindShares: [KindShare]? { KindShare.shares(from: categories) }
     var incomeRule: IncomeRule? { IncomeRule.make(from: categories) }
@@ -51,7 +69,7 @@ final class DashboardModel {
     var shownSections: [DashboardSection] {
         DashboardSection.allCases.filter { section in
             switch section {
-            case .available: isCurrentMonth && available != nil
+            case .available: isCurrent && available != nil
             case .metrics: totals != nil
             case .spending: !spendingRows.isEmpty
             case .spendingTrend: SpendingStack.make(from: categoryMonths ?? CategoryMonths.empty, last: Self.monthsLoaded) != nil
@@ -99,29 +117,37 @@ final class DashboardModel {
         defaults.set(sections.map(\.rawValue).sorted(), forKey: Self.hiddenKey)
     }
 
-    func move(by months: Int) {
-        month = month.shifted(by: months)
+    func previousPeriod() {
+        if let period, canStepBack { dates.day = period.dayBefore }
+    }
+
+    func nextPeriod() {
+        if let period, canStepForward { dates.day = period.dayAfter }
     }
 
     func load(using api: Api, now: Date = .now) async {
-        let current = month
-        let previous = current.shifted(by: -1)
-        async let totalsResult: ApiResult<TransactionTotals> = api.get("transactions/summary", query: range(current))
-        async let previousResult: ApiResult<TransactionTotals> = api.get("transactions/summary", query: range(previous))
-        async let categoriesResult: ApiResult<CategoryTotals> = api.get("transactions/categories", query: range(current))
-        async let categoryMonthsResult: ApiResult<CategoryMonths> = api.get("transactions/categories/monthly", query: [
-            URLQueryItem(name: "date_from", value: ISODate.string(current.shifted(by: 1 - Self.monthsLoaded).start)),
-            URLQueryItem(name: "date_to", value: ISODate.string(current.end)),
-        ])
+        let asked = dates
+        // the API knows where the budget periods fall, so the months come before what uses them
+        let monthsResult = await api.periods(to: asked.range?.end ?? asked.day ?? now, months: Self.monthsLoaded)
+        guard !Task.isCancelled else { return }
+        let months = value(monthsResult)?.months ?? []
+        let spans = months.compactMap(\.span)
+        let shown = asked.range ?? spans.last
+        let compared = asked.range?.before ?? spans.dropLast().last
+        var trendQuery: [URLQueryItem]?
+        if let first = spans.first, let last = spans.last {
+            trendQuery = Span(start: first.start, end: last.end).query + [URLQueryItem(name: "periods", value: "true")]
+        }
+
+        // without the dates (the periods call failed and no range is chosen) the rest of the page still loads
+        async let totalsResult: ApiResult<TransactionTotals>? = api.get("transactions/summary", ifAsked: shown?.query)
+        async let previousResult: ApiResult<TransactionTotals>? = api.get("transactions/summary", ifAsked: compared?.query)
+        async let categoriesResult: ApiResult<CategoryTotals>? = api.get("transactions/categories", ifAsked: shown?.query)
+        async let categoryMonthsResult: ApiResult<CategoryMonths>? = api.get("transactions/categories/monthly", ifAsked: trendQuery)
         async let availableResult: ApiResult<AvailableToSpend> = api.get("stats/available-to-spend")
         async let summaryResult: ApiResult<AccountSummary> = api.get("accounts/summary")
-        async let monthsResult: ApiResult<MonthlyStats> = api.get("stats/monthly", query: [
-            URLQueryItem(name: "months", value: String(Self.monthsLoaded)),
-            URLQueryItem(name: "to", value: ISODate.string(current.end)),
-        ])
-        async let budgetResult: ApiResult<Budget> = api.get("budget", query: [
-            URLQueryItem(name: "on", value: ISODate.string(current.start)),
-        ])
+        // budget and goals are always the current period's, whatever the rest of the page shows
+        async let budgetResult: ApiResult<Budget> = api.get("budget")
         async let goalsResult: ApiResult<[Goal]> = api.get("goals")
         async let latestResult: ApiResult<[Transaction]> = api.get("transactions", query: [
             URLQueryItem(name: "limit", value: String(Self.previewCount)),
@@ -134,20 +160,21 @@ final class DashboardModel {
         async let profileResult: ApiResult<Profile> = api.get("users/me")
 
         let (totals, previousTotals, categories, available) = await (totalsResult, previousResult, categoriesResult, availableResult)
-        let (summary, months, budget) = await (summaryResult, monthsResult, budgetResult)
+        let (summary, budget) = await (summaryResult, budgetResult)
         let (goals, latest, upcoming, accounts) = await (goalsResult, latestResult, upcomingResult, accountsResult)
         let profile = await profileResult
         let categoryMonths = await categoryMonthsResult
         guard !Task.isCancelled else { return }
         isLoading = false
 
-        self.totals = value(totals)
-        self.previousTotals = value(previousTotals)
-        self.categories = value(categories)?.categories ?? []
-        self.categoryMonths = value(categoryMonths)
+        period = shown
+        self.totals = totals.flatMap(value)
+        self.previousTotals = previousTotals.flatMap(value)
+        self.categories = categories.flatMap(value)?.categories ?? []
+        self.categoryMonths = categoryMonths.flatMap(value)
         self.available = value(available)
         self.summary = value(summary)
-        self.months = value(months)?.months ?? []
+        self.months = months
         self.budget = value(budget)
         self.goals = value(goals) ?? []
         self.latest = value(latest) ?? []
@@ -155,14 +182,13 @@ final class DashboardModel {
         self.accounts = value(accounts) ?? []
         if let profile = value(profile) { name = profile.name }
         currency = self.totals?.currency ?? self.summary?.currency ?? ""
-        errorMessage = hasContent ? nil : [failure(totals), failure(summary)].compactMap { $0 }.first
-    }
-
-    private func range(_ month: MonthRange) -> [URLQueryItem] {
-        [
-            URLQueryItem(name: "date_from", value: ISODate.string(month.start)),
-            URLQueryItem(name: "date_to", value: ISODate.string(month.end)),
-        ]
+        let failures = [
+            failure(monthsResult), totals.flatMap(failure), previousTotals.flatMap(failure), categories.flatMap(failure),
+            categoryMonths.flatMap(failure), failure(available), failure(summary), failure(budget), failure(goals),
+            failure(latest), failure(upcoming), failure(accounts),
+        ].compactMap { $0 }
+        isPartial = !failures.isEmpty
+        errorMessage = hasContent ? nil : failures.first
     }
 
     private func value<T>(_ result: ApiResult<T>) -> T? {

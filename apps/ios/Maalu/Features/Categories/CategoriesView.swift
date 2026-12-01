@@ -9,22 +9,17 @@ struct CategoriesView: View {
     @State private var isConfirmingDelete = false
     @State private var isSorting = false
     @State private var errorMessage: String?
+    @State private var showingSpend: Category?
 
     var body: some View {
         List {
             if let message = model.errorMessage {
                 Text(message).foregroundStyle(.red)
             }
+            CategoriesPeriodSection(model: model, retry: reloadNow)
             Section {
                 ForEach(model.visible) { category in
-                    Button {
-                        sheet = .edit(category)
-                    } label: {
-                        CategoryRow(category: category)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
+                    CategoryListRow(category: category, model: model, onEdit: { sheet = .edit(category) }, onShowTransactions: { showingSpend = category })
                     .swipeActions(edge: .trailing) {
                         if !category.isSalary {
                             Button("Delete", systemImage: "trash", role: .destructive) {
@@ -42,8 +37,19 @@ struct CategoriesView: View {
         .navigationTitle("Categories")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $model.search, prompt: "Search categories")
+        .navigationSubtitle(model.period?.label() ?? "")
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            // plain buttons, not `PeriodSwitcher`: on a pushed screen its `ControlGroup` is drawn empty or pushes the menu out
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button("Previous period", systemImage: "chevron.left", action: model.previousPeriod)
+                    .disabled(!model.canStepBack)
+                    .accentTint(.accentPink)
+                Button("Next period", systemImage: "chevron.right", action: model.nextPeriod)
+                    .disabled(!model.canStepForward)
+                    .accentTint(.accentPink)
+            }
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            ToolbarItem(placement: .topBarTrailing) {
                 Menu("Options", systemImage: "ellipsis.circle") {
                     Button("Add Category", systemImage: "plus") { sheet = .add }
                     Button("Needs and wants", systemImage: "tune") { isSorting = true }
@@ -83,13 +89,17 @@ struct CategoriesView: View {
         } message: { message in
             Text(message)
         }
+        .sheet(item: $showingSpend, onDismiss: reloadNow) { category in
+            TransactionsView(filter: model.transactionFilter(for: category), isSheet: true)
+        }
         .refreshable { await load() }
-        .task { await load() }
+        .task(id: model.day) { await load() }
     }
 
     private func load() async {
         guard let api = session.api else { return }
         await model.load(using: api)
+        await model.loadPeriod(using: api)
     }
 
     private func reloadNow() {

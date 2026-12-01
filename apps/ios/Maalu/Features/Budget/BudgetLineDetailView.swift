@@ -44,7 +44,7 @@ struct BudgetLineDetailView: View {
                     case .edit(let line):
                         BudgetLineFormView(draft: BudgetLineDraft(editing: line), editingID: line.id, budget: budget, onSaved: reload)
                     case .move(let line):
-                        MoveMoneyView(line: line, budget: budget, period: model.month.start, onSaved: reload)
+                        MoveMoneyView(line: line, budget: budget, period: model.period?.start ?? .now, onSaved: reload)
                     }
                 }
                 .accentTint(.accentAmber)

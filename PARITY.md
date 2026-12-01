@@ -9,9 +9,9 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 
 | | Web | Android | iOS |
 |---|---:|---:|---:|
-| ✅ done | 79 | 74 | 66 |
+| ✅ done | 79 | 74 | 70 |
 | 🟡 partial | 0 | 0 | 1 |
-| ❌ missing | 1 | 3 | 8 |
+| ❌ missing | 1 | 3 | 4 |
 | ➖ n/a | 3 | 6 | 8 |
 
 ## Still to build on Web (1)
@@ -24,15 +24,11 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 - ❌ **Push notifications** (Notifications). Needs a push channel in the API first.
 - ❌ **Backup and restore** (Settings and the rest).
 
-## Still to build on iOS (9)
+## Still to build on iOS (5)
 
 - 🟡 **Your name** (Sign in and security). Shows the name in the Dashboard greeting; it is set on the web, as the app has no sign-up and no profile edit yet.
 - ❌ **Export to Excel** (Transactions).
-- ❌ **Spent this month and limit per category** (Categories, tags and vendors).
-- ❌ **Reports by budget period, and a custom range on the Dashboard** (Dashboard and reports).
-- ❌ **Search places** (Dashboard and reports).
 - ❌ **Notifications** (Notifications).
-- ❌ **Email digest** (Notifications).
 - ❌ **Push notifications** (Notifications). Needs a push channel in the API first.
 - ❌ **Backup and restore** (Settings and the rest).
 
@@ -108,7 +104,7 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 |---|:---:|:---:|:---:|
 | **Categories**<br>Colours, one level of sub-categories, need or want, merge, and the default Salary category. | ✅ done | ✅ done | ✅ done |
 | **Sort every category into need or want**<br>One dialog to sort all categories (or only the unsorted ones) at once. | ✅ done | ✅ done | ✅ done |
-| **Spent this month and limit per category**<br>The Categories table shows what each category spent in the month you pick (a parent with its sub-categories), a donut for the limit that covers it (its own colour, red when close or over), and a summary of the month's spending. | ✅ done | ✅ done | ❌ missing |
+| **Spent this month and limit per category**<br>The Categories table shows what each category spent in the month you pick (a parent with its sub-categories), a donut for the limit that covers it (its own colour, red when close or over), and a summary of the month's spending. | ✅ done | ✅ done | ✅ done |
 | **Tags**<br>Coloured labels that cut across categories, with merge. | ✅ done | ✅ done | ✅ done |
 | **Vendors**<br>Address, contact, local or foreign, currency, usual category and tags, merge. | ✅ done | ✅ done | ✅ done |
 | **A vendor's usual place**<br>A usual pin that a new transaction picks up. | ✅ done | ✅ done | ✅ done |
@@ -138,7 +134,7 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 | Feature | Web | Android | iOS |
 |---|:---:|:---:|:---:|
 | **Dashboard**<br>Available to spend, the month strip, spending by category, net worth, cash flow, budget and goals, coming up and latest. | ✅ done | ✅ done | ✅ done |
-| **Reports by budget period, and a custom range on the Dashboard**<br>The Dashboard, Categories, Trends, Compare and the account page follow periods that start on the chosen day; the Dashboard can also show a custom range of dates, and the day can be changed from Settings. | ✅ done | ✅ done | ❌ missing |
+| **Reports by budget period, and a custom range on the Dashboard**<br>The Dashboard, Categories, Trends, Compare and the account page follow periods that start on the chosen day; the Dashboard can also show a custom range of dates, and the day can be changed from Settings. | ✅ done | ✅ done | ✅ done |
 | **Spending by month, stacked by category**<br>A Dashboard card of spending per month for the last 6 or 12 months, stacked by the biggest categories; press along the bars to pick a month, hold a category to follow it. | ✅ done | ✅ done | ✅ done |
 | **Dashboard summaries**<br>The Dashboard opens on Available to spend and Kept this month, the latter with a donut of income kept against spent. On the apps they are drawn flat on the page, and net worth, with a donut of assets against liabilities, is on Accounts. | ✅ done | ✅ done | ✅ done |
 | **Arrange the dashboard**<br>Drag the dashboard's cards, or move them with arrows or a move menu, into your own order; kept on the device, one per app. | ✅ done | ✅ done | ✅ done |
@@ -154,7 +150,7 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 | **Trends**<br>Category by month, spending or income over 6, 12 or 24 months, as a table or stacked columns. | ✅ done | ✅ done | ✅ done |
 | **Net worth and what moved it**<br>How net worth changed over a period and the drivers that explain it. | ✅ done | ✅ done | ✅ done |
 | **Places map**<br>Where spending went, as circles on a map sized by spend. | ✅ done | ✅ done | ✅ done |
-| **Search places**<br>Narrow the Places list and map by a place's name. | ❌ missing | ✅ done | ❌ missing |
+| **Search places**<br>Narrow the Places list and map by a place's name. | ❌ missing | ✅ done | ✅ done |
 
 - **Hide dashboard cards, kept on the server** (Web): Decided: which cards are hidden stays on each device (localStorage), per app, and is not kept on the server. The hiding itself is done: see "Hide dashboard cards".
 - **Hide dashboard cards, kept on the server** (Android): Decided: hidden cards stay on the device; see the web note.
@@ -165,7 +161,7 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 | Feature | Web | Android | iOS |
 |---|:---:|:---:|:---:|
 | **Notifications**<br>The bell, the list, read and dismiss, and the switches for payments, budget and goals. | ✅ done | ✅ done | ❌ missing |
-| **Email digest**<br>The switch to be emailed a digest of notifications, and a test email. | ✅ done | ✅ done | ❌ missing |
+| **Email digest**<br>The switch to be emailed a digest of notifications, and a test email. | ✅ done | ✅ done | ✅ done |
 | **Push notifications**<br>Notifications delivered to the phone when something needs a look. | ➖ n/a | ❌ missing | ❌ missing |
 
 - **Push notifications** (Web): Web has none; the API has no push channel yet.
