@@ -31,6 +31,8 @@ struct CategoryListRow: View {
                             .frame(width: 8, height: 8)
                         Text(category.name)
                             .foregroundStyle(row.isChild ? Color.secondary : Color.primary)
+                            // one line beside the columns; at the largest sizes the name has the row to itself and may wrap
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     }
                     .padding(.leading, row.isChild ? childIndent : 0)
                     .frame(minHeight: height)

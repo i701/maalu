@@ -18,7 +18,7 @@ struct CategorySharedLimitRow: View {
                     .imageScale(.small)
                     .frame(width: 8)
                 Text(limit.name)
-                    .lineLimit(2)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
             }
             .padding(.leading, childIndent)
             .foregroundStyle(.secondary)
