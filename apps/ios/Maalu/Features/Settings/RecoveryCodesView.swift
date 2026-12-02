@@ -8,7 +8,7 @@ struct RecoveryCodesView: View {
     var body: some View {
         List {
             Section {
-                ForEach(codes, id: \.self) { Text($0).font(.body.monospaced()).textSelection(.enabled) }
+                ForEach(codes, id: \.self) { Text($0).font(.app(.body).monospaced()).textSelection(.enabled) }
             } footer: {
                 Text("Keep these somewhere safe. They are not shown again, and each one works once in place of an authenticator code.")
             }

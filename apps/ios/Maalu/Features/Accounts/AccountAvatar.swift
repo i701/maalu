@@ -17,7 +17,7 @@ struct AccountAvatar: View {
                 .accessibilityLabel(account.bank ?? "")
         } else {
             Text(account.name.prefix(1).uppercased())
-                .font(.subheadline.weight(.semibold))
+                .font(.app(.subheadline).weight(.semibold))
                 .foregroundStyle(.secondary)
                 .frame(width: 36 * scale, height: 36 * scale)
                 .background(Color(.tertiarySystemFill), in: .circle)

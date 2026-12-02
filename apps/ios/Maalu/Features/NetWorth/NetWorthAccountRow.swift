@@ -10,7 +10,7 @@ struct NetWorthAccountRow: View {
                 Text(account.name)
                 if let group = AccountGroup(rawValue: account.group) {
                     Text(group.title)
-                        .font(.footnote)
+                        .font(.app(.footnote))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -18,7 +18,7 @@ struct NetWorthAccountRow: View {
             VStack(alignment: .trailing) {
                 MoneyText(account.endValue, currency: currency)
                 SignedMoneyText(value: account.changeValue, currency: currency)
-                    .font(.footnote)
+                    .font(.app(.footnote))
             }
         }
     }

@@ -10,7 +10,7 @@ struct WorkingRow: View {
         AmountRow {
             VStack(alignment: .leading) {
                 Text(title)
-                if let note { Text(note).font(.subheadline).foregroundStyle(.secondary) }
+                if let note { Text(note).font(.app(.subheadline)).foregroundStyle(.secondary) }
             }
         } amount: {
             MoneyText(amount, currency: currency)

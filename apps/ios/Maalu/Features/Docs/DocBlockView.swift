@@ -7,7 +7,7 @@ struct DocBlockView: View {
         switch block {
         case .heading(let id, let text):
             Text(DocText.attributed(text))
-                .font(.title2)
+                .font(.app(.title2))
                 .bold()
                 .padding(.top, 8)
                 .accessibilityAddTraits(.isHeader)

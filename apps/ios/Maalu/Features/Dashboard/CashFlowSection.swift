@@ -11,19 +11,19 @@ struct CashFlowSection: View {
             CashFlowChart(months: shown.map(\.point))
             if let latest = months.last {
                 Text(latest.title)
-                    .font(.subheadline)
+                    .font(.app(.subheadline))
                     .foregroundStyle(.secondary)
                 LabeledContent("Income") { MoneyText(latest.incomeValue, currency: currency) }
                 LabeledContent("Spent") { MoneyText(latest.expenseValue, currency: currency) }
                 LabeledContent("Kept") { MoneyText(latest.kept, currency: currency) }
             }
             VStack(alignment: .leading) {
-                Text("Kept each month").font(.headline)
+                Text("Kept each month").font(.app(.headline))
                 KeptChart(months: shown)
             }
             if shown.count > 1, let first = shown.first?.point.start, let last = shown.last {
                 VStack(alignment: .leading) {
-                    Text("Kept in total").font(.headline)
+                    Text("Kept in total").font(.app(.headline))
                     KeptTotalChart(months: shown)
                 }
                 AmountRow {

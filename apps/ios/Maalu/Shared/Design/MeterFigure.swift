@@ -9,10 +9,10 @@ struct MeterFigure: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             MoneyText(amount, currency: currency)
-                .font(.largeTitle)
+                .font(.app(.largeTitle))
                 .contentTransition(.numericText(value: NSDecimalNumber(decimal: amount).doubleValue))
             Text(caption)
-                .font(.subheadline)
+                .font(.app(.subheadline))
                 .foregroundStyle(.secondary)
         }
     }

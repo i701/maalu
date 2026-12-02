@@ -13,12 +13,12 @@ struct WarningBanner: View {
             Image(systemName: "exclamationmark.triangle")
                 .foregroundStyle(amber)
             Text(message)
-                .font(.subheadline)
+                .font(.app(.subheadline))
                 .foregroundStyle(scheme == .dark ? amber.mix(with: .white, by: 0.5) : Color(red: 0.45, green: 0.27, blue: 0))
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let action {
                 Button(action.title, action: action.perform)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.app(.subheadline).weight(.semibold))
                     .foregroundStyle(scheme == .dark ? amber : Color(red: 0.6, green: 0.35, blue: 0))
             }
         }

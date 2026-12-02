@@ -19,7 +19,7 @@ struct FixedBudgetLineDetailView: View {
                         Button("Repeat for the Next Stretch", systemImage: "arrow.clockwise") { sheet = .repeatNext(line) }
                     }
                     Text("A new limit with the same categories and amount, starting the day after this one ends and as long.")
-                        .font(.footnote)
+                        .font(.app(.footnote))
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, Spacing.card)
                 }

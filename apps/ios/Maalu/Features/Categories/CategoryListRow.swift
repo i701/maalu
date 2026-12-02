@@ -43,7 +43,7 @@ struct CategoryListRow: View {
                     Button(action: toggle) {
                         Label(row.isOpen ? "Hide \(category.name) sub-categories" : "Show \(category.name) sub-categories", systemImage: "chevron.right")
                             .labelStyle(.iconOnly)
-                            .font(.footnote)
+                            .font(.app(.footnote))
                             .rotationEffect(.degrees(row.isOpen ? 90 : 0))
                             .frame(minWidth: 28, minHeight: height, alignment: .leading)
                             .contentShape(.rect)
@@ -92,7 +92,7 @@ struct CategoryListRow: View {
                 .onTapGesture(perform: onOpen)
             }
         }
-        .font(.subheadline)
+        .font(.app(.subheadline))
         .contextMenu {
             Section(category.summary) {
                 if let limit, let currency = model.currency {

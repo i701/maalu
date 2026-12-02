@@ -14,7 +14,7 @@ struct TransactionDaySection: View {
         Section {
             // a row, not a section header: a header would pin itself over the rows, and the title already says the day
             Text(day.heading())
-                .font(.subheadline)
+                .font(.app(.subheadline))
                 .foregroundStyle(.secondary)
                 .accessibilityAddTraits(.isHeader)
                 .frame(maxWidth: .infinity, alignment: .leading)

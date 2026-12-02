@@ -12,7 +12,7 @@ struct DocView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(DocText.attributed(doc.summary))
-                        .font(.title3)
+                        .font(.app(.title3))
                         .foregroundStyle(.secondary)
                     if doc.webOnly == true {
                         DocCalloutView(tone: "note", title: nil, text: "This is about something done on the web: open Maalu in a browser for it.")

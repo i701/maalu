@@ -10,7 +10,7 @@ struct BudgetStatusLabel: View {
         } icon: {
             Image(systemName: BudgetStatus.systemImage(status))
         }
-        .font(.subheadline)
+        .font(.app(.subheadline))
         .foregroundStyle(status == "ok" ? Color.secondary : Color(budgetStatus: status))
     }
 }

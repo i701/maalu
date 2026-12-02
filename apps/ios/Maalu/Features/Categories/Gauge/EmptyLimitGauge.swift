@@ -21,12 +21,12 @@ struct EmptyLimitGauge: View {
                     .accessibilityHidden(true)
                 VStack(spacing: 0) {
                     Text(MoneyFormat.column(isShown ? spent : 0))
-                        .font(.largeTitle)
+                        .font(.app(.largeTitle))
                         .bold()
                         .numericFont()
                         .contentTransition(.numericText(value: NSDecimalNumber(decimal: isShown ? spent : 0).doubleValue))
                     Text("\(currency) spent in all")
-                        .font(.footnote)
+                        .font(.app(.footnote))
                         .foregroundStyle(.secondary)
                 }
                 .lineLimit(1)
@@ -37,7 +37,7 @@ struct EmptyLimitGauge: View {
             }
             .frame(width: LimitGauge.width, height: LimitGauge.width / 2 + LimitGauge.trackWidth / 2)
             Text("No recurring limit this period")
-                .font(.footnote)
+                .font(.app(.footnote))
                 .foregroundStyle(.secondary)
             if let onAddLimit {
                 Button("Add a Limit", action: onAddLimit)

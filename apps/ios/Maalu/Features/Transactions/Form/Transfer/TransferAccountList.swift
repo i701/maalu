@@ -12,7 +12,7 @@ struct TransferAccountList: View {
         VStack(spacing: 2) {
             HStack {
                 Text(heading)
-                    .font(.footnote)
+                    .font(.app(.footnote))
                     .foregroundStyle(.secondary)
                 Spacer()
                 Button("Close", systemImage: "xmark", action: onClose)
@@ -30,15 +30,15 @@ struct TransferAccountList: View {
                                 VStack(alignment: .leading, spacing: 1) {
                                     HStack(spacing: 8) {
                                         Text(account.name).fontWeight(.medium)
-                                        Text(account.currency).font(.footnote).foregroundStyle(.secondary)
+                                        Text(account.currency).font(.app(.footnote)).foregroundStyle(.secondary)
                                     }
                                     Text(account.numberAndBalance)
-                                        .font(.caption)
+                                        .font(.app(.caption))
                                         .foregroundStyle(.secondary)
                                         .lineLimit(1)
                                 }
                                 Spacer()
-                                if account.id == selectedID { Image(systemName: "checkmark").font(.footnote.weight(.semibold)) }
+                                if account.id == selectedID { Image(systemName: "checkmark").font(.app(.footnote).weight(.semibold)) }
                             }
                             .padding(.horizontal, 12)
                             .frame(minHeight: 52)

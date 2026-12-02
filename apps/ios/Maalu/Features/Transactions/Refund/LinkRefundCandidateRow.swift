@@ -11,7 +11,7 @@ struct LinkRefundCandidateRow: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(purchase.title).foregroundStyle(.primary)
-                    Text(facts).font(.subheadline).foregroundStyle(.secondary)
+                    Text(facts).font(.app(.subheadline)).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if isChosen { Image(systemName: "checkmark").foregroundStyle(.tint) }

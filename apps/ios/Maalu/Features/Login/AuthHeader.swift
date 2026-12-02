@@ -6,10 +6,10 @@ struct AuthHeader: View {
         VStack(spacing: 8) {
             AppMark()
             Text("Know where your money goes.")
-                .font(.title2.weight(.medium))
+                .font(.app(.title2).weight(.medium))
                 .multilineTextAlignment(.center)
             Text("A calm, private place for your accounts, budgets and goals.")
-                .font(.subheadline)
+                .font(.app(.subheadline))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }

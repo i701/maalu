@@ -19,7 +19,7 @@ struct TransactionReceiptCard: View {
                         Text(row.value)
                             .multilineTextAlignment(.trailing)
                     }
-                    .font(.subheadline)
+                    .font(.app(.subheadline))
                     .accessibilityElement(children: .combine)
                 }
             }
@@ -32,7 +32,7 @@ struct TransactionReceiptCard: View {
                         .foregroundStyle(.secondary)
                     Text(note)
                 }
-                .font(.subheadline)
+                .font(.app(.subheadline))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
             }

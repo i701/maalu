@@ -20,21 +20,21 @@ struct TransferSlabFace<Amount: View>: View {
                             .lineLimit(1)
                     }
                 }
-                .font(.footnote)
+                .font(.app(.footnote))
                 .foregroundStyle(.secondary)
                 Spacer(minLength: 0)
                 amount
-                    .font(.title.weight(.medium))
+                    .font(.app(.title).weight(.medium))
                     .padding(.trailing, 130)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             Button(action: onChoose) {
                 HStack(spacing: 8) {
                     Text(account?.name ?? String(localized: "Choose"))
-                        .font(.footnote.weight(.medium))
+                        .font(.app(.footnote).weight(.medium))
                         .lineLimit(1)
                     Image(systemName: "chevron.up.chevron.down")
-                        .font(.caption2)
+                        .font(.app(.caption2))
                         .foregroundStyle(.secondary)
                 }
                 .padding(.horizontal, 12)

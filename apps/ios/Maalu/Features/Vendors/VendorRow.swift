@@ -10,13 +10,13 @@ struct VendorRow: View {
                 Spacer()
                 if let isLocal = vendor.isLocal {
                     Text(isLocal ? "Local" : "Foreign")
-                        .font(.footnote)
+                        .font(.app(.footnote))
                         .foregroundStyle(.secondary)
                 }
             }
             if let details {
                 Text(details)
-                    .font(.subheadline)
+                    .font(.app(.subheadline))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }

@@ -15,13 +15,13 @@ struct LoginView: View {
                 }
                 if let message = model.errorMessage {
                     Text(message)
-                        .font(.callout)
+                        .font(.app(.callout))
                         .foregroundStyle(.red)
                         .multilineTextAlignment(.center)
                 }
                 if !(model.needsCode && !model.usesRecoveryCode) {
                     Button(action: submit) {
-                        Text(submitTitle).font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 46)
+                        Text(submitTitle).font(.app(.body).weight(.semibold)).frame(maxWidth: .infinity, minHeight: 46)
                     }
                     .buttonStyle(.glassProminent)
                     .tint(.brand)
@@ -33,7 +33,7 @@ struct LoginView: View {
                     Button("Back to sign in") { model.backToPassword() }
                 } else {
                     Button("Use a different server", action: session.clearServer)
-                        .font(.footnote)
+                        .font(.app(.footnote))
                         .foregroundStyle(.secondary)
                 }
             }

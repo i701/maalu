@@ -9,7 +9,7 @@ struct SalarySplitLineRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(line.name)
                     Text((line.reason ?? line.rule) + (line.isAuto && !line.isDone ? " · " + String(localized: "moves automatically") : ""))
-                        .font(.subheadline)
+                        .font(.app(.subheadline))
                         .foregroundStyle(line.reason != nil && !line.isDone ? Color.red : Color.secondary)
                 }
             }

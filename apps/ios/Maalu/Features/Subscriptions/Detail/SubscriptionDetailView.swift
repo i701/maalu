@@ -15,7 +15,7 @@ struct SubscriptionDetailView: View {
             List {
                 Section {
                     SubscriptionAmountText(amount: subscription.amount, currency: subscription.currency, varies: subscription.amountVaries)
-                        .font(.largeTitle)
+                        .font(.app(.largeTitle))
                         .bold()
                 }
                 SubscriptionFactsSection(subscription: subscription, baseCurrency: listModel.summary?.currency)

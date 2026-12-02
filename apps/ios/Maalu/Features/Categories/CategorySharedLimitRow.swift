@@ -36,7 +36,7 @@ struct CategorySharedLimitRow: View {
                     .frame(width: widths.limit, alignment: .trailing)
             }
         }
-        .font(.footnote)
+        .font(.app(.footnote))
         .frame(minHeight: height)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Shared. \(limit.summary(currency: currency))")

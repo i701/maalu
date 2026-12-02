@@ -8,7 +8,7 @@ struct GroupRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(group.name)
                 Text(details)
-                    .font(.subheadline)
+                    .font(.app(.subheadline))
                     .foregroundStyle(.secondary)
             }
         } amount: {

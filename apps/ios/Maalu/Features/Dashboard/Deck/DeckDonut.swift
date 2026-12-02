@@ -44,9 +44,9 @@ struct DeckDonut: View {
             Circle().fill(ink.opacity(dim ? 0.28 : 1)).frame(width: 8, height: 8)
             VStack(alignment: .leading, spacing: 1) {
                 Text("\(Text(part.title)) \(part.share.formatted(.percent.precision(.fractionLength(0))))")
-                    .font(.footnote.weight(.semibold))
+                    .font(.app(.footnote).weight(.semibold))
                 MoneyText(part.amount, currency: currency)
-                    .font(.footnote)
+                    .font(.app(.footnote))
                     .opacity(0.8)
                     .allowsHitTesting(false)
             }

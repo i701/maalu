@@ -25,7 +25,7 @@ struct TransactionFilesSection: View {
                         VStack(alignment: .leading) {
                             Label(link.title ?? link.site ?? link.url, systemImage: "link").lineLimit(1)
                             if link.title != nil, let site = link.site {
-                                Text(site).font(.footnote).foregroundStyle(.secondary)
+                                Text(site).font(.app(.footnote)).foregroundStyle(.secondary)
                             }
                         }
                     }

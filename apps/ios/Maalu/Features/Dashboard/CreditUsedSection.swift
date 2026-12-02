@@ -11,7 +11,7 @@ struct CreditUsedSection: View {
                         VStack(alignment: .leading) {
                             Text(card.account.name)
                             Text("\(MoneyFormat.string(card.usage.owed, currency: card.account.currency)) of \(MoneyFormat.string(card.usage.limit, currency: card.account.currency))")
-                                .font(.subheadline)
+                                .font(.app(.subheadline))
                                 .foregroundStyle(.secondary)
                         }
                     } amount: {

@@ -22,15 +22,15 @@ struct CategoryLimitStanding: View {
                 }
                 if limit.isShared {
                     Text("The \(limit.name) limit, shared with other categories")
-                        .font(.footnote)
+                        .font(.app(.footnote))
                         .foregroundStyle(.secondary)
                 }
             }
-            .font(.subheadline)
+            .font(.app(.subheadline))
             .multilineTextAlignment(.center)
         } else {
             Text("No limit this period")
-                .font(.subheadline)
+                .font(.app(.subheadline))
                 .foregroundStyle(.secondary)
         }
     }

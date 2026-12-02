@@ -14,7 +14,7 @@ struct TrendCell: View {
     var body: some View {
         Text(text)
             .numericFont()
-            .font(.footnote)
+            .font(.app(.footnote))
             .fontWeight(isBold ? .semibold : .regular)
             .foregroundStyle(isHeader ? Color.secondary : Color.primary)
             .lineLimit(1)

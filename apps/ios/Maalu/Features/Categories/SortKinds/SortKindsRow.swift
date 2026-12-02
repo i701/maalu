@@ -22,7 +22,7 @@ struct SortKindsRow: View {
                         .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     if own == nil, effective != nil, let parent = category.parent {
                         Text("Same as \(parent)")
-                            .font(.caption)
+                            .font(.app(.caption))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -31,7 +31,7 @@ struct SortKindsRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             KindSwitch(category: category.name, own: own, effective: effective) { model.toggle($0, for: category.id) }
         }
-        .font(.subheadline)
+        .font(.app(.subheadline))
         .frame(minHeight: 36)
     }
 }

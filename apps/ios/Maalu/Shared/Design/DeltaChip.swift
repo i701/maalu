@@ -13,7 +13,7 @@ struct DeltaChip: View {
             Image(systemName: systemImage)
             Text(text)
         }
-            .font(.footnote.weight(.semibold))
+            .font(.app(.footnote).weight(.semibold))
             .lineLimit(1)
             .fixedSize()
             .foregroundStyle(ink)

@@ -9,7 +9,7 @@ struct AvailableDeckCard: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text(available.isShort ? "Short by" : "Available to spend")
-                        .font(.subheadline.weight(.medium))
+                        .font(.app(.subheadline).weight(.medium))
                         .opacity(0.8)
                     Spacer()
                     if let end = ISODate.date(available.periodEnd) {
@@ -17,7 +17,7 @@ struct AvailableDeckCard: View {
                     }
                 }
                 MoneyText(available.magnitude, currency: available.currency)
-                    .font(.largeTitle)
+                    .font(.app(.largeTitle))
                     .fontWeight(.semibold)
                     .allowsHitTesting(false)
                 Spacer(minLength: 6)

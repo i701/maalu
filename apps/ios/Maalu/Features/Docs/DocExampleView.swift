@@ -21,7 +21,7 @@ struct DocExampleView: View {
             }
             if let note {
                 Text(DocText.attributed(note))
-                    .font(.subheadline)
+                    .font(.app(.subheadline))
                     .foregroundStyle(.secondary)
             }
         }

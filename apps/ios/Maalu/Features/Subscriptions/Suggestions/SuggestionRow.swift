@@ -13,7 +13,7 @@ struct SuggestionRow: View {
                 SubscriptionAmountText(amount: candidate.amount, currency: candidate.currency, varies: candidate.amountVaries)
             }
             Text(candidate.detailLine)
-                .font(.subheadline)
+                .font(.app(.subheadline))
                 .foregroundStyle(.secondary)
             HStack {
                 Button("Add", action: onAdd)

@@ -10,7 +10,7 @@ struct TemplateRow: View {
             VStack(alignment: .leading) {
                 Text(template.name)
                 Text(template.summary)
-                    .font(.subheadline)
+                    .font(.app(.subheadline))
                     .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -7,10 +7,10 @@ struct TransferSideRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(label).font(.caption).foregroundStyle(.secondary).frame(width: 28, alignment: .leading)
+            Text(label).font(.app(.caption)).foregroundStyle(.secondary).frame(width: 28, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 Text(transaction.title).lineLimit(1)
-                Text(details).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                Text(details).font(.app(.subheadline)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
             TransactionAmount(transaction: transaction)

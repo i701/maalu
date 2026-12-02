@@ -14,14 +14,14 @@ struct AccountChoiceSheet: View {
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 8) {
                                 Text(account.name).fontWeight(.medium)
-                                Text(account.currency).font(.footnote).foregroundStyle(.secondary)
+                                Text(account.currency).font(.app(.footnote)).foregroundStyle(.secondary)
                             }
                             Text(account.numberAndBalance)
-                                .font(.caption)
+                                .font(.app(.caption))
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
-                        if account.id == selection { Image(systemName: "checkmark").font(.footnote.weight(.semibold)) }
+                        if account.id == selection { Image(systemName: "checkmark").font(.app(.footnote).weight(.semibold)) }
                     }
                     .contentShape(.rect)
                 }

@@ -14,15 +14,15 @@ struct BudgetSummarySection: View {
             AmountRow {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Spent this period")
-                        .font(.subheadline)
+                        .font(.app(.subheadline))
                         .foregroundStyle(.secondary)
                     Text("of \(MoneyFormat.string(totals.amount, currency: budget.currency))")
-                        .font(.footnote)
+                        .font(.app(.footnote))
                         .foregroundStyle(.secondary)
                 }
             } amount: {
                 MoneyText(totals.activity, currency: budget.currency)
-                    .font(.largeTitle)
+                    .font(.app(.largeTitle))
             }
             CapsuleProgress(value: min(Double(totals.percent) / 100, 1))
                 .tint(Color(budgetStatus: totals.status))
@@ -31,7 +31,7 @@ struct BudgetSummarySection: View {
             BudgetStatusLabel(status: totals.status, left: "\(totals.percent)% · \(BudgetText.left(totals.available, currency: budget.currency))")
             if budget.attention > 0 {
                 Text("Attention needed on ^[\(budget.attention) limit](inflect: true)")
-                    .font(.subheadline)
+                    .font(.app(.subheadline))
                     .foregroundStyle(.secondary)
             }
             if !budget.lines.isEmpty {

@@ -9,7 +9,7 @@ struct NetWorthDriverRow: View {
             VStack(alignment: .leading) {
                 Text(driver.key.title)
                 Text(driver.key.help)
-                    .font(.footnote)
+                    .font(.app(.footnote))
                     .foregroundStyle(.secondary)
             }
         } amount: {

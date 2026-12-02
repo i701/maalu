@@ -12,7 +12,7 @@ struct CompareDelta: View {
         let moved = change.change
         if moved == 0 {
             Text("No change")
-                .font(.subheadline)
+                .font(.app(.subheadline))
                 .foregroundStyle(.secondary)
         } else {
             let up = moved > 0

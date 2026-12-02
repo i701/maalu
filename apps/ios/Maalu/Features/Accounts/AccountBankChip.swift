@@ -6,7 +6,7 @@ struct AccountBankChip: View {
 
     var body: some View {
         Text(bank)
-            .font(.caption.weight(.semibold))
+            .font(.app(.caption).weight(.semibold))
             .lineLimit(1)
             .foregroundStyle(.secondary)
             .padding(.horizontal, 8)

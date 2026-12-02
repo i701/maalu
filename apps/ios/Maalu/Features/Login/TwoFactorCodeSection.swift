@@ -12,7 +12,7 @@ struct TwoFactorCodeSection: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            Text("Two-factor sign-in").font(.headline)
+            Text("Two-factor sign-in").font(.app(.headline))
             if model.usesRecoveryCode {
                 TextField("Recovery code", text: $model.code)
                     .textInputAutocapitalization(.never)
@@ -25,7 +25,7 @@ struct TwoFactorCodeSection: View {
             Text(model.usesRecoveryCode
                 ? "One of the codes you saved when you turned two-factor on. Each works once."
                 : "The 6 digits from your authenticator app.")
-                .font(.footnote)
+                .font(.app(.footnote))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }

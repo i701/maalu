@@ -17,7 +17,7 @@ struct CompareChangeRow: View {
                     Text(row.name)
                 }
                 Text("\(MoneyFormat.string(row.change.before, currency: currency)) → \(MoneyFormat.string(row.change.now, currency: currency))")
-                    .font(.subheadline)
+                    .font(.app(.subheadline))
                     .foregroundStyle(.secondary)
             }
         } amount: {

@@ -7,7 +7,7 @@ struct TransactionDetailChip: View {
 
     var body: some View {
         Text(text)
-            .font(.caption.weight(.semibold))
+            .font(.app(.caption).weight(.semibold))
             .foregroundStyle(tint.mix(with: .black, by: 0.2))
             .padding(.horizontal, 10)
             .padding(.vertical, 4)

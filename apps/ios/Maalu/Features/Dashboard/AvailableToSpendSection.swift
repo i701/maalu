@@ -8,29 +8,29 @@ struct AvailableToSpendSection: View {
         CardSection {
             VStack(alignment: .leading, spacing: 6) {
                 Text(available.isShort ? "Short by" : "Available to spend")
-                    .font(.subheadline)
+                    .font(.app(.subheadline))
                     .foregroundStyle(.secondary)
                 MoneyText(available.magnitude, currency: available.currency)
-                    .font(.largeTitle)
+                    .font(.app(.largeTitle))
                     .foregroundStyle(available.isShort ? Color.red : Color.brand)
                 if let end = ISODate.date(available.periodEnd) {
                     Text("until \(end, format: .dateTime.day().month(.wide))")
-                        .font(.subheadline)
+                        .font(.app(.subheadline))
                         .foregroundStyle(.secondary)
                 }
                 Text(available.summary)
-                    .font(.footnote)
+                    .font(.app(.footnote))
                     .foregroundStyle(.secondary)
                     .padding(.top, 6)
             }
             .padding(.vertical, 6)
             CardLink(value: DashboardRoute.working) {
                 Label("Show the working", systemImage: "list.bullet.rectangle")
-                    .font(.subheadline)
+                    .font(.app(.subheadline))
             }
             CardLink(value: DashboardRoute.plan) {
                 Label("Open the month plan", systemImage: "calendar")
-                    .font(.subheadline)
+                    .font(.app(.subheadline))
             }
         }
     }

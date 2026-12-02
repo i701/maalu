@@ -10,7 +10,7 @@ struct ServerView: View {
                 AuthHeader()
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Your Maalu server")
-                        .font(.footnote)
+                        .font(.app(.footnote))
                         .foregroundStyle(.secondary)
                     TextField("maalu.example.com", text: $model.address)
                         .textInputAutocapitalization(.never)
@@ -19,16 +19,16 @@ struct ServerView: View {
                         .padding(Spacing.card)
                         .card()
                     if let message = model.errorMessage {
-                        Text(message).font(.footnote).foregroundStyle(.red)
+                        Text(message).font(.app(.footnote)).foregroundStyle(.red)
                     } else {
                         Text("The address you open Maalu at in a browser.")
-                            .font(.footnote)
+                            .font(.app(.footnote))
                             .foregroundStyle(.secondary)
                     }
                 }
                 Button(action: connect) {
                     Text(model.isChecking ? "Checking…" : "Continue")
-                        .font(.body.weight(.semibold))
+                        .font(.app(.body).weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: 46)
                 }
                 .buttonStyle(.glassProminent)

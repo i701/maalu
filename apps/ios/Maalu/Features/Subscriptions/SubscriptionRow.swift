@@ -8,7 +8,7 @@ struct SubscriptionRow: View {
             VStack(alignment: .leading) {
                 Text(subscription.name)
                 Text(subscription.dueLine)
-                    .font(.subheadline)
+                    .font(.app(.subheadline))
                     .foregroundStyle(subscription.isLate ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
             }
         } amount: {

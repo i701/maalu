@@ -17,7 +17,7 @@ struct CompareBars: View {
             ForEach(rows) { row in
                 VStack(alignment: .leading, spacing: 6) {
                     Text(row.name)
-                        .font(.subheadline)
+                        .font(.app(.subheadline))
                         .lineLimit(1)
                     bar(row.change.now, color: .orange, label: "Now")
                     bar(row.change.before, color: .gray, label: "Before")
@@ -31,7 +31,7 @@ struct CompareBars: View {
             legendItem(String(localized: "Now"), color: .orange)
             legendItem(String(localized: "Before"), color: .gray)
         }
-        .font(.footnote)
+        .font(.app(.footnote))
         .foregroundStyle(.secondary)
     }
 
@@ -56,7 +56,7 @@ struct CompareBars: View {
             .frame(height: 8)
             .accessibilityHidden(true)
             Text(MoneyFormat.string(value, currency: currency))
-                .font(.footnote)
+                .font(.app(.footnote))
                 .foregroundStyle(.secondary)
                 .numericFont()
                 .accessibilityLabel(String(localized: label) + " " + MoneyFormat.string(value, currency: currency))

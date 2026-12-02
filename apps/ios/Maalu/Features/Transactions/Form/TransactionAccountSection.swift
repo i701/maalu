@@ -30,12 +30,12 @@ struct TransactionAccountSection: View {
                             .foregroundStyle(model.account == nil ? Color.secondary : Color.accentColor)
                         if let account = model.account {
                             Text(account.numberAndBalance)
-                                .font(.caption)
+                                .font(.app(.caption))
                                 .foregroundStyle(.secondary)
                         }
                     }
                     Image(systemName: "chevron.up.chevron.down")
-                        .font(.footnote)
+                        .font(.app(.footnote))
                         .foregroundStyle(.secondary)
                         .padding(.top, 3)
                 }
@@ -50,10 +50,10 @@ struct TransactionAccountSection: View {
             if model.needsRate {
                 DecimalField("Exchange rate to \(model.baseCurrency)", value: $model.rate)
                 if let note = model.rateNote {
-                    Text(note).font(.footnote).foregroundStyle(.secondary)
+                    Text(note).font(.app(.footnote)).foregroundStyle(.secondary)
                 }
                 if model.canUseMarketRate {
-                    Button("Use the market rate") { model.useMarketRate() }.font(.footnote)
+                    Button("Use the market rate") { model.useMarketRate() }.font(.app(.footnote))
                 }
             }
         }

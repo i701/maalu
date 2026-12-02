@@ -19,7 +19,7 @@ struct DeckMiniBars: View {
         .chartYAxis(.hidden)
         .chartXAxis {
             AxisMarks { _ in
-                AxisValueLabel().font(.caption2).foregroundStyle(ink.opacity(0.7))
+                AxisValueLabel().font(.app(.caption2)).foregroundStyle(ink.opacity(0.7))
             }
         }
         .chartYScale(domain: .automatic(includesZero: true))

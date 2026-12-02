@@ -16,7 +16,7 @@ struct KindSwitch: View {
                     toggle(kind)
                 } label: {
                     Text(kind.title)
-                        .font(.footnote)
+                        .font(.app(.footnote))
                         .bold(isOwn)
                         .lineLimit(1)
                         .foregroundStyle(isOwn ? Color.white : Color.primary)

@@ -16,11 +16,11 @@ struct SessionsView: View {
                         HStack {
                             Text(DeviceName.describe(device.userAgent)).fontWeight(.medium)
                             if device.current {
-                                Text("This device").font(.caption).foregroundStyle(.tint)
+                                Text("This device").font(.app(.caption)).foregroundStyle(.tint)
                             }
                         }
                         Text("Last used \(DeviceName.ago(device.lastUsedAt))" + (device.ipAddress.map { " · \($0)" } ?? ""))
-                            .font(.footnote)
+                            .font(.app(.footnote))
                             .foregroundStyle(.secondary)
                     }
                     .swipeActions(edge: .trailing) {

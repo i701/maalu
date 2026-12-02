@@ -32,7 +32,7 @@ struct MoneyText: View {
                 // the same size everywhere, not the size of the figure it came from
                 Text(full)
                     .numericFont()
-                    .font(.body)
+                    .font(.app(.body))
                     .fontWeight(.regular)
                     .padding()
                     .presentationCompactAdaptation(.popover)

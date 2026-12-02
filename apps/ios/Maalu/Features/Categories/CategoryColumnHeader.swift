@@ -30,7 +30,7 @@ struct CategoryColumnHeader: View {
                 }
             }
         }
-        .font(.caption)
+        .font(.app(.caption))
         .bold()
         .textCase(.uppercase)
         .foregroundStyle(.secondary)

@@ -21,7 +21,7 @@ struct KindSplitGauge: View {
                 VStack(spacing: 0) {
                     if let needs = shares?.first(where: { $0.kind == .need }) {
                         Text(needs.share, format: .percent.precision(.fractionLength(0)))
-                            .font(.largeTitle)
+                            .font(.app(.largeTitle))
                             .bold()
                             .numericFont()
                             .contentTransition(.numericText())
@@ -30,7 +30,7 @@ struct KindSplitGauge: View {
                         Text("No spending this period")
                     }
                 }
-                .font(.footnote)
+                .font(.app(.footnote))
                 .foregroundStyle(.primary)
             }
             .frame(width: LimitGauge.width, height: LimitGauge.width / 2 + margin)
@@ -46,7 +46,7 @@ struct KindSplitGauge: View {
                         }
                     }
                 }
-                .font(.footnote)
+                .font(.app(.footnote))
                 .foregroundStyle(.secondary)
                 .accessibilityElement(children: .combine)
             }

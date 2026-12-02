@@ -8,13 +8,13 @@ struct TransactionDetailHeader: View {
         VStack(spacing: 8) {
             TransactionCategoryLabel(text: transaction.rowTag, tint: transaction.tint)
             Text(transaction.rowTitle)
-                .font(.headline)
+                .font(.app(.headline))
                 .multilineTextAlignment(.center)
             TransactionAmount(transaction: transaction)
-                .font(.largeTitle.weight(.semibold))
+                .font(.app(.largeTitle).weight(.semibold))
             if let when {
                 Text(when)
-                    .font(.subheadline)
+                    .font(.app(.subheadline))
                     .foregroundStyle(.secondary)
             }
             if hasLabels {

@@ -14,9 +14,9 @@ struct BarLegend: View {
             } icon: {
                 Circle().fill(color).frame(width: 8, height: 8)
             }
-            .font(.subheadline)
+            .font(.app(.subheadline))
             MoneyText(amount, currency: currency)
-                .font(.headline)
+                .font(.app(.headline))
         }
     }
 }

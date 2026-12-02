@@ -12,7 +12,7 @@ struct CategorySpentCell: View {
         HStack(spacing: 4) {
             if let limit, limit.status != "ok" {
                 Image(systemName: BudgetStatus.systemImage(limit.status))
-                    .font(.caption)
+                    .font(.app(.caption))
                     .foregroundStyle(Color(budgetStatus: limit.status))
                     .accessibilityLabel(Text(BudgetStatus.title(limit.status)))
             }

@@ -18,10 +18,10 @@ struct LimitGaugeReading: View {
             HStack(spacing: 6) {
                 if isOver {
                     Image(systemName: BudgetStatus.systemImage("over"))
-                        .font(.title3)
+                        .font(.app(.title3))
                 }
                 Text(MoneyFormat.column(shown))
-                    .font(.largeTitle)
+                    .font(.app(.largeTitle))
                     .bold()
                     .numericFont()
                     .contentTransition(.numericText(value: NSDecimalNumber(decimal: shown).doubleValue))
@@ -36,7 +36,7 @@ struct LimitGaugeReading: View {
                     Text("\(currency) left of \(MoneyFormat.column(limit))")
                 }
             }
-            .font(.footnote)
+            .font(.app(.footnote))
             .foregroundStyle(.secondary)
         }
         .lineLimit(1)

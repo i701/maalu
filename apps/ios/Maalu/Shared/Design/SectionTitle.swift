@@ -15,7 +15,7 @@ struct SectionTitle: View {
 
     var body: some View {
         text
-            .font(.footnote.weight(.semibold))
+            .font(.app(.footnote).weight(.semibold))
             .textCase(.uppercase)
             .tracking(0.3)
     }

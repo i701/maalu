@@ -15,7 +15,7 @@ struct PendingTaskSection: View {
             AmountRow {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(plan.title.isEmpty ? "Salary" : plan.title).fontWeight(.medium)
-                    Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+                    Text(subtitle).font(.app(.subheadline)).foregroundStyle(.secondary)
                 }
             } amount: {
                 MoneyText(plan.amount, currency: plan.currency)
@@ -32,7 +32,7 @@ struct PendingTaskSection: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.targetName)
                         Text(SalaryRuleText.text(mode: item.mode, value: item.value, currency: plan.currency))
-                            .font(.subheadline)
+                            .font(.app(.subheadline))
                             .foregroundStyle(.secondary)
                     }
                 } amount: {
@@ -41,7 +41,7 @@ struct PendingTaskSection: View {
             }
             ForEach(plan.blocked) { item in
                 Text("\(item.targetName): \(item.reason ?? String(localized: "can't be made"))")
-                    .font(.subheadline)
+                    .font(.app(.subheadline))
                     .foregroundStyle(.red)
             }
             Button("Approve", systemImage: "checkmark.circle", action: onApprove)

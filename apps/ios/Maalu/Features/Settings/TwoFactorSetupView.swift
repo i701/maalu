@@ -30,7 +30,7 @@ struct TwoFactorSetupView: View {
                     Text("Scan the code from another device, or open it here if the app is on this phone.")
                 }
                 Section {
-                    LabeledContent("Key") { Text(setup.secret).font(.footnote.monospaced()).textSelection(.enabled) }
+                    LabeledContent("Key") { Text(setup.secret).font(.app(.footnote).monospaced()).textSelection(.enabled) }
                 } footer: {
                     Text("Or type this key into the app by hand.")
                 }

@@ -12,7 +12,7 @@ struct PlanSummarySection: View {
                 VStack(alignment: .leading) {
                     Text("Bills to pay")
                     if overdueCount > 0 {
-                        Text("^[\(overdueCount) overdue](inflect: true)").font(.subheadline).foregroundStyle(.red)
+                        Text("^[\(overdueCount) overdue](inflect: true)").font(.app(.subheadline)).foregroundStyle(.red)
                     }
                 }
             } amount: {

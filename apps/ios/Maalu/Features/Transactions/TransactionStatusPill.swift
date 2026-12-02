@@ -7,7 +7,7 @@ struct TransactionStatusPill: View {
     var body: some View {
         let overdue = transaction.isOverdue()
         Text(overdue ? "Overdue" : "Planned")
-            .font(.caption)
+            .font(.app(.caption))
             .fontWeight(.medium)
             .foregroundStyle(overdue ? Color.orange : Color.secondary)
             .padding(.horizontal, 8)

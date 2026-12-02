@@ -15,7 +15,7 @@ struct DeckPill: View {
                 Text(title)
             }
         }
-        .font(.footnote.weight(.semibold))
+        .font(.app(.footnote).weight(.semibold))
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
         // light mode lifts the material toward white, which would otherwise read grey on a pale card; dark mode keeps it as it is

@@ -24,7 +24,7 @@ struct MoneyFlowSection: View {
                 Button("Diagram", systemImage: "arrow.up.left.and.arrow.down.right") { isExpanded = true }
             }
             .buttonStyle(.borderless)
-            .font(.subheadline)
+            .font(.app(.subheadline))
             .fullScreenCover(isPresented: $isExpanded) {
                 MoneyFlowExpandedView(flow: flow, currency: currency)
             }

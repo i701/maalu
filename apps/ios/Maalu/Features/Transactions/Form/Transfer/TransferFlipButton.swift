@@ -9,7 +9,7 @@ struct TransferFlipButton: View {
     var body: some View {
         Button("Swap the accounts", systemImage: "arrow.down", action: action)
             .labelStyle(.iconOnly)
-            .font(.body.weight(.semibold))
+            .font(.app(.body).weight(.semibold))
             .foregroundStyle(.primary)
             .rotationEffect(.degrees(Double(turns) * 180))
             .frame(width: 40, height: 40)

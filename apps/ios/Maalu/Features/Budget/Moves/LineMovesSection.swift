@@ -14,7 +14,7 @@ struct LineMovesSection: View {
                     VStack(alignment: .leading) {
                         Text(move.text)
                         if let note = move.note, !note.isEmpty {
-                            Text(note).font(.subheadline).foregroundStyle(.secondary)
+                            Text(note).font(.app(.subheadline)).foregroundStyle(.secondary)
                         }
                     }
                 } amount: {

@@ -9,10 +9,10 @@ struct BigAmountField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(currency)
-                .font(.footnote.weight(.medium))
+                .font(.app(.footnote).weight(.medium))
                 .foregroundStyle(.secondary)
             DecimalField("0", value: $value)
-                .font(.largeTitle.weight(.semibold))
+                .font(.app(.largeTitle).weight(.semibold))
                 .minimumScaleFactor(0.6)
                 .focused(isFocused)
         }

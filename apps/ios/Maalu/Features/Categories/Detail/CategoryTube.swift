@@ -17,7 +17,7 @@ struct CategoryTube: View {
                 Spacer(minLength: 0)
                 if period.limit?.status == "over" {
                     Image(systemName: BudgetStatus.systemImage("over"))
-                        .font(.caption)
+                        .font(.app(.caption))
                         .foregroundStyle(Color(historyStatus: "over"))
                 }
                 if heights.overflow > 0 {
@@ -44,7 +44,7 @@ struct CategoryTube: View {
             .frame(height: CategoryTubeHeights.tube + CategoryTubeHeights.headroom + 24)
             // named for the month the period is counted as
             Text(ISODate.date(period.id + "-01") ?? period.span.start, format: .dateTime.month(.narrow))
-                .font(.caption)
+                .font(.app(.caption))
                 .bold(isSelected)
                 .foregroundStyle(isSelected ? Color.primary : Color.secondary)
                 .lineLimit(1)

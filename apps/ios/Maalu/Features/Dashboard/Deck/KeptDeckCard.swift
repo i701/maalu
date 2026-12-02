@@ -13,7 +13,7 @@ struct KeptDeckCard: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text("Kept")
-                        .font(.subheadline.weight(.medium))
+                        .font(.app(.subheadline).weight(.medium))
                         .opacity(0.8)
                     Spacer()
                     if let change = SpendingChange(current: totals.expenseValue, previous: previous?.expenseValue, against: against) {
@@ -21,12 +21,12 @@ struct KeptDeckCard: View {
                     }
                 }
                 MoneyText(totals.kept, currency: totals.currency)
-                    .font(.largeTitle)
+                    .font(.app(.largeTitle))
                     .fontWeight(.semibold)
                     .allowsHitTesting(false)
                 if let split = KeptSplit(income: totals.incomeValue, spent: totals.expenseValue) {
                     Text("of \(MoneyFormat.string(totals.incomeValue, currency: totals.currency)) income")
-                        .font(.footnote)
+                        .font(.app(.footnote))
                         .opacity(0.8)
                     DeckDonut(first: DonutPart(title: "Kept", share: split.keptShare, amount: max(totals.kept, 0)), second: DonutPart(title: "Spent", share: split.spentShare, amount: totals.expenseValue), currency: totals.currency, bars: bars)
                         .padding(.top, 8)

@@ -20,7 +20,7 @@ struct MoneyFlowSummary: View {
                     } amount: {
                         MoneyText(Decimal(node.value), currency: currency)
                     }
-                    .font(.subheadline)
+                    .font(.app(.subheadline))
                     InsetBar(value: node.value / max(flow.total, node.value))
                         .tint(node.kind == .saved ? Color.brand : Color.secondary)
                 }

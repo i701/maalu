@@ -9,7 +9,7 @@ struct GoalProgressRow: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Label(goal.name, systemImage: goal.reached ? "checkmark.circle.fill" : "target")
                     Text("\(MoneyFormat.string(goal.saved, currency: goal.currency)) of \(MoneyFormat.string(goal.targetAmount, currency: goal.currency))")
-                        .font(.subheadline)
+                        .font(.app(.subheadline))
                         .foregroundStyle(.secondary)
                 }
             } amount: {

@@ -19,7 +19,7 @@ struct TransferSuggestionsSection: View {
                     VStack(alignment: .leading, spacing: 8) {
                         TransferSideRow(label: "Out", transaction: pair.expense)
                         TransferSideRow(label: "In", transaction: pair.income)
-                        Text(TransferLinkRules.daysApartText(pair.daysApart)).font(.caption).foregroundStyle(.secondary)
+                        Text(TransferLinkRules.daysApartText(pair.daysApart)).font(.app(.caption)).foregroundStyle(.secondary)
                         HStack {
                             Button("Make one transfer") { confirming = pair }
                             Button("Not a pair", role: .destructive) { dismiss(pair) }
@@ -32,7 +32,7 @@ struct TransferSuggestionsSection: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Label("Looks like one transfer", systemImage: "arrow.left.arrow.right")
                     Text("\(suggestions.count) \(suggestions.count == 1 ? "pair" : "pairs") entered twice, as an expense and an income.")
-                        .font(.subheadline)
+                        .font(.app(.subheadline))
                         .foregroundStyle(.secondary)
                 }
             }

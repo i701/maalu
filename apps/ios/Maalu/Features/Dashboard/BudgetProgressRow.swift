@@ -14,7 +14,7 @@ struct BudgetProgressRow: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title)
                     Text("\(MoneyFormat.string(spent, currency: currency)) of \(MoneyFormat.string(limit, currency: currency))")
-                        .font(.subheadline)
+                        .font(.app(.subheadline))
                         .foregroundStyle(.secondary)
                 }
             } amount: {

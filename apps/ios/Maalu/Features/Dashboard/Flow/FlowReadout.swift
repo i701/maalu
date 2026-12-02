@@ -9,10 +9,10 @@ struct FlowReadout: View {
         if let node {
             let share = total > 0 ? node.value / total : 0
             Text("\(node.label) · \(MoneyFormat.string(Decimal(node.value), currency: currency)) · \(share, format: .percent.precision(.fractionLength(0...1))) of the total")
-                .font(.subheadline)
+                .font(.app(.subheadline))
         } else {
             Text("Tap a band to see its amount and share.")
-                .font(.subheadline)
+                .font(.app(.subheadline))
                 .foregroundStyle(.secondary)
         }
     }

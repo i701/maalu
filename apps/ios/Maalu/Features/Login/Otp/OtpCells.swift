@@ -106,7 +106,7 @@ struct OtpCells: View, Animatable {
                     let digit = String(code[code.index(code.startIndex, offsetBy: i)])
                     let out = shake > 0 ? smooth(0, 1, (shake * Self.shakeSeconds - 0.3 - Double(length - 1 - i) * 0.045) / 0.22) : 0
                     Text(digit)
-                        .font(.title.weight(.semibold).monospacedDigit())
+                        .font(.app(.title).weight(.semibold).monospacedDigit())
                         .opacity((1 - smooth(0, 0.45, m)) * (1 - out))
                         .offset(x: cellX(i) + Self.cellWidth / 2 - rowWidth / 2, y: out * 8)
                         .transition(.offset(y: 14).combined(with: .opacity).combined(with: .scale(scale: 0.86)))
@@ -131,7 +131,7 @@ struct OtpCells: View, Animatable {
 
     private var verified: some View {
         Label("Verified", systemImage: "checkmark")
-            .font(.subheadline.weight(.semibold))
+            .font(.app(.subheadline).weight(.semibold))
             .opacity(smooth(0.72, 1, m))
             .scaleEffect(0.92 + 0.08 * smooth(0.72, 1, m))
     }

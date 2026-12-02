@@ -12,14 +12,14 @@ struct BudgetLineRow: View {
                 Text("\(line.percent)%").numericFont()
             }
             if let runs = BudgetText.runs(from: line.runsFrom, until: line.runsUntil) {
-                Text(runs).font(.subheadline).foregroundStyle(.secondary)
+                Text(runs).font(.app(.subheadline)).foregroundStyle(.secondary)
             }
             CapsuleProgress(value: min(Double(line.percent) / 100, 1))
                 .tint(Color(budgetStatus: line.status))
                 .accessibilityLabel(line.name)
                 .accessibilityValue("\(line.percent)%")
             Text("\(MoneyFormat.string(line.activity, currency: currency)) of \(MoneyFormat.string(line.allowed, currency: currency))")
-                .font(.subheadline)
+                .font(.app(.subheadline))
             BudgetStatusLabel(status: line.status, left: BudgetText.left(line.available, currency: currency))
         }
     }

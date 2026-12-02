@@ -14,7 +14,7 @@ struct BudgetGoalsSection: View {
                                   currency: budget.currency, percent: budget.totals.percent, status: budget.totals.status)
                 if budget.attention > 0 {
                     Text("Attention needed on ^[\(budget.attention) limit](inflect: true)")
-                        .font(.subheadline)
+                        .font(.app(.subheadline))
                         .foregroundStyle(.secondary)
                 }
                 BudgetRingsRow(lines: Array(budget.lines.prefix(Self.lineLimit)), currency: budget.currency)

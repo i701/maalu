@@ -11,7 +11,7 @@ struct CardLink<Label: View, Value: Hashable>: View {
                 label
                 Spacer()
                 Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
+                    .font(.app(.footnote).weight(.semibold))
                     .foregroundStyle(.tertiary)
             }
             .contentShape(.rect)

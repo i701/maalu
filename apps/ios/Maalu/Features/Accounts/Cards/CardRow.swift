@@ -7,7 +7,7 @@ struct CardRow: View {
         VStack(alignment: .leading, spacing: 2) {
             Label(card.label, systemImage: "creditcard")
             Text(details)
-                .font(.subheadline)
+                .font(.app(.subheadline))
                 .foregroundStyle(.secondary)
         }
     }

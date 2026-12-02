@@ -8,7 +8,7 @@ struct LoginFieldsCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Sign in to \(server)")
-                .font(.footnote)
+                .font(.app(.footnote))
                 .foregroundStyle(.secondary)
                 .padding(.bottom, 10)
             VStack(spacing: 0) {

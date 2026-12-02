@@ -15,7 +15,7 @@ struct AccountRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 8) {
                         Text(account.name)
-                            .font(.subheadline.weight(.semibold))
+                            .font(.app(.subheadline).weight(.semibold))
                             .lineLimit(2)
                         // a bank with a logo is already the avatar
                         if let bank = account.bank, BankBrand(bank: bank) == nil {
@@ -24,13 +24,13 @@ struct AccountRow: View {
                     }
                     if let number = account.accountNumber {
                         Text(number)
-                            .font(.footnote)
+                            .font(.app(.footnote))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
                     if let statement {
                         Text(CardStatementText.line(statement))
-                            .font(.footnote)
+                            .font(.app(.footnote))
                             .foregroundStyle(statement.state == .overdue ? Color.red : Color.secondary)
                     }
                     if let usage = CreditUsage(balance: account.balance, limit: account.creditLimit) {
@@ -40,7 +40,7 @@ struct AccountRow: View {
             } amount: {
                 VStack(alignment: .trailing, spacing: 2) {
                     MoneyText(account.balance, currency: account.currency)
-                        .font(.subheadline)
+                        .font(.app(.subheadline))
                         .foregroundStyle(account.balance.hasPrefix("-") ? Color.red : Color.primary)
                     if isForeign, let baseCurrency {
                         HStack(spacing: 3) {
@@ -48,7 +48,7 @@ struct AccountRow: View {
                                 .accessibilityLabel("About")
                             MoneyText(account.baseBalance, currency: baseCurrency)
                         }
-                        .font(.caption)
+                        .font(.app(.caption))
                         .foregroundStyle(.secondary)
                     }
                     if let trend, trend.count > 1 {

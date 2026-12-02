@@ -7,11 +7,11 @@ struct MoreTile: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: item.systemImage)
-                .font(.body.weight(.medium))
+                .font(.app(.body).weight(.medium))
                 .foregroundStyle(Color.brand)
                 .frame(width: 24)
             Text(item.title)
-                .font(.subheadline.weight(.medium))
+                .font(.app(.subheadline).weight(.medium))
                 .foregroundStyle(.primary)
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)

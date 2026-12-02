@@ -11,9 +11,9 @@ struct MoveHistoryRow: View {
                 Text(text).strikethrough(move.undoneAt != nil)
             }
             if let note = move.note, !note.isEmpty {
-                Text(note).font(.subheadline).foregroundStyle(.secondary)
+                Text(note).font(.app(.subheadline)).foregroundStyle(.secondary)
             }
-            Text(footer).font(.subheadline).foregroundStyle(.secondary)
+            Text(footer).font(.app(.subheadline)).foregroundStyle(.secondary)
         }
     }
 

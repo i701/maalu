@@ -15,7 +15,7 @@ struct AccountTransactionsSection: View {
                     TransactionRow(transaction: transaction)
                     if let balance = model.balances[transaction.id] {
                         Text("Balance \(MoneyFormat.string(balance, currency: account.currency))")
-                            .font(.subheadline)
+                            .font(.app(.subheadline))
                             .foregroundStyle(.secondary)
                     }
                 }

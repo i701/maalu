@@ -14,9 +14,9 @@ struct TransactionFilterChips: View {
                     Button { onRemove(chip) } label: {
                         HStack(spacing: 6) {
                             Text(chip.title).lineLimit(1)
-                            Image(systemName: "xmark").font(.caption2.weight(.bold))
+                            Image(systemName: "xmark").font(.app(.caption2).weight(.bold))
                         }
-                        .font(.subheadline.weight(.medium))
+                        .font(.app(.subheadline).weight(.medium))
                         .foregroundStyle(colors.ink)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 7)

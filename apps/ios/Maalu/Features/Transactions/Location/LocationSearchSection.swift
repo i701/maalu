@@ -24,7 +24,7 @@ struct LocationSearchSection: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(hit.name)
                         Text(hit.address)
-                            .font(.subheadline)
+                            .font(.app(.subheadline))
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
                     }

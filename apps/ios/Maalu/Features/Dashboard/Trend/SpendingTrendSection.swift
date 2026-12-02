@@ -30,7 +30,7 @@ struct SpendingTrendSection: View {
                         Spacer()
                         Text(stack.months.last?.start ?? .now, format: .dateTime.month(.abbreviated).year(.twoDigits))
                     }
-                    .font(.caption)
+                    .font(.app(.caption))
                     .foregroundStyle(.tertiary)
                     WrapLayout(spacing: 6) {
                         ForEach(Array(stack.names.enumerated()), id: \.element) { rank, name in

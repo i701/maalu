@@ -14,7 +14,7 @@ struct AccountStatementSection: View {
             AmountRow {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("On the statement")
-                    Text("Closed \(CardStatementText.day(statement.closedOn))").font(.subheadline).foregroundStyle(.secondary)
+                    Text("Closed \(CardStatementText.day(statement.closedOn))").font(.app(.subheadline)).foregroundStyle(.secondary)
                 }
             } amount: {
                 MoneyText(statement.statementBalance, currency: statement.currency)
@@ -27,7 +27,7 @@ struct AccountStatementSection: View {
             AmountRow {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Still to pay")
-                    Text("Due \(CardStatementText.day(statement.dueOn))").font(.subheadline).foregroundStyle(.secondary)
+                    Text("Due \(CardStatementText.day(statement.dueOn))").font(.app(.subheadline)).foregroundStyle(.secondary)
                 }
             } amount: {
                 MoneyText(statement.remaining, currency: statement.currency)
@@ -35,7 +35,7 @@ struct AccountStatementSection: View {
             AmountRow {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Spent since")
-                    Text("Next closes \(CardStatementText.day(statement.nextClosesOn))").font(.subheadline).foregroundStyle(.secondary)
+                    Text("Next closes \(CardStatementText.day(statement.nextClosesOn))").font(.app(.subheadline)).foregroundStyle(.secondary)
                 }
             } amount: {
                 MoneyText(statement.spentSince, currency: statement.currency)

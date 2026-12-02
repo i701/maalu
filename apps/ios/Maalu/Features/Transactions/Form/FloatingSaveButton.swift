@@ -13,7 +13,7 @@ struct FloatingSaveButton: View {
                 if isSaving {
                     ProgressView().accessibilityLabel("Saving")
                 } else {
-                    Text(title).font(.body.weight(.semibold))
+                    Text(title).font(.app(.body).weight(.semibold))
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 46)

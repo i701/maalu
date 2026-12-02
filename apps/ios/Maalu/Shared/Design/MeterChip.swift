@@ -16,7 +16,7 @@ struct MeterChip: View {
                     .fill(color)
                     .frame(width: 8, height: 8)
                 Text(name)
-                    .font(.footnote)
+                    .font(.app(.footnote))
                     .lineLimit(1)
             }
             .padding(.horizontal, 12)

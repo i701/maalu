@@ -13,10 +13,10 @@ struct AccountsSummarySection: View {
         DeckCardFrame(color: .brand) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Net worth")
-                    .font(.subheadline.weight(.medium))
+                    .font(.app(.subheadline).weight(.medium))
                     .opacity(0.8)
                 MoneyText(summary.total, currency: summary.currency)
-                    .font(.largeTitle)
+                    .font(.app(.largeTitle))
                     .fontWeight(.semibold)
                     .allowsHitTesting(false)
                 // the owed share of everything held and owed: assets are the rest

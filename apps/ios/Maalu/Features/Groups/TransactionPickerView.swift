@@ -29,7 +29,7 @@ struct TransactionPickerView: View {
                             VStack(alignment: .leading) {
                                 TransactionRow(transaction: transaction)
                                 if let refusal {
-                                    Text(refusal).font(.footnote).foregroundStyle(.secondary)
+                                    Text(refusal).font(.app(.footnote)).foregroundStyle(.secondary)
                                 }
                             }
                             Image(systemName: isChosen ? "checkmark.circle.fill" : "circle")

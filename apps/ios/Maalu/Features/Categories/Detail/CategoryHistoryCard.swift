@@ -9,10 +9,10 @@ struct CategoryHistoryCard: View {
         VStack(spacing: 16) {
             VStack(spacing: 4) {
                 Text(period.span.label())
-                    .font(.subheadline)
+                    .font(.app(.subheadline))
                     .foregroundStyle(.secondary)
                 Text(MoneyFormat.string(period.spent, currency: model.currency))
-                    .font(.largeTitle)
+                    .font(.app(.largeTitle))
                     .bold()
                     .numericFont()
                     .contentTransition(.numericText())

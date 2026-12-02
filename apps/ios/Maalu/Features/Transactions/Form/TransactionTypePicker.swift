@@ -24,7 +24,7 @@ struct TransactionTypePicker: View {
                 ForEach(Array(types.enumerated()), id: \.element.id) { index, type in
                     Button { onSelect(type) } label: {
                         Text(type.title)
-                            .font(.subheadline.weight(.semibold))
+                            .font(.app(.subheadline).weight(.semibold))
                             .foregroundStyle(Color.secondary.mix(with: ChipColors(tint: type.tint, scheme: scheme).ink, by: weight(of: index)))
                             .padding(.horizontal, 16)
                             .frame(height: 34)

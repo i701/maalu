@@ -37,7 +37,7 @@ struct SortKindsSheet: View {
                         }
                     }
                     Text("A need is something you cannot go without; a want is everything else.")
-                        .font(.footnote)
+                        .font(.app(.footnote))
                         .foregroundStyle(.secondary)
                 }
                 .padding(.horizontal, Spacing.screen)

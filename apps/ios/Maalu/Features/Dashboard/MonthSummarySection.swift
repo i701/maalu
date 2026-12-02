@@ -11,10 +11,10 @@ struct MonthSummarySection: View {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Kept")
-                        .font(.subheadline)
+                        .font(.app(.subheadline))
                         .foregroundStyle(.secondary)
                     MoneyText(totals.kept, currency: totals.currency)
-                        .font(.largeTitle)
+                        .font(.app(.largeTitle))
                         .foregroundStyle(totals.kept < 0 ? Color.red : Color.primary)
                 }
                 if let change = SpendingChange(current: totals.expenseValue, previous: previous?.expenseValue, against: against) {

@@ -20,7 +20,7 @@ struct GoalFactsSection: View {
         }
         if goal.account != nil {
             Text("This goal follows an account: its balance is what you have saved.")
-                .font(.footnote)
+                .font(.app(.footnote))
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, Spacing.card)
         }

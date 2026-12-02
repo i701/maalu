@@ -23,11 +23,11 @@ struct FlowSideLabels: View {
             Button { onSelect(placed.id) } label: {
                 VStack(alignment: standsLeftOfBar ? .trailing : .leading) {
                     Text(placed.node.label)
-                        .font(.footnote)
+                        .font(.app(.footnote))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                     Text(MoneyFormat.string(Decimal(placed.node.value), currency: currency))
-                        .font(.footnote)
+                        .font(.app(.footnote))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)

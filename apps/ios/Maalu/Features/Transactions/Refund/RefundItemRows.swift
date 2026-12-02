@@ -13,7 +13,7 @@ struct RefundItemRows: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.name)
                         Text(isLocked ? item.category : "\(item.category) · \(MoneyFormat.string(item.left, currency: currency)) left")
-                            .font(.subheadline)
+                            .font(.app(.subheadline))
                             .foregroundStyle(.secondary)
                     }
                 }

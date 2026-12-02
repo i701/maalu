@@ -7,7 +7,7 @@ struct DocWhereSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Where to find it")
-                .font(.title2)
+                .font(.app(.title2))
                 .bold()
                 .accessibilityAddTraits(.isHeader)
             ForEach(places, id: \.to) { place in

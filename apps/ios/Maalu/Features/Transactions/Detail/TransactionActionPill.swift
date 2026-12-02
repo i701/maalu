@@ -14,7 +14,7 @@ struct TransactionActionPill: View {
                 Image(systemName: systemImage)
                 Text(title)
             }
-            .font(.subheadline.weight(.semibold))
+            .font(.app(.subheadline).weight(.semibold))
             .lineLimit(1)
             .padding(.vertical, 6)
             .padding(.horizontal, 2)

@@ -18,11 +18,11 @@ struct DocsView: View {
                     }
                     if let snippet = hit.snippet {
                         if let section = hit.sectionTitle {
-                            Text(section).font(.subheadline).bold()
+                            Text(section).font(.app(.subheadline)).bold()
                         }
-                        Text(snippet).font(.subheadline).foregroundStyle(.secondary)
+                        Text(snippet).font(.app(.subheadline)).foregroundStyle(.secondary)
                     } else {
-                        Text(DocText.plain(hit.doc.summary)).font(.subheadline).foregroundStyle(.secondary)
+                        Text(DocText.plain(hit.doc.summary)).font(.app(.subheadline)).foregroundStyle(.secondary)
                     }
                 }
             }

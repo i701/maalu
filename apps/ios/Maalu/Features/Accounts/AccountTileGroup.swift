@@ -8,7 +8,7 @@ struct AccountTileGroup: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(verbatim: section.title)
-                .font(.subheadline)
+                .font(.app(.subheadline))
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 4)
                 .accessibilityAddTraits(.isHeader)

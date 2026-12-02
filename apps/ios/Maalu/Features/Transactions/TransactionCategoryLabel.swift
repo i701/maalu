@@ -11,7 +11,7 @@ struct TransactionCategoryLabel: View {
                 .fill(tint)
                 .frame(width: 7, height: 7)
             Text(text)
-                .font(.caption)
+                .font(.app(.caption))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         }

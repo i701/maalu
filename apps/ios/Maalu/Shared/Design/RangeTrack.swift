@@ -14,7 +14,7 @@ struct RangeTrack<Value: Hashable>: View {
             ForEach(options, id: \.self) { option in
                 Button { select(option) } label: {
                     Text(label(option))
-                        .font(.subheadline.weight(option == selection ? .semibold : .regular))
+                        .font(.app(.subheadline).weight(option == selection ? .semibold : .regular))
                         .foregroundStyle(option == selection ? .primary : .secondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)

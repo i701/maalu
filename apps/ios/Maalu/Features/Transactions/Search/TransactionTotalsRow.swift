@@ -18,11 +18,11 @@ struct TransactionTotalsRow: View {
     private func column(_ title: LocalizedStringKey, amount: Decimal, color: Color) -> some View {
         VStack(spacing: 4) {
             Text(title)
-                .font(.caption2.weight(.semibold))
+                .font(.app(.caption2).weight(.semibold))
                 .textCase(.uppercase)
                 .foregroundStyle(.secondary)
             MoneyText(amount, currency: totals.currency)
-                .font(.subheadline.weight(.bold))
+                .font(.app(.subheadline).weight(.bold))
                 .foregroundStyle(color)
                 .minimumScaleFactor(0.7)
                 .lineLimit(1)

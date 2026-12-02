@@ -39,7 +39,7 @@ struct TransactionSearchCard: View {
                 }
                 Button("Filters", systemImage: "slider.horizontal.3", action: onFilters)
                     .labelStyle(.iconOnly)
-                    .font(.title3)
+                    .font(.app(.title3))
                     .foregroundStyle(filterCount == 0 ? Color.secondary : Color.brand)
             }
             .buttonStyle(.borderless)

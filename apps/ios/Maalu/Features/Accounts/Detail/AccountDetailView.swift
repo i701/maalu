@@ -18,10 +18,10 @@ struct AccountDetailView: View {
                 Section {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(balanceTitle(for: account))
-                            .font(.subheadline)
+                            .font(.app(.subheadline))
                             .foregroundStyle(.secondary)
                         MoneyText(account.balance, currency: account.currency)
-                            .font(.largeTitle)
+                            .font(.app(.largeTitle))
                     }
                 }
                 if let totals = model.periodTotals, let period = model.period {

@@ -11,15 +11,15 @@ struct LimitGaugeSkeleton: View {
                     .stroke(Color(.tertiarySystemFill), style: StrokeStyle(lineWidth: LimitGauge.trackWidth, lineCap: .round))
                 VStack(spacing: 0) {
                     Text(verbatim: "0,000")
-                        .font(.largeTitle)
+                        .font(.app(.largeTitle))
                         .bold()
                     Text(verbatim: "MVR left of 0,000")
-                        .font(.footnote)
+                        .font(.app(.footnote))
                 }
             }
             .frame(width: LimitGauge.width, height: LimitGauge.width / 2 + LimitGauge.trackWidth / 2)
             Text(verbatim: "MVR 0,000.00 spent in all")
-                .font(.footnote)
+                .font(.app(.footnote))
         }
         .redacted(reason: .placeholder)
         .phaseAnimator([1, 0.45]) { content, opacity in

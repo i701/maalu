@@ -12,7 +12,7 @@ struct TagRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(tag.name)
                 Text(usage)
-                    .font(.subheadline)
+                    .font(.app(.subheadline))
                     .foregroundStyle(.secondary)
             }
         }

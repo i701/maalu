@@ -16,7 +16,7 @@ struct CategoryTransactionsSection: View {
             ForEach(TransactionDay.grouping(transactions)) { day in
                 VStack(alignment: .leading, spacing: 8) {
                     Text(day.heading())
-                        .font(.subheadline)
+                        .font(.app(.subheadline))
                         .bold()
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 4)

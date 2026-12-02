@@ -15,7 +15,7 @@ struct FixedBudgetLineFactsSection: View {
             if let kind = line.kind { LabeledContent("Kind", value: kind == "need" ? String(localized: "Need") : String(localized: "Want")) }
         }
         Text("One total for the whole stretch, counted once, not per month.")
-            .font(.footnote)
+            .font(.app(.footnote))
             .foregroundStyle(.secondary)
             .padding(.horizontal, Spacing.card)
     }

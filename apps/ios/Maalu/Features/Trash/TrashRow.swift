@@ -9,7 +9,7 @@ struct TrashRow: View {
                 Text(transaction.title)
                 if let date = transaction.deletedDay.flatMap(ISODate.date) {
                     Text("Deleted \(date, format: .dateTime.day().month(.abbreviated).year())")
-                        .font(.subheadline)
+                        .font(.app(.subheadline))
                         .foregroundStyle(.secondary)
                 }
             }

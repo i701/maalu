@@ -33,7 +33,7 @@ struct CompareView: View {
             if let periods = model.periods, let totals = model.totals {
                 Section {
                     Text(rangeLine(periods))
-                        .font(.subheadline)
+                        .font(.app(.subheadline))
                         .foregroundStyle(.secondary)
                 }
                 Section("Income, spending and what was kept") {

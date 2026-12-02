@@ -8,9 +8,9 @@ struct PlanRowView: View {
         AmountRow {
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.title)
-                if let detail { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
+                if let detail { Text(detail).font(.app(.subheadline)).foregroundStyle(.secondary) }
                 if row.isShort {
-                    Label("Short from here", systemImage: "exclamationmark.triangle").font(.subheadline).foregroundStyle(.red)
+                    Label("Short from here", systemImage: "exclamationmark.triangle").font(.app(.subheadline)).foregroundStyle(.red)
                 }
             }
         } amount: {
@@ -18,11 +18,11 @@ struct PlanRowView: View {
                 Text(prefix + MoneyFormat.string(row.amount, currency: currency)).numericFont()
                 if let left = row.left {
                     Text("Left \(MoneyFormat.string(left, currency: currency))")
-                        .font(.subheadline)
+                        .font(.app(.subheadline))
                         .foregroundStyle(left < 0 ? Color.red : Color.secondary)
                         .numericFont()
                 } else {
-                    Text("Expected · not counted").font(.subheadline).foregroundStyle(.secondary)
+                    Text("Expected · not counted").font(.app(.subheadline)).foregroundStyle(.secondary)
                 }
             }
         }

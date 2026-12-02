@@ -14,7 +14,7 @@ struct CompareTotalRow: View {
             VStack(alignment: .leading) {
                 Text(String(localized: title))
                 Text("\(MoneyFormat.string(change.before, currency: currency)) in \(against)")
-                    .font(.subheadline)
+                    .font(.app(.subheadline))
                     .foregroundStyle(.secondary)
             }
         } amount: {

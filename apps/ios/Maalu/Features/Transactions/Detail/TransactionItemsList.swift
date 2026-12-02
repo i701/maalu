@@ -12,7 +12,7 @@ struct TransactionItemsList: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title(of: item))
                         Text(details(of: item))
-                            .font(.subheadline)
+                            .font(.app(.subheadline))
                             .foregroundStyle(.secondary)
                     }
                 } amount: {

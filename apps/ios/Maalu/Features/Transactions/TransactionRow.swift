@@ -8,7 +8,6 @@ struct TransactionRow: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(transaction.rowTitle)
-                    .fontWeight(.medium)
                     .lineLimit(1)
                 TransactionCategoryLabel(text: transaction.rowTag, tint: transaction.tint)
             }
@@ -21,7 +20,7 @@ struct TransactionRow: View {
             }
             .fixedSize()
         }
-        .font(.subheadline)
+        .font(.app(.subheadline))
         .accessibilityElement(children: .combine)
     }
 }

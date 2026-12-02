@@ -9,7 +9,7 @@ struct KindSplitCard: View {
         VStack(spacing: 12) {
             if let period {
                 Text(period)
-                    .font(.footnote)
+                    .font(.app(.footnote))
                     .foregroundStyle(.secondary)
             }
             KindSplitGauge(shares: KindShare.shares(from: totals))
@@ -28,7 +28,7 @@ struct KindSplitCard: View {
                         Text(row.key.targetText)
                             .foregroundStyle(.secondary)
                     }
-                    .font(.footnote)
+                    .font(.app(.footnote))
                     .accessibilityElement(children: .combine)
                     .accessibilityValue(Text(row.status.title))
                 }

@@ -20,7 +20,7 @@ struct SuggestionsSection: View {
                         Image(systemName: "lightbulb")
                     }
                     Text("Repeating payments found in your history.")
-                        .font(.subheadline)
+                        .font(.app(.subheadline))
                         .foregroundStyle(.secondary)
                 }
             }

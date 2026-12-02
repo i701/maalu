@@ -7,7 +7,7 @@ struct StatementChip: View {
 
     var body: some View {
         Text(label)
-            .font(.caption.weight(.semibold))
+            .font(.app(.caption).weight(.semibold))
             .textCase(nil)
             .padding(.horizontal, 8)
             .padding(.vertical, 2)

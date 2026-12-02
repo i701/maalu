@@ -15,7 +15,7 @@ struct TransactionSearchToken: View {
                 Image(systemName: "xmark")
                     .imageScale(.small)
             }
-            .font(.footnote.weight(.semibold))
+            .font(.app(.footnote).weight(.semibold))
             .fixedSize()
             .foregroundStyle(colors.ink)
             .padding(.horizontal, 10)

@@ -15,7 +15,7 @@ struct CategoryNameField: View {
                 .frame(width: dot, height: dot)
                 .accessibilityHidden(true)
             TextField("Name", text: $name)
-                .font(.title2)
+                .font(.app(.title2))
                 .bold()
                 .multilineTextAlignment(.center)
                 .submitLabel(.done)
@@ -23,11 +23,11 @@ struct CategoryNameField: View {
             if allowsAutomatic {
                 if color == nil {
                     Text("Automatic colour")
-                        .font(.caption)
+                        .font(.app(.caption))
                         .foregroundStyle(.secondary)
                 } else {
                     Button("Use Automatic", action: useAutomatic)
-                        .font(.caption)
+                        .font(.app(.caption))
                 }
             }
         }

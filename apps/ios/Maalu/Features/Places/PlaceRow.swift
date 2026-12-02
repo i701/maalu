@@ -10,7 +10,7 @@ struct PlaceRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Label(place.label, systemImage: isSelected ? "mappin.circle.fill" : "mappin.circle")
                 Text("^[\(place.count) purchase](inflect: true) · last \(day)")
-                    .font(.subheadline)
+                    .font(.app(.subheadline))
                     .foregroundStyle(.secondary)
             }
         } amount: {

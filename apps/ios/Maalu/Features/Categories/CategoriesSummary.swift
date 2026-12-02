@@ -26,7 +26,7 @@ struct CategoriesSummary: View {
                         Text("\(share, format: .percent.precision(.fractionLength(0))) not sorted")
                     }
                 }
-                .font(.footnote)
+                .font(.app(.footnote))
                 .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity)

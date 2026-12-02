@@ -16,7 +16,7 @@ struct CategoryColorCard: View {
             }
             if model.isSalary {
                 Text("The default Salary category keeps its name.")
-                    .font(.footnote)
+                    .font(.app(.footnote))
                     .foregroundStyle(.secondary)
             }
         }

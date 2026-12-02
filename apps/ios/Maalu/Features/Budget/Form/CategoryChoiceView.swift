@@ -19,7 +19,7 @@ struct CategoryChoiceView: View {
                         VStack(alignment: .leading) {
                             Text(category.name)
                             if let takenBy {
-                                Text("In \(takenBy)").font(.subheadline).foregroundStyle(.secondary)
+                                Text("In \(takenBy)").font(.app(.subheadline)).foregroundStyle(.secondary)
                             }
                         }
                     } amount: {
