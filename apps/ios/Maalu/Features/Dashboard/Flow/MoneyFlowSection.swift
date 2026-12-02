@@ -16,14 +16,17 @@ struct MoneyFlowSection: View {
             if showsTable {
                 MoneyFlowTable(flow: flow, currency: currency)
             } else {
-                MoneyFlowDiagram(flow: flow, currency: currency)
+                MoneyFlowSummary(flow: flow, currency: currency)
             }
-            Button(showsTable ? "Show the diagram" : "Show as a table", action: toggle)
-            if !showsTable {
-                Button("Expand the diagram", systemImage: "arrow.up.left.and.arrow.down.right") { isExpanded = true }
-                    .fullScreenCover(isPresented: $isExpanded) {
-                        MoneyFlowExpandedView(flow: flow, currency: currency)
-                    }
+            HStack {
+                Button(showsTable ? "Biggest" : "Table", systemImage: showsTable ? "chart.bar" : "tablecells", action: toggle)
+                Spacer()
+                Button("Diagram", systemImage: "arrow.up.left.and.arrow.down.right") { isExpanded = true }
+            }
+            .buttonStyle(.borderless)
+            .font(.subheadline)
+            .fullScreenCover(isPresented: $isExpanded) {
+                MoneyFlowExpandedView(flow: flow, currency: currency)
             }
         } header: {
             SectionTitle("Money flow")

@@ -66,6 +66,21 @@ struct MoneyFlowTests {
         }
     }
 
+    @Test func manyTinyCategoriesStillFitTheBox() throws {
+        // each tiny bar is held to its minimum height, which must not push the column out of a short box
+        let tiny = (1...8).map { category("T\($0)", "2") }
+        let result = try flow([category("Pay", "1000", type: "income"), category("Rent", "700")] + tiny, top: 20)
+        let layout = FlowLayout.make(result, width: 300, height: 120)
+        for node in layout.nodes {
+            #expect(node.y >= -0.001, "\(node.node.label) starts above the box")
+            #expect(node.y + node.height <= 120.001, "\(node.node.label) ends below the box")
+        }
+        for link in layout.links {
+            #expect(link.y0 - link.thickness / 2 >= -0.001 && link.y1 - link.thickness / 2 >= -0.001)
+            #expect(link.y0 + link.thickness / 2 <= 120.001 && link.y1 + link.thickness / 2 <= 120.001)
+        }
+    }
+
     @Test func labelsAreKeptApartAndInsideTheBox() {
         let spread = LabelSpread.positions([10, 12, 14, 200], gap: 30, limit: 220)
         let sorted = spread.sorted()

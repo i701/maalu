@@ -13,10 +13,12 @@ struct MoneyFlowExpandedView: View {
     private static let baseSize = CGSize(width: 640, height: 600)
     private static let zoomRange = 1.0...4.0
     private static let zoomStep = 0.5
+    /// Air at each side, so the outer labels are not against the edge of the screen.
+    private static let sideMargin = 20.0
 
-    /// The scale at which the whole diagram fits the width of the screen.
+    /// The scale at which the whole diagram fits the width of the screen, inside its margins.
     private var fitScale: Double {
-        viewport.width > 0 ? min(1, (viewport.width - 8) / Self.baseSize.width) : 1
+        viewport.width > 0 ? min(1, (viewport.width - 2 * Self.sideMargin) / Self.baseSize.width) : 1
     }
 
     private var scale: Double { fitScale * zoomFactor }
@@ -29,7 +31,7 @@ struct MoneyFlowExpandedView: View {
                     currency: currency,
                     canvasSize: CGSize(width: Self.baseSize.width * scale, height: Self.baseSize.height * scale)
                 )
-                .padding(.horizontal, 4)
+                .padding(.horizontal, Self.sideMargin)
                 .padding(.vertical)
                 .frame(minWidth: viewport.width, minHeight: viewport.height)
             }

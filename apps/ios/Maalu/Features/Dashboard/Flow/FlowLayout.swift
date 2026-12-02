@@ -39,7 +39,22 @@ struct FlowLayout {
         let last = flow.lastColumn
         let columns = (0...last).map { column in flow.nodes.filter { $0.column == column } }
         let tallest = columns.map(\.count).max() ?? 1
-        let scale = max(0, height - gap * Double(tallest - 1)) / total
+        // A bar is never thinner than `minHeight`, which makes a column with many tiny ones taller than the money alone
+        // says; so the scale is the biggest at which every column, with those minimums and its gaps, still fits the box.
+        func fits(_ scale: Double) -> Bool {
+            columns.allSatisfy { nodes in
+                nodes.reduce(0) { $0 + max(minHeight, $1.value * scale) } + gap * Double(max(0, nodes.count - 1)) <= height + 0.001
+            }
+        }
+        var scale = max(0, height - gap * Double(tallest - 1)) / total
+        if !fits(scale) {
+            var (low, high) = (0.0, scale)
+            for _ in 0..<40 {
+                let middle = (low + high) / 2
+                if fits(middle) { low = middle } else { high = middle }
+            }
+            scale = low
+        }
         // The total sits left of centre, so the income side is not a slab and the bands that fan out have room. With a
         // fourth column the last gap is shorter: it only holds thin bands, and the group labels need the gap before it.
         let stops: [Double] = last == 3 ? [0, 0.3, 0.76, 1] : last == 2 ? [0, 0.36, 1] : [0, 1]
