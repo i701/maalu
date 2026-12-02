@@ -11,7 +11,7 @@ struct MoreTile: View {
                 .foregroundStyle(Color.brand)
                 .frame(width: 24)
             Text(item.title)
-                .font(.app(.subheadline).weight(.medium))
+                .font(.app(.subheadline))
                 .foregroundStyle(.primary)
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
