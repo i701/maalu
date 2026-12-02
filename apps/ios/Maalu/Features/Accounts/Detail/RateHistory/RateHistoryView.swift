@@ -13,13 +13,12 @@ struct RateHistoryView: View {
         NavigationStack {
             List {
                 Section {
-                    Picker("How far back", selection: $model.range) {
-                        ForEach(AccountHistoryRange.allCases) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
+                    RangeTrack(title: "How far back", options: AccountHistoryRange.allCases, selection: $model.range) { String(localized: $0.title) }
                 }
                 if let message = model.errorMessage {
-                    Text(message).foregroundStyle(.orange)
+                    WarningBanner(message: message)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
                 }
                 if let history = model.history, let summary = model.summary {
                     Section {

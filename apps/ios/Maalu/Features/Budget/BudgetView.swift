@@ -11,6 +11,8 @@ struct BudgetView: View {
             ScrollView {
                 LazyVStack(spacing: 24) {
                     if let budget = model.budget {
+                        let attention = BudgetAttention(lines: budget.lines)
+                        if !attention.isEmpty { WarningBanner(message: attention.message) }
                         BudgetSummarySection(budget: budget, kinds: model.kindTotals)
                         BudgetLinesSection(budget: budget)
                     }
