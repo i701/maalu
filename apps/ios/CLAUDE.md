@@ -25,7 +25,19 @@ SwiftUI, iOS 26 and later, Swift 6 language mode. The Xcode project is **generat
 
 **A screen with dates says them under its title** (`datedTitle`, not `navigationSubtitle`): the period on Dashboard, Budget, Categories and Month plan, the range on Trends, Compare and Net worth, today on Accounts and Transactions (or the dates filtered to). On Transactions, scrolling changes it to the day passing under the bar (`onCrossingTopBar`, `TransactionsModel.titleDates`); the day headings are plain rows, so none pins over the list. `datedTitle` also sets the editor toolbar role, which keeps the collapsed title on the left; by itself iOS centres it wherever there is room.
 
+**A choice of time range is a `RangeTrack`** (`Shared/Design/`): a grey capsule track with a white thumb that slides (`matchedGeometryEffect`, not with Reduce Motion) to the chosen one, used for the account's balance history and rate history, Trends' months, and the Dashboard's cash flow and spending-by-month ranges. A choice that is not a range (Trends' Show and View, forms) stays a system segmented picker.
+
+**A change is a `DeltaChip`** (`Shared/Design/`): an arrow and a few words on a pale wash of green (good), red (bad) or grey (`DeltaTone`), on one line (`fixedSize`; an explicit icon and text, because `Label` in a list row dropped its title). Spending down is good (`SpendingChange.tone`); Compare says which way a row's change is good (`goodWhenUp`). The Dashboard's Kept card, the month summary and Compare's rows use it; there is no other style of delta.
+
+**Something to look at that is not an error is a `WarningBanner`** (`Shared/Design/`): a pale amber card on a solid base (the amber alone turns khaki over the blue header), an icon, a message and an optional one-word action. The Budget screen opens with one naming the limits that are over and those close to it (`BudgetAttention`; the "Attention needed on N limits" line in the summary stays, as it may count limits for set dates too), the Dashboard shows one with Retry when part of it could not load, and the rate history shows its lookup failure in one. A screen that could not load at all is still a `ContentUnavailableView`.
+
+**The Dashboard's Money Flow card is a short list** (`MoneyFlowSummary`): the total, the five biggest outcomes as one block (a name, an amount and an `InsetBar`, whose fill sits inset in a paler track; saved is blue, the rest grey) with no dividers between them, and Table and Diagram as one line of buttons. The diagram (`MoneyFlowExpandedView`) and the table are behind them.
+
+**The tab bar is the system's, with icons only** (`MainTabs`): each tab's label is `Label(...).labelStyle(.iconOnly)`, so the name stays its accessibility label, and `tabBarMinimizeBehavior(.onScrollDown)` shrinks it to a pill of the selected tab while a screen scrolls down. A custom bar was tried and dropped: iOS 26's bar has no setting for its width on iPhone, and a hand-built glass capsule lacks the native behaviour (hold and drag across the tabs, the glass lens, minimising on scroll).
+
 **Transactions are dense**: a tile a row, grouped by day, in subheadline with the category under the title and little padding.
+
+**A transaction's detail opens as a receipt** (`TransactionReceiptCard`, `Features/Transactions/Detail/`): the category, title, amount and date centred (`TransactionDetailHeader`), a dashed tear line (`DashedLine`), then a label and value per detail (`TransactionReceiptRow.rows(for:)`, which leaves out what the transaction has none of, then the note under a second tear line), on a `ReceiptShape` (rounded top, scalloped bottom). The action pills (an icon and a word each) sit under it and wrap when four do not fit; items, map, files and the other actions stay list sections below.
 
 **Category and tag colours** come from `Color(accent:)` (`Shared/AccentColor.swift`): deeper shades than the system's, one place for every dot, chart and the colour dial.
 
