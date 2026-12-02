@@ -23,3 +23,28 @@ struct CategoryFamily: Identifiable, Equatable {
         }
     }
 }
+
+extension CategoryFamily {
+    /// Where a row sits in the tiles of a family. A parent is a tile of its own and its open sub-categories are another under it, so opening a parent never changes the parent's tile and the new rows just appear below it. The shared limits close whichever tile comes last.
+    struct TileSlot: Equatable {
+        /// This tile is the group's first or last, which gets the big corners.
+        let isFirst: Bool
+        let isLast: Bool
+        /// The row opens or closes its tile.
+        let startsTile: Bool
+        let endsTile: Bool
+    }
+
+    func slot(of rowID: String, isFirstFamily: Bool, isLastFamily: Bool) -> TileSlot {
+        let hasChildren = rows.count > 1
+        let hasShared = !sharedLimits.isEmpty
+        if rowID == id {
+            return TileSlot(isFirst: isFirstFamily, isLast: isLastFamily && !hasChildren, startsTile: true, endsTile: hasChildren || !hasShared)
+        }
+        return TileSlot(isFirst: false, isLast: isLastFamily, startsTile: rowID == rows[1].id, endsTile: rowID == rows.last?.id && !hasShared)
+    }
+
+    func sharedSlot(isLastFamily: Bool, isLastLimit: Bool) -> TileSlot {
+        TileSlot(isFirst: false, isLast: isLastFamily, startsTile: false, endsTile: isLastLimit)
+    }
+}

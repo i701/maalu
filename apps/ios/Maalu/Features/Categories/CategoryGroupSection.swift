@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A group's heading and its families, each a tile.
+/// A group's heading and its families: each parent a tile, its open sub-categories a tile under it.
 struct CategoryGroupSection: View {
     let group: CategoryGroup
     let model: CategoriesModel
@@ -25,7 +25,7 @@ struct CategoryGroupSection: View {
                 let category = row.category
                 CategoryListRow(row: row, showsLimitColumns: group.hasLimits, model: model, onOpen: { onOpen(category) }, onEdit: { onEdit(category) })
                     .listRowInsets(Self.insets)
-                    .listRowBackground(CategoryFamilyTile(isFirstFamily: isFirst, isLastFamily: isLast, startsTile: row.id == family.id, endsTile: row.id == family.rows.last?.id && family.sharedLimits.isEmpty))
+                    .listRowBackground(CategoryFamilyTile(slot: family.slot(of: row.id, isFirstFamily: isFirst, isLastFamily: isLast)))
                     .listRowSeparator(.hidden)
                     .swipeActions(edge: .trailing) {
                         if !category.isSalary {
@@ -38,7 +38,7 @@ struct CategoryGroupSection: View {
                 ForEach(family.sharedLimits, id: \.place) { limit in
                     CategorySharedLimitRow(limit: limit, currency: currency)
                         .listRowInsets(Self.insets)
-                        .listRowBackground(CategoryFamilyTile(isFirstFamily: isFirst, isLastFamily: isLast, startsTile: false, endsTile: limit.place == family.sharedLimits.last?.place))
+                        .listRowBackground(CategoryFamilyTile(slot: family.sharedSlot(isLastFamily: isLast, isLastLimit: limit.place == family.sharedLimits.last?.place)))
                         .listRowSeparator(.hidden)
                 }
             }

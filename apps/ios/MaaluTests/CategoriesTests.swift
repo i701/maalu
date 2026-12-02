@@ -65,6 +65,23 @@ struct CategoriesTests {
         #expect(families.map(\.sharedLimits.count) == [1, 1, 0])
     }
 
+    @Test func aParentAndItsOpenSubCategoriesAreTilesOfTheirOwn() throws {
+        let all = try categories()
+        let shared = CategoryLimit(name: "x", activity: "1", total: 2, percent: 50, status: "ok", place: 0, isShared: true)
+        // opening a parent leaves its own tile as it was
+        let closed = try #require(CategoryFamily.split(CategoryTreeRow.rows(all, open: [])) { _ in nil }.first)
+        let open = try #require(CategoryFamily.split(CategoryTreeRow.rows(all, open: ["food"])) { _ in nil }.first)
+        #expect(closed.slot(of: "food", isFirstFamily: true, isLastFamily: false) == open.slot(of: "food", isFirstFamily: true, isLastFamily: false))
+        #expect(open.slot(of: "groceries", isFirstFamily: true, isLastFamily: false) == CategoryFamily.TileSlot(isFirst: false, isLast: false, startsTile: true, endsTile: true))
+        // a shared limit closes the last tile: the parent's when closed, the sub-categories' when open
+        let closedShared = try #require(CategoryFamily.split(CategoryTreeRow.rows(all, open: [])) { _ in shared }.first)
+        let openShared = try #require(CategoryFamily.split(CategoryTreeRow.rows(all, open: ["food"])) { _ in shared }.first)
+        #expect(!closedShared.slot(of: "food", isFirstFamily: true, isLastFamily: true).endsTile)
+        #expect(openShared.slot(of: "food", isFirstFamily: true, isLastFamily: true).endsTile)
+        #expect(!openShared.slot(of: "groceries", isFirstFamily: true, isLastFamily: true).endsTile)
+        #expect(openShared.sharedSlot(isLastFamily: true, isLastLimit: true) == CategoryFamily.TileSlot(isFirst: false, isLast: true, startsTile: false, endsTile: true))
+    }
+
     @Test func columnFiguresDropCentsAndShortenWhenAsked() {
         #expect(MoneyFormat.column(Decimal(string: "1674.40") ?? 0, short: false) == 1674.formatted(.number))
         #expect(MoneyFormat.column(999, short: true) == "999")
