@@ -21,12 +21,8 @@ struct SpendingTrendSection: View {
                     HStack(alignment: .top) {
                         MeterFigure(amount: reading.amount, caption: reading.caption, currency: categoryMonths.currency)
                         Spacer()
-                        Picker("Months", selection: $count) {
-                            Text("6 mo").tag(6)
-                            Text("12 mo").tag(12)
-                        }
-                        .pickerStyle(.segmented)
-                        .frame(width: 120)
+                        RangeTrack(title: "Months", options: [6, 12], selection: $count) { String(localized: "\($0) mo") }
+                            .frame(width: 140)
                     }
                     SpendingTrendChart(stack: stack, selectedDate: $selectedDate, held: held)
                     HStack {

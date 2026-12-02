@@ -7,12 +7,7 @@ struct CashFlowSection: View {
 
     var body: some View {
         CardSection {
-            Picker("Range", selection: $range) {
-                ForEach(CashFlowRange.allCases) { range in
-                    Text(range.title).tag(range)
-                }
-            }
-            .pickerStyle(.segmented)
+            RangeTrack(title: "Range", options: CashFlowRange.allCases, selection: $range) { String(localized: $0.title) }
             CashFlowChart(months: shown.map(\.point))
             if let latest = months.last {
                 Text(latest.title)

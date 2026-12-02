@@ -6,12 +6,7 @@ struct AccountBalanceSection: View {
 
     var body: some View {
         Section {
-            Picker("Range", selection: $model.range) {
-                ForEach(AccountHistoryRange.allCases) { range in
-                    Text(range.title).tag(range)
-                }
-            }
-            .pickerStyle(.segmented)
+            RangeTrack(title: "Range", options: AccountHistoryRange.allCases, selection: $model.range) { String(localized: $0.title) }
             if model.points.count > 1 {
                 AccountBalanceChart(points: model.points)
                 if let first = model.points.first, let last = model.points.last {

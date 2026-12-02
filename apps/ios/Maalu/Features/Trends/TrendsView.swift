@@ -11,12 +11,11 @@ struct TrendsView: View {
                 Picker("Show", selection: $model.kind) {
                     ForEach(TrendsKind.allCases) { Text(String(localized: $0.title)).tag($0) }
                 }
-                Picker("Months", selection: $model.months) {
-                    ForEach(TrendsMath.ranges, id: \.self) { Text("\($0) months").tag($0) }
-                }
+                RangeTrack(title: "Months", options: TrendsMath.ranges, selection: $model.months) { String(localized: "\($0) months") }
                 Picker("View", selection: $model.layout) {
                     ForEach(TrendsLayout.allCases) { Text(String(localized: $0.title)).tag($0) }
                 }
+                .pickerStyle(.segmented)
             }
             .pickerStyle(.segmented)
             if let message = model.errorMessage {
