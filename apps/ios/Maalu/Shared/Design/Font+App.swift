@@ -17,7 +17,7 @@ enum AppFont {
     }
 
     /// The one place the app touches UIKit: SwiftUI has no way to give a navigation title a typeface, so the bars' own title attributes take it (large titles bold at the system's size, the small title semibold), scaled with Dynamic Type. A title's subtitle stays the system's.
-    static func styleNavigationBars() {
+    @MainActor static func styleNavigationBars() {
         guard isSora else { return }
         func face(_ style: UIFont.TextStyle, size: CGFloat, weight: UIFont.Weight) -> UIFont {
             let descriptor = UIFontDescriptor(fontAttributes: [.family: family, .traits: [UIFontDescriptor.TraitKey.weight: weight]])
