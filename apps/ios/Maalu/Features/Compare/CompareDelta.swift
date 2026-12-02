@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// How far a figure moved: an arrow, the amount and how much of before that is — green when the
+/// How far a figure moved: a chip with an arrow, the amount and how much of before that is — green when the
 /// move is good news, red when it is not, and a word for the ones that appeared or went away.
 struct CompareDelta: View {
     let change: CompareChange
@@ -16,13 +16,7 @@ struct CompareDelta: View {
                 .foregroundStyle(.secondary)
         } else {
             let up = moved > 0
-            HStack(spacing: 4) {
-                Image(systemName: up ? "arrow.up" : "arrow.down")
-                Text("\(MoneyFormat.string(abs(moved), currency: currency))\(detail)")
-            }
-            .font(.subheadline)
-            .numericFont()
-            .foregroundStyle(up == goodWhenUp ? Color.green : Color.red)
+            DeltaChip(text: "\(MoneyFormat.string(abs(moved), currency: currency))\(detail)", systemImage: up ? "arrow.up" : "arrow.down", tone: up == goodWhenUp ? .good : .bad)
         }
     }
 

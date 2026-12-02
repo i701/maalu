@@ -18,7 +18,7 @@ struct MonthSummarySection: View {
                         .foregroundStyle(totals.kept < 0 ? Color.red : Color.primary)
                 }
                 if let change = SpendingChange(current: totals.expenseValue, previous: previous?.expenseValue, against: against) {
-                    SpendingChangeChip(change: change)
+                    DeltaChip(text: change.text, systemImage: change.symbol, tone: change.tone)
                 }
                 IncomeSpendBar(income: totals.incomeValue, spent: totals.expenseValue)
                 HStack(alignment: .top) {

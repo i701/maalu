@@ -23,5 +23,5 @@ struct SpendingChange {
     }
 
     /// Spending less is good news.
-    var isGood: Bool { percent <= 0 }
+    var tone: DeltaTone { percent == 0 ? .neutral : percent < 0 ? .good : .bad }
 }

@@ -10,12 +10,12 @@ struct SpendingChangeTests {
 
     @Test func spendingUpIsBadAndDownIsGood() throws {
         let up = try #require(SpendingChange(current: 150, previous: 100))
-        #expect(up.percent == 50 && !up.isGood && up.symbol == "arrow.up.right")
+        #expect(up.percent == 50 && up.tone == .bad && up.symbol == "arrow.up.right")
         #expect(up.text == "Up 50% on last month")
         let down = try #require(SpendingChange(current: 75, previous: 100))
-        #expect(down.percent == -25 && down.isGood && down.symbol == "arrow.down.right")
+        #expect(down.percent == -25 && down.tone == .good && down.symbol == "arrow.down.right")
         #expect(down.text == "Down 25% on last month")
         let same = try #require(SpendingChange(current: 100, previous: 100))
-        #expect(same.isGood && same.text == "Same as last month")
+        #expect(same.tone == .neutral && same.text == "Same as last month")
     }
 }

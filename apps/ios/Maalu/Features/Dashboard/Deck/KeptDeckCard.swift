@@ -17,7 +17,7 @@ struct KeptDeckCard: View {
                         .opacity(0.8)
                     Spacer()
                     if let change = SpendingChange(current: totals.expenseValue, previous: previous?.expenseValue, against: against) {
-                        DeckPill(title: change.text, systemImage: change.symbol)
+                        DeltaChip(text: change.text, systemImage: change.symbol, tone: change.tone)
                     }
                 }
                 MoneyText(totals.kept, currency: totals.currency)
