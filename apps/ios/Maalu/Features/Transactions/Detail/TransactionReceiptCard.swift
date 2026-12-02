@@ -3,6 +3,7 @@ import SwiftUI
 /// The transaction as a paper receipt: its amount centred on top, a dashed tear line, then what it is made of, with a torn bottom edge.
 struct TransactionReceiptCard: View {
     let transaction: Transaction
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         VStack(spacing: 16) {
@@ -41,7 +42,12 @@ struct TransactionReceiptCard: View {
         .padding(.top, Spacing.card + 4)
         .padding(.bottom, Spacing.card + 12)
         .frame(maxWidth: .infinity)
-        .background(Color(.secondarySystemGroupedBackground), in: ReceiptShape())
+        .background {
+            // the paper is only the sheet behind the text, so the text itself is not roughened
+            ReceiptShape()
+                .fill(Color(.secondarySystemGroupedBackground))
+                .colorEffect(ShaderLibrary.paper(.float(scheme == .dark ? 0 : 1), .float(scheme == .dark ? 0.7 : 1)))
+        }
         .shadow(color: .black.opacity(0.05), radius: 24, y: 12)
     }
 }
