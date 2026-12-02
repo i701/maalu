@@ -11,7 +11,7 @@ struct GoalsSection: View {
             }
             ForEach(goals) { goal in
                 CardLink(value: BudgetRoute.goal(goal.id)) {
-                    GoalRow(goal: goal)
+                    GoalListRow(goal: goal)
                 }
             }
         } header: {

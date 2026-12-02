@@ -11,10 +11,10 @@ struct BudgetView: View {
             ScrollView {
                 LazyVStack(spacing: 24) {
                     if let budget = model.budget {
-                        let attention = BudgetAttention(lines: budget.lines)
-                        if !attention.isEmpty { WarningBanner(message: attention.message) }
-                        BudgetSummarySection(budget: budget, kinds: model.kindTotals)
-                        BudgetLinesSection(budget: budget)
+                        if !budget.isEmpty {
+                            BudgetHeroCard(budget: budget, attention: BudgetAttention(items: (budget.lines.map(BudgetListItem.init) + budget.fixedLinesInPeriod.map(BudgetListItem.init))), kinds: model.kindTotals)
+                        }
+                        BudgetLimitsSection(budget: budget)
                     }
                     GoalsSection(goals: model.goals)
                 }

@@ -8,6 +8,9 @@ struct BudgetKindTotal: Identifiable {
 
     var id: String { kind ?? "other" }
 
+    /// How much of what these limits allow has been spent, 0 to beyond 1.
+    var share: Double { limit > 0 ? NSDecimalNumber(decimal: spent / limit).doubleValue : 0 }
+
     var title: LocalizedStringResource {
         switch kind {
         case "need": "Needs"
