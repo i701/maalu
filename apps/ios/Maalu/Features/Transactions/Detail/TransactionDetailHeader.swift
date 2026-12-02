@@ -1,17 +1,17 @@
 import SwiftUI
 
-/// The top of the detail sheet: its category, its title, the amount big and in colour, when it was, a few labels, and the main actions as pills.
-struct TransactionDetailHeader<Quick: View>: View {
+/// The top of a receipt, centred: its category, its title, the amount big and in colour, when it was, and a few labels.
+struct TransactionDetailHeader: View {
     let transaction: Transaction
-    @ViewBuilder let quickActions: Quick
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(spacing: 8) {
             TransactionCategoryLabel(text: transaction.rowTag, tint: transaction.tint)
             Text(transaction.rowTitle)
-                .font(.title3.weight(.semibold))
+                .font(.headline)
+                .multilineTextAlignment(.center)
             TransactionAmount(transaction: transaction)
-                .font(.largeTitle)
+                .font(.largeTitle.weight(.semibold))
             if let when {
                 Text(when)
                     .font(.subheadline)
@@ -26,10 +26,8 @@ struct TransactionDetailHeader<Quick: View>: View {
                     }
                 }
             }
-            HStack(spacing: 8) { quickActions }
-                .padding(.vertical, 16)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
     }
 
     private var hasLabels: Bool {
