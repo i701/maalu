@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A layered shadow: a hairline ring, then one soft shadow per level, each twice as far down and as blurred as the one before, and pulled in
+/// A layered shadow: a hairline ring, then one soft shadow per level, each twice as far down and as blurred as the one before (the blur is twice the offset, CSS-wise), and pulled in
 /// by half its offset (the CSS "negative spread"), so the shadow gathers under the card instead of spilling round it. Level 0 is the ring
 /// alone, 3 a card, 5 a popover. Draw it behind a card that already has its own fill.
 struct Elevation: ViewModifier {
@@ -38,7 +38,7 @@ struct Elevation: ViewModifier {
                         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                             .inset(by: offset / 2)
                             .fill(Color.white)
-                            .shadow(color: drop.opacity(strength), radius: offset / 2, y: offset)
+                            .shadow(color: drop.opacity(strength), radius: offset, y: offset)
                     }
                 }
             }
