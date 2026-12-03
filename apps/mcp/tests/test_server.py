@@ -443,6 +443,21 @@ async def test_a_change_to_a_waiting_request_sends_only_what_changes():
     assert json.loads(seen[0].content) == {"amount": "20"}
 
 
+async def test_a_change_to_another_account_takes_its_currency():
+    seen: list[httpx.Request] = []
+
+    def handler(request):
+        seen.append(request)
+        if request.url.path.endswith(f"/accounts/{OTHER}"):
+            return httpx.Response(200, json={"id": OTHER, "currency": "USD"})
+        return httpx.Response(202, json={"id": OTHER, "status": "pending"})
+
+    change = {"request_id": ID, "account_id": OTHER, "exchange_rate": "15.42"}
+    async with Client(server_with(["transactions:write", "accounts:read"], handler)) as client:
+        assert not (await client.call_tool("change_my_request", change)).is_error
+    assert json.loads(seen[-1].content)["currency"] == "USD"
+
+
 async def test_a_page_is_capped_and_carries_the_total():
     def handler(request):
         assert request.url.params["limit"] == "100"

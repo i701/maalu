@@ -376,6 +376,27 @@ async def test_only_the_key_that_asked_changes_it_and_only_while_it_waits(
     assert (await client.patch(path, json={"amount": "20"}, headers=key)).status_code == 409
 
 
+async def test_a_change_from_rate_to_base_amount_on_posting_replaces_the_rate(
+    client: AsyncClient, auth
+):
+    bill = {
+        **TX,
+        "currency": "USD",
+        "exchange_rate": "15.42",
+        "transaction_date": "2099-01-02",
+        "planned": True,
+    }
+    made = (await client.post("/api/v1/transactions", json=bill, headers=auth)).json()
+    key = await key_for(client, auth)
+    post = f"/api/v1/transactions/{made['id']}/post"
+    held = (await client.post(post, json={"exchange_rate": "15.5"}, headers=key)).json()
+    res = await client.patch(
+        f"/api/v1/approvals/mine/{held['id']}", json={"base_amount": "200"}, headers=key
+    )
+    assert res.status_code == 202, res.text
+    assert res.json()["preview"]["base_amount"] == "200.0000"
+
+
 async def test_the_list_pages_like_every_other_list(client: AsyncClient, auth):
     key = await key_for(client, auth)
     for _ in range(3):

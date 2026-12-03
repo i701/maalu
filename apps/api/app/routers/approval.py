@@ -1,6 +1,7 @@
 import json
 import uuid
 from typing import Annotated, Any
+from urllib.parse import urlsplit
 
 import httpx
 from fastapi import APIRouter, Body, HTTPException, Query, Request, Response, status
@@ -114,10 +115,18 @@ async def change_mine(
             "Only a request that sent JSON fields can be changed: ask again instead",
         )
     try:
-        await service.set_aside(principal.user.id, approval_id)
+        aside = await service.set_aside(principal.user.id, approval_id)
     except ApprovalDecidedError:
         raise _409 from None
-    body = json.dumps({**sent, **data}).encode()
+    # what it sends now: the person may have edited it since it was read above
+    current = json.loads(aside.body)
+    if urlsplit(old.path).path.endswith("/post"):
+        # posting a planned one is priced by its rate or by its base amount, never both
+        # (`PostPlanned`): the one given replaces the other
+        for given, other in (("exchange_rate", "base_amount"), ("base_amount", "exchange_rate")):
+            if given in data:
+                current.pop(other, None)
+    body = json.dumps({**current, **data}).encode()
     try:
         asked = await _send(request, old.method, old.path, body, "application/json")
     except Exception:

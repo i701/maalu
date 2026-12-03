@@ -584,7 +584,12 @@ def build_server(
         answered, or `list_my_requests`): only the fields given change, the rest stay as you sent
         them, and only fields that request takes. It is asked again as a new request, a new id,
         for the user to approve, and the old one is set aside (`replaced`), so the user approves
-        only a version they could see. Use it instead of asking a second time."""
+        only a version they could see. Use it instead of asking a second time. Moved to another
+        account, it takes that account's `currency` (filled in for a key that may read accounts);
+        give `exchange_rate` too when that is not the base currency."""
+        if account_id and currency is None and "accounts:read" in scopes:
+            # what it sent may name the old account's currency, which the new one would refuse
+            currency = (await get(f"/accounts/{account_id}"))["currency"]
         return await send(
             "PATCH",
             f"/approvals/mine/{request_id}",
