@@ -29,7 +29,7 @@ from app.models import (
     TransactionTemplate,
     Vendor,
 )
-from app.services.notification import data_changed
+from app.services.notification import NotificationService, data_changed
 
 
 class ApprovalNotFoundError(Exception):
@@ -170,6 +170,7 @@ class ApprovalService:
             raise ApprovalNotFoundError
         if moved.rowcount == 0:
             raise ApprovalDecidedError
+        await NotificationService(self.db).drop_approval_notices(user_id, [approval_id])
         return approval
 
     async def claim(self, user_id: uuid.UUID, approval_id: uuid.UUID) -> Approval:
@@ -186,6 +187,7 @@ class ApprovalService:
         approval.status = ApprovalStatus.PENDING
         approval.decided_at = None
         await self.db.commit()
+        data_changed(approval.user_id)  # its notice was taken away: make it again
 
     async def reject(self, user_id: uuid.UUID, approval_id: uuid.UUID) -> Approval:
         return await self._decide(user_id, approval_id, ApprovalStatus.REJECTED)

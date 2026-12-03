@@ -8,8 +8,9 @@ from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import api_scopes
-from app.models import ApiKey, User
+from app.models import ApiKey, Approval, User
 from app.security import hash_session_token
+from app.services.notification import NotificationService
 
 KEY_PREFIX = "mlk_"
 MAX_KEYS_PER_USER = 20
@@ -146,6 +147,8 @@ class ApiKeyService:
         return secret
 
     async def delete(self, user_id: uuid.UUID, key_id: uuid.UUID) -> None:
+        asked = await self.db.scalars(select(Approval.id).where(Approval.api_key_id == key_id))
+        await NotificationService(self.db).drop_approval_notices(user_id, asked.all())
         result = await self.db.execute(
             delete(ApiKey).where(ApiKey.id == key_id, ApiKey.user_id == user_id)
         )

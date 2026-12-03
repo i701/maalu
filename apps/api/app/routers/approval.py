@@ -46,10 +46,14 @@ async def approve(
     if approval.content_type:
         headers["Content-Type"] = approval.content_type
     transport = httpx.ASGITransport(app=request.app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://maalu") as client:
-        made = await client.request(
-            approval.method, approval.path, content=approval.body, headers=headers
-        )
+    try:
+        async with httpx.AsyncClient(transport=transport, base_url="http://maalu") as client:
+            made = await client.request(
+                approval.method, approval.path, content=approval.body, headers=headers
+            )
+    except Exception:
+        await service.reopen(approval)  # the route crashed and made nothing: it waits again
+        raise
     if not made.is_success:
         await service.reopen(approval)
         try:
