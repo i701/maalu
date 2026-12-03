@@ -249,7 +249,6 @@ async def get_principal(
             content_type=request.headers.get("content-type"),
             body=await request.body(),
         )
-        await db.commit()  # the exception below would roll it back
         raise HeldForApproval(approval)
     signed_in = await sessions.authenticate(token)
     if signed_in is None:

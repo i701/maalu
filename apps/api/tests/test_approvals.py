@@ -5,8 +5,10 @@ import uuid
 import pytest
 from app.models import Approval, Notification
 from app.services import TransactionService
+from app.services import approval as approval_service
 from httpx import AsyncClient
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.conftest import Signup
 
@@ -212,3 +214,35 @@ async def test_a_notice_a_racing_look_made_after_the_decision_goes_at_the_next_l
         )
         await db.commit()
     assert not await told(client, auth)
+
+
+async def test_the_notifications_hear_of_a_change_only_once_it_is_committed(
+    client: AsyncClient, auth, monkeypatch
+):
+    """Told before the commit, a look starting in between reads the old data and notes itself
+    done, so the next reads skip looking for minutes."""
+    order: list[str] = []
+    commit = AsyncSession.commit
+
+    async def counted_commit(self):
+        order.append("commit")
+        await commit(self)
+
+    monkeypatch.setattr(AsyncSession, "commit", counted_commit)
+    monkeypatch.setattr(approval_service, "data_changed", lambda _user_id: order.append("told"))
+    key = await key_for(client, auth)
+    steps = [
+        ("hold", "/api/v1/transactions", key),
+        ("approve", "/api/v1/approvals/{id}/approve", auth),
+        ("hold", "/api/v1/transactions", key),
+        ("reject", "/api/v1/approvals/{id}/reject", auth),
+    ]
+    held = None
+    for name, path, headers in steps:
+        order.clear()
+        if name == "hold":
+            held = (await client.post(path, json=TX, headers=headers)).json()
+        else:
+            await client.post(path.format(id=held["id"]), headers=headers)
+        assert "told" in order, name
+        assert "commit" in order[: order.index("told")], (name, order)

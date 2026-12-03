@@ -265,7 +265,8 @@ class NotificationService:
         )
         waiting = (await self.db.scalars(stmt)).all()
         # a notice for one no longer waiting goes: a look running while it was decided can have
-        # made it again after the decision took it away (the decision makes the next look run)
+        # made it again after the decision took it away (the decision, once committed, makes the
+        # next look run)
         await self.db.execute(
             delete(Notification).where(
                 Notification.user_id == user.id,

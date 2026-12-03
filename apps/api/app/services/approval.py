@@ -157,9 +157,14 @@ class ApprovalService:
             body=body or None,
         )
         self.db.add(approval)
-        await self.db.flush()
-        data_changed(user_id)  # so the notification shows at the next look
+        await self._commit(user_id)  # kept: the request goes on to fail with HeldForApproval
         return approval
+
+    async def _commit(self, user_id: uuid.UUID) -> None:
+        """Commits, then tells the notifications the data changed. Told before the commit, a look
+        starting in between would read the old data and note itself done for minutes."""
+        await self.db.commit()
+        data_changed(user_id)
 
     def _pending(self, user_id: uuid.UUID):
         return (Approval.user_id == user_id, Approval.status == ApprovalStatus.PENDING)
@@ -193,14 +198,13 @@ class ApprovalService:
         if moved.rowcount == 0:
             raise ApprovalDecidedError
         await NotificationService(self.db).drop_approval_notices(user_id, [approval_id])
-        data_changed(user_id)
         return approval
 
     async def claim(self, user_id: uuid.UUID, approval_id: uuid.UUID) -> Approval:
         """Marks it approved and commits before it is sent again, so a second approve that comes in
         meanwhile is refused instead of making it twice."""
         approval = await self._decide(user_id, approval_id, ApprovalStatus.APPROVED)
-        await self.db.commit()
+        await self._commit(user_id)
         return approval
 
     async def reopen(self, approval: Approval) -> None:
@@ -209,11 +213,12 @@ class ApprovalService:
         request is about to fail with the reason."""
         approval.status = ApprovalStatus.PENDING
         approval.decided_at = None
-        await self.db.commit()
-        data_changed(approval.user_id)  # its notice was taken away: make it again
+        await self._commit(approval.user_id)  # its notice was taken away: the next look remakes it
 
     async def reject(self, user_id: uuid.UUID, approval_id: uuid.UUID) -> Approval:
-        return await self._decide(user_id, approval_id, ApprovalStatus.REJECTED)
+        approval = await self._decide(user_id, approval_id, ApprovalStatus.REJECTED)
+        await self._commit(user_id)
+        return approval
 
 
 class HeldForApproval(Exception):  # noqa: N818 - not an error: the key's change waits
