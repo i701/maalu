@@ -298,7 +298,7 @@
           "apps/web/src/routes/_protected/pending.tsx",
           "apps/web/src/components/pending/ApprovalCard.tsx"
         ],
-        "note": "Edit (the transaction form on a waiting new transaction) is on the web only so far."
+        "note": "Edit (the transaction form on a waiting new transaction) is on the web and iOS."
       },
       "android": {
         "status": "done",
@@ -310,7 +310,8 @@
         "status": "done",
         "evidence": [
           "apps/ios/Maalu/Features/Pending/PendingView.swift",
-          "apps/ios/Maalu/Features/Pending/PendingApprovalSection.swift"
+          "apps/ios/Maalu/Features/Pending/PendingApprovalSection.swift",
+          "apps/ios/Maalu/Features/Pending/ApprovalReceipt.swift"
         ]
       },
       "routes": [

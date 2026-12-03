@@ -20,10 +20,7 @@ enum DeviceName {
 
     /// "5 minutes ago"; a time that cannot be read is shown as it came.
     static func ago(_ iso: String, now: Date = .now) -> String {
-        let plain = ISO8601DateFormatter()
-        let fractional = ISO8601DateFormatter()
-        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        guard let date = fractional.date(from: iso) ?? plain.date(from: iso) else { return iso }
+        guard let date = ISODate.instant(iso) else { return iso }
         if now.timeIntervalSince(date) < 60 { return "just now" }
         return date.formatted(.relative(presentation: .named, unitsStyle: .wide).locale(Locale(identifier: "en")))
     }

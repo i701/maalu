@@ -22,6 +22,7 @@ final class TransactionFormModel {
     /// Set when the transaction was created but some of its files or links were not.
     private(set) var filesPendingFor: String?
     private let original: Transaction?
+    private let revision: Approval?
     /// Whether the person has set "Planned" themselves, which a change of date then never overrides.
     private var plannedTouched: Bool
     private var suggestedMethod = PaymentMethod.other
@@ -35,11 +36,15 @@ final class TransactionFormModel {
     private var defaultAccountId: String?
 
     /// `seed` is a new transaction already filled in, such as a card repayment.
-    init(editing transaction: Transaction? = nil, duplicating copy: Transaction? = nil, startingFrom template: TransactionTemplate? = nil, seed: TransactionDraft? = nil) {
+    init(editing transaction: Transaction? = nil, duplicating copy: Transaction? = nil, startingFrom template: TransactionTemplate? = nil, seed: TransactionDraft? = nil, revising approval: Approval? = nil) {
         original = transaction
-        plannedTouched = transaction != nil
-        rateTouched = transaction != nil
-        if let transaction {
+        revision = approval
+        // a saved transaction's choices and a request's are kept as they are
+        plannedTouched = transaction != nil || approval != nil
+        rateTouched = transaction != nil || approval != nil
+        if let preview = approval?.preview {
+            draft = TransactionDraft(editing: preview)
+        } else if let transaction {
             draft = TransactionDraft(editing: transaction)
         } else if let copy {
             draft = TransactionDraft(duplicating: copy)
@@ -53,6 +58,10 @@ final class TransactionFormModel {
     }
 
     var isEditing: Bool { original != nil }
+    /// Changing what an API key asked for: saving rewrites the request and makes nothing.
+    var isRevising: Bool { revision != nil }
+    /// A transaction being entered, which can take a template, files and a next one.
+    var isNewEntry: Bool { !isEditing && !isRevising }
 
     /// The Planned switch: setting it marks it as the person's own choice, so a later change of date leaves it alone.
     var isPlanned: Bool {
@@ -126,10 +135,14 @@ final class TransactionFormModel {
         set { draft.time = newValue }
     }
     var toAccount: Account? { accounts.first { $0.id == draft.toAccountID } }
-    var problem: LocalizedStringResource? { draft.problem(accounts: accounts, baseCurrency: baseCurrency) }
+    var problem: LocalizedStringResource? {
+        // an account that is not in the list would be left out of what is sent, and the request would quietly lose it
+        if isRevising, baseCurrency.isEmpty || (draft.accountID != nil && account == nil) { return "The account this asked for is not available. Choose another." }
+        return draft.problem(accounts: accounts, baseCurrency: baseCurrency)
+    }
 
-    /// The chosen account's currency, which the amount is in.
-    var currency: String { accounts.first { $0.id == draft.accountID }?.currency ?? baseCurrency }
+    /// The chosen account's currency, which the amount is in; a request with no account keeps its own.
+    var currency: String { account?.currency ?? revision?.preview?.currency ?? baseCurrency }
     var canSave: Bool { !isLoading && !isSaving && problem == nil }
 
     var needsRate: Bool {
@@ -168,7 +181,7 @@ final class TransactionFormModel {
         if case .ok(let list, _) = templates { self.templates = list }
         if case .ok(let list, _) = tags { self.tags = list.map(\.name) }
         if case .ok(let list, _) = cards { self.cards = list }
-        if !isEditing { settleAccount(preferring: defaultAccountId) }
+        if isNewEntry { settleAccount(preferring: defaultAccountId) }
         await refreshMarketRate()
     }
 
@@ -231,6 +244,7 @@ final class TransactionFormModel {
         defer { isSaving = false }
         // a transaction already made whose files did not all go up: only the files are sent again
         if let savedID = filesPendingFor { return await uploadPending(to: savedID, using: api) }
+        if let revision { return await revise(revision, using: api) }
         let request = draft.request(accounts: accounts, baseCurrency: baseCurrency, editing: original)
         let result: ApiResult<Transaction>
         if let original {
@@ -245,6 +259,28 @@ final class TransactionFormModel {
         case .ok(let saved, _):
             return pending.isEmpty && pendingLinks.isEmpty ? true : await uploadPending(to: saved.id, using: api)
         }
+    }
+
+    /// What an edited request is to send: a new transaction as the form has it, with what the form has no field for kept from the request.
+    func revisedRequest() -> TransactionRequest {
+        var request = draft.request(accounts: accounts, baseCurrency: baseCurrency, editing: nil)
+        guard let preview = revision?.preview else { return request }
+        if request.type == .expense { request.subscriptionId = preview.subscription?.id }
+        if request.type != .transfer, draft.accountID == nil, preview.currency != baseCurrency {
+            request.currency = preview.currency
+            request.exchangeRate = preview.exchangeRate
+        }
+        return request
+    }
+
+    /// The server tries the new version and keeps it only if it would work; it still waits to be approved.
+    private func revise(_ approval: Approval, using api: Api) async -> Bool {
+        let result: ApiResult<Approval> = await api.patchJSON("approvals/\(approval.id)", body: revisedRequest())
+        if case .failed(_, let message) = result {
+            errorMessage = message
+            return false
+        }
+        return true
     }
 
     /// Returns a message when the file cannot be added.

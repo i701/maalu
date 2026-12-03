@@ -1,29 +1,40 @@
 import SwiftUI
 
-/// A change an API key asked for: which key and when, every field it sent, and the two ways to answer.
+/// The changes API keys asked for, one ticket after another, each under a line saying when it was asked.
 struct PendingApprovalSection: View {
-    let approval: Approval
+    let approvals: [Approval]
     let isBusy: Bool
-    let onApprove: () -> Void
-    let onReject: () -> Void
+    let onApprove: (Approval) -> Void
+    let onReject: (Approval) -> Void
+    let onEdit: (Approval) -> Void
 
     var body: some View {
         Section {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(approval.title).fontWeight(.name)
-                Text("Asked by \(approval.keyName) · \(DeviceName.ago(approval.createdAt))")
-                    .font(.app(.subheadline))
-                    .foregroundStyle(.secondary)
+            ForEach(approvals) { approval in
+                VStack(spacing: 12) {
+                    ApprovalDivider(title: ApprovalText.askedAt(approval.createdAt))
+                    ApprovalReceipt(approval: approval)
+                    Text("Nothing changes until you approve it.")
+                        .sectionFootnote()
+                    ApprovalButtons(
+                        isBusy: isBusy,
+                        onApprove: { onApprove(approval) },
+                        onReject: { onReject(approval) },
+                        onEdit: approval.isEditable ? { onEdit(approval) } : nil
+                    )
+                    .padding(.vertical, 4)
+                }
             }
-            ForEach(approval.details) { detail in
-                LabeledContent(detail.label, value: detail.value)
-            }
-            Button("Approve", systemImage: "checkmark.circle", action: onApprove)
-                .disabled(isBusy)
-            Button("Reject", systemImage: "xmark.circle", role: .destructive, action: onReject)
-                .disabled(isBusy)
-        } footer: {
-            Text("Nothing changes until you approve it.")
         }
+        // full width with its own insets, as the transaction's receipt, so the pills' glass shadow is not cut
+        .listSectionMargins(.horizontal, 0)
+        .listRowInsets(EdgeInsets(top: 8, leading: Spacing.row, bottom: 8, trailing: Spacing.row))
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
     }
+}
+
+private extension Spacing {
+    /// The receipt row's side inset, as on the transaction's detail.
+    static let row: CGFloat = 20
 }

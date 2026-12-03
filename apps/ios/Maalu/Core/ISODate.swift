@@ -13,4 +13,10 @@ enum ISODate {
     static func date(_ string: String) -> Date? {
         try? Date(string, strategy: style)
     }
+
+    /// A moment (`2026-12-04T01:00:00.123Z`), with or without fractions of a second.
+    static func instant(_ string: String) -> Date? {
+        (try? Date(string, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)))
+            ?? (try? Date(string, strategy: Date.ISO8601FormatStyle()))
+    }
 }
