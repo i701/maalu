@@ -6,7 +6,7 @@ struct TransactionItemsList: View {
     let currency: String
 
     var body: some View {
-        Section("Items") {
+        Section {
             ForEach(items) { item in
                 AmountRow {
                     VStack(alignment: .leading, spacing: 2) {
@@ -19,6 +19,8 @@ struct TransactionItemsList: View {
                     MoneyText(item.amount, currency: currency)
                 }
             }
+        } header: {
+            Text("Items").sectionHeading()
         }
     }
 

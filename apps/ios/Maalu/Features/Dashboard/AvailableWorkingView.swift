@@ -43,6 +43,7 @@ struct AvailableWorkingView: View {
             }
             Section {
                 Text("Planned income is not counted until it arrives.")
+                    .font(.app(.footnote))
                     .foregroundStyle(.secondary)
             }
         }

@@ -6,7 +6,7 @@ struct TransactionLocationMap: View {
     @State private var isFullScreen = false
 
     var body: some View {
-        Section("Location") {
+        Section {
             LocationPreviewMap(location: location, isInteractive: false, isFullScreen: $isFullScreen)
                 .frame(height: 180)
                 .listRowInsets(EdgeInsets())
@@ -16,6 +16,8 @@ struct TransactionLocationMap: View {
                         .ignoresSafeArea(edges: .bottom)
                 }
             LabeledContent(location.place.isEmpty ? "Coordinates" : location.place, value: location.coordinates)
+        } header: {
+            Text("Location").sectionHeading()
         }
     }
 }

@@ -32,6 +32,7 @@ struct DashboardArrangeView: View {
                     .onMove { order.move(fromOffsets: $0, toOffset: $1) }
                 } footer: {
                     Text("Drag the handles to put the cards in the order you like, and switch off the ones you do not want. Both are kept on this device.")
+                        .sectionFootnote()
                 }
                 Section {
                     Button("Reset order and show every card", role: .destructive, action: reset)

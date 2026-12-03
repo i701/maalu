@@ -41,12 +41,12 @@ struct TransactionFilesSection: View {
                 }
             }
         } header: {
-            Text("Receipts and links")
+            Text("Receipts and links").sectionHeading()
         } footer: {
             if let message = model.errorMessage {
-                Text(message).foregroundStyle(.red)
+                Text(message).foregroundStyle(.red).sectionFootnote()
             } else if model.attachments.isEmpty && model.links.isEmpty {
-                Text(canAdd ? "Photos or PDFs, up to 10 MB each, and web links." : "None.")
+                Text(canAdd ? "Photos or PDFs, up to 10 MB each, and web links." : "None.").sectionFootnote()
             }
         }
         .disabled(model.isBusy)
