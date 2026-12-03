@@ -10,7 +10,7 @@ import { RouterLink } from "#/components/RouterLinks";
 import SalarySplitHost from "#/components/SalarySplitHost";
 import TransactionForm from "#/components/TransactionForm";
 import type { FormLists } from "#/components/account/AccountTransactionList";
-import { seedFromTransaction } from "#/components/transaction-form/request";
+import { seedFromRequest } from "#/components/transaction-form/request";
 import { useNotify } from "#/components/Notify";
 import { splitLines, splitRequest } from "#/lib/salary";
 import { unwrap } from "#/lib/unwrap";
@@ -36,7 +36,7 @@ function PendingPage() {
 	const { approvals, tasks } = Route.useLoaderData();
 	const { user } = Route.useRouteContext();
 	const waiting = approvals.length + tasks.length;
-	const { run, pending, error } = useAction();
+	const { run, pending, error, setError } = useAction();
 	const notify = useNotify();
 	const [reviewing, setReviewing] = useState<string | null>(null);
 	// the request being edited, with what the form needs (fetched only when Edit is pressed)
@@ -60,7 +60,9 @@ function PendingPage() {
 	async function edit(approval: Approval) {
 		setOpening(true);
 		try {
-			setEditing({ approval, lists: await loadFormLists(user.base_currency) });
+			const lists = await loadFormLists(user.base_currency);
+			if (lists.ok) setEditing({ approval, lists: lists.data });
+			else setError(lists.error);
 		} finally {
 			setOpening(false);
 		}
@@ -134,7 +136,7 @@ function PendingPage() {
 			<SalarySplitHost id={reviewing} onClose={() => setReviewing(null)} />
 			{editing?.approval.preview && (
 				<TransactionForm
-					seed={seedFromTransaction(editing.approval.preview)}
+					seed={seedFromRequest(editing.approval.preview)}
 					{...editing.lists}
 					revise={(body) => reviseApprovalFn({ data: { id: editing.approval.id, body } })}
 					onClose={() => setEditing(null)}

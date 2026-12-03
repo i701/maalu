@@ -33,9 +33,13 @@ export function approvalHeadline(approval: Approval): string {
 }
 
 /** Whether the request can be opened in the transaction form and changed before it is approved:
- * a new transaction, which the form can draw. */
+ * a new transaction, which the form can draw. Not a refund: the form has no place for what it
+ * refunds, so saving it would make plain income. */
 export const isEditable = (approval: Approval) =>
-	approval.preview != null && approval.method === "POST" && approval.title === "Create transaction";
+	approval.preview != null &&
+	approval.preview.refund_of == null &&
+	approval.method === "POST" &&
+	approval.title === "Create transaction";
 
 /** Whether approving would also make a category, vendor or tag of this name. */
 export const isNew = (

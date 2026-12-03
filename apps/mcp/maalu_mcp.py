@@ -320,17 +320,19 @@ def build_server(
         *,
         confirmed: Annotated[ElicitationResult[BaseModel], Resolve(ask_first)],
     ) -> Any:
-        """Asks to record a transaction; it waits for the user's approval in Maalu, and the
-        answer is the waiting request. `amount` is positive; `transaction_type` gives the
-        direction. Income and expense need `category` (by name, found or created) and
-        `payment_method`, or a `card_id` for an expense paid by card. A transfer needs
-        `account_id` (from) and `to_account_id` (to), and `to_amount` when their currencies
-        differ. `vendor_name` is found or created. `currency` defaults to the base currency;
-        another needs `exchange_rate` (base-currency units per 1 unit). `planned=true` records
-        something still to come. Use ids from `list_accounts`. With no account and no card, an
-        income or expense goes in the user's default account with the payment method it suggests
-        (`transaction_defaults`), as Maalu's form starts one; where the user's app can show a
-        form, Maalu first asks the user to confirm or change them."""
+        """Asks to record a transaction; it waits for the user's approval in Maalu, and the answer
+        is the waiting request. `amount` is positive; `transaction_type` gives the direction. Income
+        and expense need `category` (by name, found or created) and `payment_method`, or a `card_id`
+        for an expense paid by card. A transfer needs `account_id` (from) and `to_account_id` (to),
+        and `to_amount` when their currencies differ. `vendor_name` is found or created. In an
+        account (the default one too) it is in the account's currency, and `currency` may only
+        repeat it; with none it defaults to the base currency. A currency other than the base one
+        needs `exchange_rate` (base-currency units per 1 unit): `transaction_defaults` gives the
+        default account's. `planned=true` records something still to come. Use ids from
+        `list_accounts`. With no account and no card, an income or expense goes in the user's
+        default account with the payment method it suggests (`transaction_defaults`), as Maalu's
+        form starts one; where the user's app can show a form, Maalu first asks the user to confirm
+        or change them."""
         if isinstance(confirmed, DeclinedElicitation):
             raise ToolError("Not sent: the user wants to change something. Ask what.")
         if isinstance(confirmed, CancelledElicitation):
@@ -400,15 +402,21 @@ def build_server(
         transaction_id: uuid.UUID,
         transaction_date: date | None = None,
         amount: Decimal | None = None,
+        exchange_rate: Decimal | None = None,
+        base_amount: Decimal | None = None,
     ) -> Any:
         """Asks to mark a planned transaction (an upcoming bill or expected income) as having
         happened, so it counts from then on; it waits for the user's approval in Maalu. Leave out
-        the date or amount to keep the planned one."""
+        the date or amount to keep the planned one. In another currency, give the rate it was
+        really paid at (`exchange_rate`, base-currency units per 1 unit) or what it really cost
+        in the base currency (`base_amount`), not both; with neither the planned rate is kept."""
         return await send(
             "POST",
             f"/transactions/{transaction_id}/post",
             transaction_date=transaction_date,
             amount=amount,
+            exchange_rate=exchange_rate,
+            base_amount=base_amount,
         )
 
     @tool("reports:read")

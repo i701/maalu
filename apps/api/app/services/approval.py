@@ -62,7 +62,10 @@ class ChangeWatch:
 
     def _seen(self, session, _context) -> None:
         self._made += [row for row in session.new if row not in self._made]
-        self._changed += [row for row in session.dirty if row not in self._changed]
+        # a row made, then changed in a later flush, is still the one row it made
+        self._changed += [
+            r for r in session.dirty if r not in self._changed and r not in self._made
+        ]
 
     def stop(self) -> None:
         event.remove(self._session, "after_flush", self._listener)

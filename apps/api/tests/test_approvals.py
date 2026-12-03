@@ -3,6 +3,7 @@
 import uuid
 
 import pytest
+from app.main import create_app
 from app.models import Approval, Notification
 from app.services import TransactionService
 from app.services import approval as approval_service
@@ -401,6 +402,31 @@ async def test_a_key_cannot_edit_and_a_try_never_makes_anything(client: AsyncCli
     assert tried.status_code == 200, tried.text
     assert tried.headers["X-Maalu-Dry-Run"] == "done"
     assert tried.json()["preview"]["description"] == "Lunch"
+    assert (await client.get("/api/v1/transactions", headers=auth)).json() == []
+
+
+def test_the_schema_says_which_changes_a_key_gets_held():
+    paths = create_app().openapi()["paths"]
+    assert "202" in paths["/api/v1/transactions"]["post"]["responses"]
+    assert "202" in paths["/api/v1/transactions/{transaction_id}"]["patch"]["responses"]
+    # what a key may never do, or what changes nothing, is never held
+    assert "202" not in paths["/api/v1/approvals/{approval_id}/approve"]["post"]["responses"]
+    assert "202" not in paths["/api/v1/imports/preview"]["post"]["responses"]
+
+
+async def test_a_decision_cannot_be_only_tried(client: AsyncClient, auth):
+    key = await key_for(client, auth)
+    held = (await client.post("/api/v1/transactions", json=TX, headers=key)).json()
+    trying = {**auth, "X-Maalu-Dry-Run": "1"}
+    for method, path in [
+        ("POST", f"/api/v1/approvals/{held['id']}/approve"),
+        ("POST", f"/api/v1/approvals/{held['id']}/reject"),
+        ("PATCH", f"/api/v1/approvals/{held['id']}"),
+    ]:
+        res = await client.request(method, path, json=TX, headers=trying)
+        assert res.status_code == 400, (path, res.text)
+    # nothing was decided, nothing made
+    assert [a["status"] for a in await pending(client, auth)] == ["pending"]
     assert (await client.get("/api/v1/transactions", headers=auth)).json() == []
 
 

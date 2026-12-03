@@ -5,6 +5,7 @@ import type { TransactionTemplate } from "#/types/api";
 import {
 	buildTemplateRequest,
 	seedAfterSave,
+	seedFromRequest,
 	seedFromTemplate,
 	seedFromTransaction,
 	type State,
@@ -72,6 +73,24 @@ describe("seedFromTransaction", () => {
 		expect(seed.vendorName).toBe("Shell");
 		expect(seed.currency).toBe("USD");
 		expect(seed.tags).toEqual(["Trip"]);
+	});
+});
+
+describe("seedFromRequest", () => {
+	it("keeps a waiting request's date, time, planned state and rate", () => {
+		const t = makeTransaction({
+			transaction_date: "2027-01-05",
+			transaction_time: "08:30:00",
+			planned: true,
+			currency: "USD",
+			exchange_rate: "15.42000000",
+			account: null,
+		});
+		const start = initialValues({ seed: seedFromRequest(t), baseCurrency: "MVR" });
+		expect(start.transaction_date).toBe("2027-01-05");
+		expect(start.transaction_time).toBe("08:30");
+		expect(start.planned).toBe(true);
+		expect(start.exchange_rate).toBe("15.42");
 	});
 });
 

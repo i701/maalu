@@ -78,4 +78,18 @@ describe("isEditable", () => {
 		).toBe(false);
 		expect(isEditable(makeApproval({ preview: null }))).toBe(false);
 	});
+
+	it("does not offer Edit on a refund, which the form would save as plain income", () => {
+		const preview = makeTransaction({
+			type: "income",
+			refund_of: {
+				id: "t0",
+				amount: "40.0000",
+				currency: "MVR",
+				category: "Clothes",
+				transaction_date: "2026-11-01",
+			},
+		});
+		expect(isEditable(makeApproval({ preview }))).toBe(false);
+	});
 });

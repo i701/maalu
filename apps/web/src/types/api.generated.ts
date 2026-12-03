@@ -7063,6 +7063,15 @@ export interface operations {
                     "application/json": components["schemas"]["AccountResponse"];
                 };
             };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -7188,6 +7197,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Successful Response */
             204: {
                 headers: {
@@ -7230,6 +7248,15 @@ export interface operations {
                     "application/json": components["schemas"]["AccountResponse"];
                 };
             };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -7265,6 +7292,15 @@ export interface operations {
                     "application/json": components["schemas"]["TransactionResponse"];
                 };
             };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -7294,6 +7330,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccountResponse"];
+                };
+            };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
                 };
             };
             /** @description Validation Error */
@@ -7423,6 +7468,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccountResponse"];
+                };
+            };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
                 };
             };
             /** @description Validation Error */
@@ -8309,6 +8363,15 @@ export interface operations {
                     "application/json": components["schemas"]["BudgetResponse"];
                 };
             };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -8342,6 +8405,15 @@ export interface operations {
                     "application/json": components["schemas"]["BudgetResponse"];
                 };
             };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -8364,6 +8436,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Successful Response */
             204: {
                 headers: {
@@ -8404,6 +8485,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BudgetResponse"];
+                };
+            };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
                 };
             };
             /** @description Validation Error */
@@ -8470,6 +8560,15 @@ export interface operations {
                     "application/json": components["schemas"]["BudgetResponse"];
                 };
             };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -8499,6 +8598,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BudgetResponse"];
+                };
+            };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
                 };
             };
             /** @description Validation Error */
@@ -8565,6 +8673,15 @@ export interface operations {
                     "application/json": components["schemas"]["CardResponse"];
                 };
             };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -8618,6 +8735,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Successful Response */
             204: {
                 headers: {
@@ -8658,6 +8784,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CardResponse"];
+                };
+            };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
                 };
             };
             /** @description Validation Error */
@@ -8728,6 +8863,15 @@ export interface operations {
                     "application/json": components["schemas"]["CategoryResponse"];
                 };
             };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -8759,6 +8903,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CategoryKindResult"];
+                };
+            };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
                 };
             };
             /** @description Validation Error */
@@ -8814,6 +8967,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Successful Response */
             204: {
                 headers: {
@@ -8856,6 +9018,15 @@ export interface operations {
                     "application/json": components["schemas"]["CategoryResponse"];
                 };
             };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -8889,6 +9060,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CategoryResponse"];
+                };
+            };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
                 };
             };
             /** @description Validation Error */
@@ -9086,6 +9266,15 @@ export interface operations {
                     "application/json": components["schemas"]["GoalResponse"];
                 };
             };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -9142,6 +9331,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Successful Response */
             204: {
                 headers: {
@@ -9184,6 +9382,15 @@ export interface operations {
                     "application/json": components["schemas"]["GoalResponse"];
                 };
             };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -9219,6 +9426,15 @@ export interface operations {
                     "application/json": components["schemas"]["GoalResponse"];
                 };
             };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -9249,6 +9465,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GoalResponse"];
+                };
+            };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
                 };
             };
             /** @description Validation Error */
@@ -9319,6 +9544,15 @@ export interface operations {
                     "application/json": components["schemas"]["GroupResponse"];
                 };
             };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -9372,6 +9606,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Successful Response */
             204: {
                 headers: {
@@ -9414,6 +9657,15 @@ export interface operations {
                     "application/json": components["schemas"]["GroupResponse"];
                 };
             };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -9449,6 +9701,15 @@ export interface operations {
                     "application/json": components["schemas"]["GroupResponse"];
                 };
             };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -9482,6 +9743,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GroupRemoved"];
+                };
+            };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
                 };
             };
             /** @description Validation Error */
@@ -9550,6 +9820,15 @@ export interface operations {
                     "application/json": components["schemas"]["ImportResult"];
                 };
             };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -9615,6 +9894,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BulkResult"];
+                };
+            };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
                 };
             };
             /** @description Validation Error */
@@ -9741,6 +10029,15 @@ export interface operations {
                     "application/json": components["schemas"]["UnreadCount"];
                 };
             };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
         };
     };
     unread_count_api_v1_notifications_unread_count_get: {
@@ -9774,6 +10071,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Successful Response */
             204: {
                 headers: {
@@ -9810,6 +10116,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationResponse"];
+                };
+            };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10280,6 +10595,15 @@ export interface operations {
                     "application/json": components["schemas"]["SubscriptionResponse"];
                 };
             };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -10333,6 +10657,15 @@ export interface operations {
                     "application/json": components["schemas"]["SubscriptionResponse"];
                 };
             };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -10357,6 +10690,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Successful Response */
             204: {
                 headers: {
@@ -10397,6 +10739,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SubscriptionResponse"];
+                };
+            };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10472,6 +10823,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Successful Response */
             204: {
                 headers: {
@@ -10512,6 +10872,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SubscriptionResponse"];
+                };
+            };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10582,6 +10951,15 @@ export interface operations {
                     "application/json": components["schemas"]["TagResponse"];
                 };
             };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -10635,6 +11013,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Successful Response */
             204: {
                 headers: {
@@ -10677,6 +11064,15 @@ export interface operations {
                     "application/json": components["schemas"]["TagResponse"];
                 };
             };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -10710,6 +11106,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TagResponse"];
+                };
+            };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10778,6 +11183,15 @@ export interface operations {
                     "application/json": components["schemas"]["TemplateResponse"];
                 };
             };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -10831,6 +11245,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Successful Response */
             204: {
                 headers: {
@@ -10871,6 +11294,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TemplateResponse"];
+                };
+            };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10964,6 +11396,15 @@ export interface operations {
                     "application/json": components["schemas"]["TransactionResponse"];
                 };
             };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -10995,6 +11436,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BulkResult"];
+                };
+            };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
                 };
             };
             /** @description Validation Error */
@@ -11030,6 +11480,15 @@ export interface operations {
                     "application/json": components["schemas"]["BulkResult"];
                 };
             };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -11063,6 +11522,15 @@ export interface operations {
                     "application/json": components["schemas"]["BulkResult"];
                 };
             };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -11094,6 +11562,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BulkResult"];
+                };
+            };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
                 };
             };
             /** @description Validation Error */
@@ -11329,6 +11806,15 @@ export interface operations {
                     "application/json": components["schemas"]["TransactionResponse"];
                 };
             };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -11472,6 +11958,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Successful Response */
             204: {
                 headers: {
@@ -11585,6 +12080,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Successful Response */
             204: {
                 headers: {
@@ -11625,6 +12129,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TransactionResponse"];
+                };
+            };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
                 };
             };
             /** @description Validation Error */
@@ -11762,6 +12275,15 @@ export interface operations {
                     "application/json": components["schemas"]["LinkResponse"];
                 };
             };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -11784,6 +12306,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Successful Response */
             204: {
                 headers: {
@@ -11824,6 +12355,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TransactionResponse"];
+                };
+            };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
                 };
             };
             /** @description Validation Error */
@@ -11890,6 +12430,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TransactionResponse"];
+                };
+            };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
                 };
             };
             /** @description Validation Error */
@@ -12142,6 +12691,15 @@ export interface operations {
                     "application/json": components["schemas"]["VendorResponse"];
                 };
             };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -12195,6 +12753,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Successful Response */
             204: {
                 headers: {
@@ -12237,6 +12804,15 @@ export interface operations {
                     "application/json": components["schemas"]["VendorResponse"];
                 };
             };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -12270,6 +12846,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VendorResponse"];
+                };
+            };
+            /** @description Made with an API key: held until a person approves it in Maalu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
                 };
             };
             /** @description Validation Error */

@@ -106,9 +106,10 @@ export function initialValues({
 		vendor: seed?.vendorName ?? "",
 		tags: seed?.tags ?? [],
 		description: seed?.description ?? "",
-		transaction_date: transaction?.transaction_date ?? localToday(),
-		transaction_time: formatTime(transaction?.transaction_time ?? null) ?? "",
-		planned: transaction?.planned ?? false,
+		transaction_date: transaction?.transaction_date ?? seed?.transaction_date ?? localToday(),
+		transaction_time:
+			formatTime(transaction?.transaction_time ?? seed?.transaction_time ?? null) ?? "",
+		planned: transaction?.planned ?? seed?.planned ?? false,
 		subscription: seed?.subscription ?? null,
 		location: seed?.location ?? null,
 	};

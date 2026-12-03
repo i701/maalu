@@ -28,6 +28,7 @@ ARGS = {
     "to_amount": "3",
     "currency": "USD",
     "exchange_rate": "15.42",
+    "base_amount": "154.20",
     "tags": ["x"],
     "planned": True,
     "q": "x",

@@ -241,8 +241,13 @@ async def get_principal(
     # runs inside a savepoint, so a 422 or 409 comes back as usual, and is then undone: a key's is
     # kept for a person to approve, a try answers with what it would do. An error in the route
     # never gets past the yield.
-    trying = principal.key is not None or request.headers.get(DRY_RUN_HEADER) == "1"
-    if not (trying and api_scopes.is_held(request.method, path)):
+    dry_run = principal.key is None and request.headers.get(DRY_RUN_HEADER) == "1"
+    held = api_scopes.is_held(request.method, path)
+    # only a change a key could have asked for is tried; anything else (deciding on a request,
+    # which commits) would be made for real behind a "tried" answer
+    if dry_run and held and not api_scopes.area_of(path):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"{DRY_RUN_HEADER} cannot be used here")
+    if not ((principal.key is not None or dry_run) and held):
         yield principal
         return
     savepoint = await db.begin_nested()

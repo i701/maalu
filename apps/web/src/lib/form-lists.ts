@@ -12,8 +12,9 @@ const rows = <T>(result: ApiResult<T[]>): T[] => (result.ok ? result.data : []);
 
 /** What the transaction form needs, fetched when it is opened from a page that has no other use
  * for it (Pending, to edit a request). Templates are left out: an edited request is not started
- * from one. A list that can't be read is empty; the form still works without it. */
-export async function loadFormLists(baseCurrency: string): Promise<FormLists> {
+ * from one. A list that can't be read is empty, as the form still works without it, except the
+ * cards: the form finds the request's card in that list, and without it would save no card. */
+export async function loadFormLists(baseCurrency: string): Promise<ApiResult<FormLists>> {
 	const [tags, vendors, categories, subscriptions, accounts, cards, currencies] = await Promise.all(
 		[
 			listTagsFn(),
@@ -25,15 +26,19 @@ export async function loadFormLists(baseCurrency: string): Promise<FormLists> {
 			listCurrenciesFn(),
 		],
 	);
+	if (!cards.ok) return cards;
 	return {
-		templates: [],
-		tags: rows(tags),
-		vendors: rows(vendors),
-		categories: rows(categories),
-		subscriptions: rows(subscriptions),
-		accounts: rows(accounts),
-		cards: rows(cards),
-		currencies,
-		baseCurrency,
+		ok: true,
+		data: {
+			templates: [],
+			tags: rows(tags),
+			vendors: rows(vendors),
+			categories: rows(categories),
+			subscriptions: rows(subscriptions),
+			accounts: rows(accounts),
+			cards: cards.data,
+			currencies,
+			baseCurrency,
+		},
 	};
 }
