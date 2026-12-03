@@ -27,10 +27,10 @@ struct LocationPickerView: View {
                 Section {
                     LocationPickMap(model: model, position: $position, center: $center, isFullScreen: $isFullScreen)
                         .frame(height: 300)
-                    .listRowInsets(EdgeInsets())
                 } footer: {
                     Text("Tap the map to put the pin there.")
                 }
+                .containerValue(\.sectionRowInsets, EdgeInsets())
                 Section {
                     Button(model.isLocating ? "Finding You…" : "Where I Am", systemImage: "location", action: locate)
                         .disabled(model.isLocating)

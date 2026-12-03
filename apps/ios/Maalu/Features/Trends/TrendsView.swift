@@ -28,10 +28,10 @@ struct TrendsView: View {
                 } else if model.layout == .table {
                     Section {
                         TrendsTable(data: data, rows: model.rows, tint: model.kind == .spending ? .orange : .green)
-                            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 0))
                     } footer: {
                         Text("\(data.currency). Shaded by share of the biggest month.")
                     }
+                    .containerValue(\.sectionRowInsets, EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 0))
                 } else {
                     Section {
                         TrendsChart(months: data.months, series: TrendStack.series(model.rows))

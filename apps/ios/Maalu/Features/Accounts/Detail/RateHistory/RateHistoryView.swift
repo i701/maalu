@@ -16,9 +16,11 @@ struct RateHistoryView: View {
                     RangeTrack(title: "How far back", options: AccountHistoryRange.allCases, selection: $model.range) { String(localized: $0.title) }
                 }
                 if let message = model.errorMessage {
-                    WarningBanner(message: message)
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
+                    Section {
+                        WarningBanner(message: message)
+                    }
+                    .containerValue(\.sectionRowInsets, EdgeInsets())
+                    .containerValue(\.hasBareRows, true)
                 }
                 if let history = model.history, let summary = model.summary {
                     Section {

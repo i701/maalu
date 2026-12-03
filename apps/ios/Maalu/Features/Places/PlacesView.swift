@@ -26,10 +26,10 @@ struct PlacesView: View {
                 Section {
                     PlacesMap(model: model, position: $position, isFullScreen: $isFullScreen, onSelect: select)
                         .frame(height: 320)
-                        .listRowInsets(EdgeInsets())
                 } footer: {
                     Text("Each circle is a spot, sized by what was spent there. Tap one, or a spot below, to find it.")
                 }
+                .containerValue(\.sectionRowInsets, EdgeInsets())
                 Section("Spots") {
                     ForEach(model.visible) { place in
                         Button { select(place) } label: {
