@@ -30,7 +30,7 @@ struct TransactionTypePicker: View {
                             .frame(height: 34)
                             .contentShape(.capsule)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("typeBar")) } action: { frames[index] = $0 }
                     .accessibilityAddTraits(Int(progress.rounded()) == index ? .isSelected : [])
                 }

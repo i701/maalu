@@ -38,7 +38,7 @@ struct CategoryListRow: View {
                     .frame(minHeight: height)
                     .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressableRow)
                 if row.hasChildren {
                     Button(action: toggle) {
                         Label(row.isOpen ? "Hide \(category.name) sub-categories" : "Show \(category.name) sub-categories", systemImage: "chevron.right")

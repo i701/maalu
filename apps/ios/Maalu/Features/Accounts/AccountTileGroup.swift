@@ -23,7 +23,7 @@ struct AccountTileGroup: View {
                             .background(Color.surface, in: shape)
                             .contentShape(shape)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                 }
             }
         }

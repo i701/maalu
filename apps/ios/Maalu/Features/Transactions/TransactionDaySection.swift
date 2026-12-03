@@ -42,8 +42,7 @@ struct TransactionDaySection: View {
                         .padding(.vertical, 1)
                 )
                 .listRowInsets(EdgeInsets(top: 8, leading: Spacing.screen + 14, bottom: 8, trailing: Spacing.screen + 14))
-                .onTapGesture { onTap(transaction) }
-                .onLongPressGesture { onHold(transaction) }
+                .modifier(PressableTap(onTap: { onTap(transaction) }, onHold: { onHold(transaction) }))
                 .accessibilityAddTraits(selection.contains(transaction.id) ? [.isButton, .isSelected] : .isButton)
                 .accessibilityAction(named: "Select") { onHold(transaction) }
             }

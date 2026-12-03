@@ -17,7 +17,7 @@ struct TransferAccountList: View {
                 Spacer()
                 Button("Close", systemImage: "xmark", action: onClose)
                     .labelStyle(.iconOnly)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     .foregroundStyle(.secondary)
                     .frame(width: 30, height: 30)
             }
@@ -44,7 +44,7 @@ struct TransferAccountList: View {
                             .frame(minHeight: 52)
                             .contentShape(.rect)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressableRow)
                     }
                 }
             }

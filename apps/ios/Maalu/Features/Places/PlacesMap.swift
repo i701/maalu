@@ -20,7 +20,7 @@ struct PlacesMap: View {
                             .stroke(isSelected ? Color.primary : Color.red, lineWidth: isSelected ? 2 : 1)
                             .frame(width: model.diameter(of: place), height: model.diameter(of: place))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     .accessibilityLabel("\(place.label), \(MoneyFormat.string(place.spentValue, currency: model.currency))")
                 }
                 .annotationTitles(.hidden)

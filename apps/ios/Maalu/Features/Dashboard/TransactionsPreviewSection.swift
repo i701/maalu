@@ -17,7 +17,7 @@ struct TransactionsPreviewSection: View {
                     TransactionRow(transaction: transaction)
                         .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressableRow)
             }
             if let onShowAll, !transactions.isEmpty {
                 Button("Show All", action: onShowAll)

@@ -22,7 +22,7 @@ struct TemplatePickerSheet: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressableRow)
             }
             .navigationTitle("Start from a template")
             .navigationBarTitleDisplayMode(.inline)

@@ -17,7 +17,7 @@ struct AccountCardsSection: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressableRow)
                 .swipeActions {
                     Button("Delete", systemImage: "trash", role: .destructive) { onDelete(card) }
                 }

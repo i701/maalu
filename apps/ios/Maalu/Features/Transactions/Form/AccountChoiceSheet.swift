@@ -25,7 +25,7 @@ struct AccountChoiceSheet: View {
                     }
                     .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressableRow)
             }
             .navigationTitle("Account")
             .navigationBarTitleDisplayMode(.inline)

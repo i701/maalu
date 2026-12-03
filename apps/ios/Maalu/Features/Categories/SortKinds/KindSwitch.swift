@@ -24,7 +24,7 @@ struct KindSwitch: View {
                         .background(isOwn ? color : effective == kind ? color.opacity(0.25) : .clear, in: .capsule)
                         .contentShape(.capsule)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityLabel("\(String(localized: kind.title)), \(category)")
                 .accessibilityAddTraits(effective == kind ? .isSelected : [])
             }

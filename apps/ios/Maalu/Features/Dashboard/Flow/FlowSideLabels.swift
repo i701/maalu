@@ -35,7 +35,7 @@ struct FlowSideLabels: View {
                 .frame(width: labelWidth - 8, alignment: standsLeftOfBar ? .trailing : .leading)
                 .background(isInner ? AnyShapeStyle(.background.opacity(0.7)) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 4))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressableRow)
             .opacity(selectedID == nil || selectedID == placed.id ? 1 : 0.4)
             .offset(x: offsetX(of: placed), y: top)
         }

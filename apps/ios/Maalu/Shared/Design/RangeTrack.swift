@@ -28,7 +28,7 @@ struct RangeTrack<Value: Hashable>: View {
                             }
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityAddTraits(option == selection ? .isSelected : [])
             }
         }

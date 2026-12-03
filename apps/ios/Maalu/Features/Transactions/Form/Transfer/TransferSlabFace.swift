@@ -41,7 +41,7 @@ struct TransferSlabFace<Amount: View>: View {
                 .frame(height: 30)
                 .background(Color.primary.opacity(0.06), in: .capsule)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             .accessibilityLabel("\(String(localized: role)): \(account?.name ?? String(localized: "no account")). Choose another account")
         }

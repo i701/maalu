@@ -18,7 +18,7 @@ struct MoreView: View {
                             LazyVGrid(columns: columns, spacing: 8) {
                                 ForEach(group.items) { item in
                                     NavigationLink(value: item) { MoreTile(item: item) }
-                                        .buttonStyle(.plain)
+                                        .buttonStyle(.pressable)
                                 }
                             }
                         }

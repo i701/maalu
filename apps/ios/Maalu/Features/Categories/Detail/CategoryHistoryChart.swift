@@ -16,7 +16,7 @@ struct CategoryHistoryChart: View {
                 } label: {
                     CategoryTube(period: period, biggest: biggest, isSelected: period.id == selectedID)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityLabel(period.span.label())
                 .accessibilityValue(period.limit?.summary(currency: currency) ?? MoneyFormat.string(period.spent, currency: currency))
                 .accessibilityAddTraits(period.id == selectedID ? .isSelected : [])

@@ -19,6 +19,6 @@ struct TransferFlipButton: View {
             .opacity(isHidden ? 0 : 1)
             .allowsHitTesting(!isHidden)
             .zIndex(2)
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
     }
 }

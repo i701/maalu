@@ -36,7 +36,7 @@ struct PlacesView: View {
                             PlaceRow(place: place, currency: model.currency, isSelected: place.id == model.selectedID)
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressableRow)
                     }
                 }
             }

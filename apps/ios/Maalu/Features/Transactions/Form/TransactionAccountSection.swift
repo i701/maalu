@@ -41,7 +41,7 @@ struct TransactionAccountSection: View {
                 }
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressableRow)
             .sheet(isPresented: $isChoosing) {
                 AccountChoiceSheet(accounts: model.accounts, selection: $model.draft.accountID)
             }

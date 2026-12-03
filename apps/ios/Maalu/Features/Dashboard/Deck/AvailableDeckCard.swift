@@ -25,7 +25,7 @@ struct AvailableDeckCard: View {
                     NavigationLink(value: DashboardRoute.working) { DeckPill(title: String(localized: "Show the working"), systemImage: "list.bullet.rectangle") }
                     NavigationLink(value: DashboardRoute.plan) { DeckPill(title: String(localized: "Month plan"), systemImage: "calendar") }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
             }
         }
     }

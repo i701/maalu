@@ -16,6 +16,6 @@ struct CardLink<Label: View, Value: Hashable>: View {
             }
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressableRow)
     }
 }

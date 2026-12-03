@@ -24,7 +24,7 @@ struct MeterChip: View {
             .background(Color.primary.opacity(isOn ? 0.14 : 0.06), in: .capsule)
             .scaleEffect(isOn ? 0.975 : 1)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityLabel(name)
         .accessibilityValue(value)
         .accessibilityAddTraits(isOn ? .isSelected : [])

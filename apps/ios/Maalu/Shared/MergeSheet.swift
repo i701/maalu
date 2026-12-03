@@ -31,7 +31,7 @@ struct MergeSheet<Item: Identifiable & Sendable>: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressableRow)
             }
             .overlay { if isMerging { ProgressView() } }
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always))

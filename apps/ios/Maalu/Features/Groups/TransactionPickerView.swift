@@ -38,7 +38,7 @@ struct TransactionPickerView: View {
                         }
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressableRow)
                     .disabled(refusal != nil || (!isChosen && selection.count >= room))
                     .accessibilityAddTraits(isChosen ? .isSelected : [])
                 }
