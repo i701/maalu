@@ -9,12 +9,19 @@ final class PendingModel {
     private(set) var errorMessage: String?
     /// The task or approval being answered; every action waits until it is done.
     private(set) var busyID: String?
+    /// Loads overlap (a pull to refresh and the reload after a decision): each is numbered as it
+    /// starts, and an answer older than the one shown is dropped, so a decided card can't return.
+    @ObservationIgnored private var loadsStarted = 0
+    @ObservationIgnored private var loadShown = 0
 
     func load(using api: Api) async {
+        loadsStarted += 1
+        let mine = loadsStarted
         async let taskCall: ApiResult<[SalarySplitTask]> = api.get("salary-split-tasks")
         async let approvalCall: ApiResult<[Approval]> = api.get("approvals")
         let (taskResult, approvalResult) = await (taskCall, approvalCall)
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, mine > loadShown else { return }
+        loadShown = mine
         isLoading = false
         if case .ok(let loadedTasks, _) = taskResult { tasks = loadedTasks }
         if case .ok(let loadedApprovals, _) = approvalResult { approvals = loadedApprovals }

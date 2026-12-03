@@ -76,6 +76,10 @@ fun PendingScreen(api: Api, onChanged: () -> Unit) {
     var tasks by remember { mutableStateOf<List<SplitTask>>(emptyList()) }
     var approvals by remember { mutableStateOf<List<Approval>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }
+    // loads can overlap (a pull to refresh and the reload after a decision): each is numbered as
+    // it starts, and an answer older than the one shown is dropped, so a decided card can't return
+    var loadsStarted by remember { mutableIntStateOf(0) }
+    var loadShown by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
     var refreshing by remember { mutableStateOf(false) }
@@ -86,12 +90,15 @@ fun PendingScreen(api: Api, onChanged: () -> Unit) {
     fun say(text: String) { scope.launch { snackbar?.showSnackbar(text) } }
 
     suspend fun load() {
+        val mine = ++loadsStarted
         // both at once, so a slow one does not hold the other back
         val (t, a) = coroutineScope {
             val splits = async { api.get<List<SplitTask>>("salary-split-tasks") }
             val asked = async { api.get<List<Approval>>("approvals") }
             splits.await() to asked.await()
         }
+        if (mine < loadShown) return
+        loadShown = mine
         // each list is kept as it loaded: one failing does not hide the other
         if (t is ApiResult.Ok) tasks = t.data
         if (a is ApiResult.Ok) approvals = a.data
