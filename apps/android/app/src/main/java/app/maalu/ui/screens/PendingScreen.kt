@@ -83,7 +83,7 @@ fun PendingScreen(api: Api, onChanged: () -> Unit) {
     val scope = rememberCoroutineScope()
     fun say(text: String) { scope.launch { snackbar?.showSnackbar(text) } }
 
-    LaunchedEffect(reload) {
+    suspend fun load() {
         val t = api.get<List<SplitTask>>("salary-split-tasks")
         val a = api.get<List<Approval>>("approvals")
         // each list is kept as it loaded: one failing does not hide the other
@@ -95,11 +95,14 @@ fun PendingScreen(api: Api, onChanged: () -> Unit) {
         loaded = showing
         refreshing = false
     }
+    LaunchedEffect(reload) { load() }
     fun changed() { reload++; onChanged() }
+    /** After an action: the list is loaded again before its card is let go, so a decided card can't be pressed twice. */
+    suspend fun reloadAfterAction() { load(); onChanged(); busyId = null }
 
     val list = tasks
     when {
-        !loaded && error != null -> LoadFailed(error ?: "", onRetry = { reload++ })
+        (!loaded || (list.isEmpty() && approvals.isEmpty())) && error != null -> LoadFailed(error ?: "", onRetry = { reload++ })
         !loaded -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         else -> PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; reload++ }, modifier = Modifier.fillMaxSize()) {
             if (list.isEmpty() && approvals.isEmpty()) Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -120,8 +123,7 @@ fun PendingScreen(api: Api, onChanged: () -> Unit) {
                                     is ApiResult.Ok -> say("Approved: ${approval.title}")
                                     is ApiResult.Failed -> say(r.message.lines().first()) // it keeps waiting
                                 }
-                                changed()
-                                busyId = null
+                                reloadAfterAction()
                             }
                         },
                         onReject = {
@@ -131,8 +133,7 @@ fun PendingScreen(api: Api, onChanged: () -> Unit) {
                                     is ApiResult.Ok -> say("Rejected. Nothing changed.")
                                     is ApiResult.Failed -> say(r.message.lines().first())
                                 }
-                                changed()
-                                busyId = null
+                                reloadAfterAction()
                             }
                         },
                     )
@@ -147,8 +148,7 @@ fun PendingScreen(api: Api, onChanged: () -> Unit) {
                                     is ApiResult.Ok -> say(splitMessage(r.data))
                                     is ApiResult.Failed -> say(r.message.lines().first())
                                 }
-                                changed() // also after a failure: the answer may be lost though it was made
-                                busyId = null
+                                reloadAfterAction() // also after a failure: the answer may be lost though it was made
                             }
                         },
                         onReview = { reviewing = task.plan.salaryId },
@@ -159,8 +159,7 @@ fun PendingScreen(api: Api, onChanged: () -> Unit) {
                                     is ApiResult.Ok -> say("Dismissed. You can still split it from the salary.")
                                     is ApiResult.Failed -> say(r.message.lines().first())
                                 }
-                                changed()
-                                busyId = null
+                                reloadAfterAction()
                             }
                         },
                     )
