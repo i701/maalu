@@ -265,6 +265,31 @@ async def test_a_declined_form_sends_nothing_and_an_account_given_is_not_asked()
         assert json.loads(seen[-1].content)["payment_method"] == "debit_card"
 
 
+async def test_an_account_gone_while_the_user_answered_is_never_swapped_for_another():
+    seen: list[httpx.Request] = []
+    looks: list[httpx.Request] = []
+    api = asking_api(seen)
+
+    def handler(request):
+        if request.url.path.endswith("/accounts"):
+            looks.append(request)
+            if len(looks) > 1:  # BML was deleted before the answer came back
+                return httpx.Response(200, json=[{"id": ID, "name": "Wallet", "currency": "MVR"}])
+        return api(request)
+
+    async def user(context, params):
+        return ElicitResult(
+            action="accept", content={"account": "BML", "paid_by": "Cash", "date": "2026-01-03"}
+        )
+
+    server = server_with(["transactions:write", "accounts:read"], handler)
+    async with Client(server, mode="legacy", elicitation_callback=user) as client:
+        result = await client.call_tool("add_transaction", NEW)
+    assert result.is_error
+    assert "BML is no longer there" in result.content[0].text
+    assert not seen  # nothing sent, not even to the default account
+
+
 async def test_hosted_asks_only_on_the_protocol_that_needs_no_open_connection():
     asked = []
 

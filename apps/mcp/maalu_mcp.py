@@ -348,8 +348,12 @@ def build_server(
             account_id, in_currency = start.get("account_id"), start.get("currency")
             payment_method = payment_method or start.get("payment_method")
             if chosen := confirmed.data:  # what the user picked in the form, when asked
-                picked = (await accounts_by_name()).get(getattr(chosen, "account", None))
-                if picked:
+                if (name := getattr(chosen, "account", None)) is not None:
+                    picked = (await accounts_by_name()).get(name)
+                    if picked is None:  # deleted or renamed while the user answered: never another
+                        raise ToolError(
+                            f"Not sent: the account {name} is no longer there. Ask again."
+                        )
                     account_id, in_currency = picked["id"], picked["currency"]
                 payment_method = next(c for c, n in METHOD_NAMES.items() if n == chosen.paid_by)
                 transaction_date = chosen.date
