@@ -193,7 +193,11 @@ def asking_api(seen):
             return httpx.Response(200, json={"defaults": start})
         if request.url.path.endswith("/accounts"):
             return httpx.Response(
-                200, json=[{"id": ID, "name": "Wallet"}, {"id": OTHER, "name": "BML"}]
+                200,
+                json=[
+                    {"id": ID, "name": "Wallet", "currency": "MVR"},
+                    {"id": OTHER, "name": "BML", "currency": "MVR"},
+                ],
             )
         seen.append(request)
         return httpx.Response(202, json={"id": ID, "status": "pending"})
@@ -231,7 +235,7 @@ async def test_an_app_that_shows_forms_is_asked_with_the_defaults_filled_in(mode
         result = await client.call_tool("add_transaction", NEW)
     assert not result.is_error, result.content
     form = asked[0].requested_schema["properties"]
-    assert asked[0].message == "Add this expense to Maalu? MVR 120.00, Food at Cafe."
+    assert asked[0].message == "Add this expense to Maalu? MVR 120, Food at Cafe."
     assert (form["account"]["default"], form["account"]["enum"]) == ("Wallet", ["Wallet", "BML"])
     assert (form["paid_by"]["default"], form["date"]["default"]) == ("Cash", "2026-01-02")
     sent = json.loads(seen[-1].content)
@@ -286,6 +290,28 @@ async def test_hosted_asks_only_on_the_protocol_that_needs_no_open_connection():
     # 2026: asked, and the answer came back in a later request, read by another server
     assert len(asked) == 1
     assert json.loads(seen[1].content)["account_id"] == OTHER
+
+
+async def test_an_account_in_another_currency_gets_the_days_market_rate():
+    seen: list[httpx.Request] = []
+    start = {"account_id": ID, "currency": "USD", "base_currency": "MVR", "payment_method": "cash"}
+
+    def handler(request):
+        if request.url.path.endswith("/whoami"):
+            return httpx.Response(200, json={"defaults": start})
+        seen.append(request)
+        if request.url.path.endswith("/currencies/rate"):
+            return httpx.Response(200, json={"rate": "15.42"})
+        return httpx.Response(202, json={"id": ID, "status": "pending"})
+
+    async with Client(server_with(["transactions:write"], handler)) as client:
+        assert not (await client.call_tool("add_transaction", NEW)).is_error
+        rate, sent = seen[-2], json.loads(seen[-1].content)
+        assert dict(rate.url.params) == {"base": "USD", "quote": "MVR", "on": "2026-01-02"}
+        assert (sent["account_id"], sent["exchange_rate"]) == (ID, "15.42")
+        # a rate the agent gives is kept
+        await client.call_tool("add_transaction", {**NEW, "exchange_rate": "15.5"})
+        assert json.loads(seen[-1].content)["exchange_rate"] == "15.5"
 
 
 async def test_a_page_is_capped_and_carries_the_total():

@@ -258,14 +258,14 @@ def build_server(
         `asks_user` is true: then `add_transaction` asks the user itself, in a form in their app."""
         return {**await defaults(), "asks_user": can_ask(ctx)}
 
-    async def account_ids() -> dict[str, Any]:
+    async def accounts_by_name() -> dict[str, Any]:
         """The user's accounts by name (none without `accounts:read`)."""
-        ids: dict[str, Any] = {}
+        named: dict[str, Any] = {}
         if "accounts:read" in scopes:
             # shortcut: two accounts with one name show once, the first; tell them apart when needed
             for account in await get("/accounts"):
-                ids.setdefault(account["name"], account["id"])
-        return ids
+                named.setdefault(account["name"], account)
+        return named
 
     async def ask_first(
         ctx: Context,
@@ -284,7 +284,7 @@ def build_server(
         their app cannot show it. The SDK asks the way the app's protocol does."""
         if transaction_type == "transfer" or account_id or card_id or not can_ask(ctx):
             return None
-        start, accounts = await defaults(), await account_ids()
+        start, accounts = await defaults(), await accounts_by_name()
         fields: dict[str, Any] = {}
         if accounts:
             named = start.get("account_name")
@@ -294,7 +294,7 @@ def build_server(
         paid = Field(METHOD_NAMES[method], title="Paid by") if method else Field(title="Paid by")
         fields["paid_by"] = (Literal[tuple(METHOD_NAMES.values())], paid)
         fields["date"] = (date, Field(transaction_date, title="Date"))
-        money = f"{currency or start.get('currency') or ''} {amount:,.2f}".strip()
+        money = f"{currency or start.get('currency') or ''} {amount:,f}".strip()  # exactly as sent
         at = f" at {vendor_name}" if vendor_name else ""
         question = f"Add this {transaction_type} to Maalu? {money}, {category}{at}."
         return Elicit(question, create_model("NewTransaction", **fields))
@@ -339,12 +339,22 @@ def build_server(
             raise ToolError("Not sent: the user closed the form. Ask before trying again.")
         if transaction_type != "transfer" and account_id is None and card_id is None:
             start = await defaults()
-            account_id = start.get("account_id")
+            account_id, in_currency = start.get("account_id"), start.get("currency")
             payment_method = payment_method or start.get("payment_method")
             if chosen := confirmed.data:  # what the user picked in the form, when asked
-                account_id = (await account_ids()).get(getattr(chosen, "account", None), account_id)
+                picked = (await accounts_by_name()).get(getattr(chosen, "account", None))
+                if picked:
+                    account_id, in_currency = picked["id"], picked["currency"]
                 payment_method = next(c for c, n in METHOD_NAMES.items() if n == chosen.paid_by)
                 transaction_date = chosen.date
+            base = start.get("base_currency")
+            if account_id and exchange_rate is None and base and in_currency not in (None, base):
+                # an account in another currency needs a rate: the day's market rate, as Maalu's
+                # own form suggests, shown on Pending for the user to approve or change
+                found = await get(
+                    "/currencies/rate", base=in_currency, quote=base, on=transaction_date
+                )
+                exchange_rate = found["rate"]
         return await send(
             "POST",
             "/transactions",
@@ -377,10 +387,12 @@ def build_server(
         description: str | None = None,
         vendor_name: str | None = None,
         account_id: uuid.UUID | None = None,
+        exchange_rate: Decimal | None = None,
         tags: list[str] | None = None,
     ) -> Any:
         """Asks to change the fields given (the rest are kept); it waits for the user's approval in
-        Maalu. `tags` replaces all the tags."""
+        Maalu. `tags` replaces all the tags. Moving it to an account in a currency other than the
+        base one needs `exchange_rate` (base-currency units per 1 unit)."""
         # shortcut: a field left out is kept, so nothing can be cleared or unlinked here; add
         # that when an agent needs it
         return await send(
@@ -394,6 +406,7 @@ def build_server(
             description=description,
             vendor_name=vendor_name,
             account_id=account_id,
+            exchange_rate=exchange_rate,
             tags=tags,
         )
 

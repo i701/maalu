@@ -66,6 +66,8 @@ describe("sentValue", () => {
 		expect(sentValue("Description", "debit_card")).toBe("debit_card");
 		expect(sentValue("Type", "something new")).toBe("something new");
 		expect(sentValue("Amount", "12.50")).toBe("12.50");
+		expect(sentValue("Description", "2026-12-03")).toBe("2026-12-03");
+		expect(sentValue("Description", "13:45")).toBe("13:45");
 	});
 });
 

@@ -13,7 +13,7 @@ import type { FormLists } from "#/components/account/AccountTransactionList";
 import { seedFromRequest } from "#/components/transaction-form/request";
 import { useNotify } from "#/components/Notify";
 import { splitLines, splitRequest } from "#/lib/salary";
-import { unwrap } from "#/lib/unwrap";
+import { unwrapOrNull } from "#/lib/unwrap";
 import { loadFormLists } from "#/lib/form-lists";
 import { useAction } from "#/lib/use-action";
 import { approveFn, listApprovalsFn, rejectFn, reviseApprovalFn } from "#/server/approvals";
@@ -25,15 +25,22 @@ import {
 import type { Approval, SalarySplitTask } from "#/types/api";
 
 export const Route = createFileRoute("/_protected/pending")({
-	loader: async () => ({
-		approvals: unwrap(await listApprovalsFn()),
-		tasks: unwrap(await listSalarySplitTasksFn()),
-	}),
+	loader: async () => {
+		// both at once; one that can't be read is said so, and the other still shown
+		const [approvals, tasks] = await Promise.all([listApprovalsFn(), listSalarySplitTasksFn()]);
+		return { approvals: unwrapOrNull(approvals), tasks: unwrapOrNull(tasks) };
+	},
 	component: PendingPage,
 });
 
 function PendingPage() {
-	const { approvals, tasks } = Route.useLoaderData();
+	const loaded = Route.useLoaderData();
+	const approvals = loaded.approvals ?? [];
+	const tasks = loaded.tasks ?? [];
+	const unread = [
+		loaded.approvals ? null : "the requests from API keys",
+		loaded.tasks ? null : "the salary splits",
+	].filter((what): what is string => what !== null);
 	const { user } = Route.useRouteContext();
 	const waiting = approvals.length + tasks.length;
 	const { run, pending, error, setError } = useAction();
@@ -89,7 +96,12 @@ function PendingPage() {
 				description="Changes asked for with an API key, and salary splits, waiting for you to approve. Nothing changes until you say so, unless a salary rule is set to move automatically."
 			/>
 			<PendingOverlay>
-				{waiting === 0 ? (
+				{unread.length > 0 && (
+					<Box role="alert" sx={{ color: "error.main", mb: 2 }}>
+						Could not load {unread.join(" or ")}. Reload the page to try again.
+					</Box>
+				)}
+				{waiting === 0 && unread.length === 0 ? (
 					<EmptyState firstRun symbol="task_alt" accent="orange" shape={4}>
 						Nothing is waiting. What an API key (an AI agent, a script) asks to change, and the
 						split of a salary when you have rules, show up here for you to approve.{" "}

@@ -68,12 +68,14 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
 	"Interval unit": INTERVAL_UNIT_LABELS,
 };
 
-/** A sent value as the rest of the app writes it: "debit_card" as "Debit card", "2026-12-03" as
- * "03 Dec 2026", "13:45:00" as "13:45". Anything else is shown as it was sent. */
+/** A sent value as the rest of the app writes it: "debit_card" as "Debit card", a date field's
+ * "2026-12-03" as "03 Dec 2026", a time field's "13:45:00" as "13:45". Anything else, a
+ * description that happens to look like a date too, is shown as it was sent. */
 export function sentValue(label: string, value: string): string {
 	const named = VALUE_LABELS[label]?.[value];
 	if (named) return named;
-	if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return formatDate(value);
-	if (/^\d{2}:\d{2}(:\d{2})?$/.test(value)) return formatTime(value) ?? value;
+	if (/date$/i.test(label) && /^\d{4}-\d{2}-\d{2}$/.test(value)) return formatDate(value);
+	if (/time$/i.test(label) && /^\d{2}:\d{2}(:\d{2})?$/.test(value))
+		return formatTime(value) ?? value;
 	return value;
 }

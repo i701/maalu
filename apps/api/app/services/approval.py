@@ -173,6 +173,7 @@ class ApprovalService:
         body: bytes | None,
         *,
         changing: bool,
+        clears: frozenset[str] = frozenset(),
     ) -> list[dict[str, str]]:
         fields: list[tuple[str, Any]] = list(path_params.items())
         try:
@@ -181,7 +182,9 @@ class ApprovalService:
             sent = None
         if isinstance(sent, dict):
             # a change's null removes something, worth saying; a new row's null is just nothing
-            fields += [(k, v) for k, v in sent.items() if changing or v not in (None, [])]
+            fields += [
+                (k, v) for k, v in sent.items() if changing or k in clears or v not in (None, [])
+            ]
         elif sent is not None:
             fields.append(("data", sent))
         lines = []
@@ -214,6 +217,8 @@ class ApprovalService:
             path_params,
             body,
             changing=method.upper() in ("PATCH", "PUT"),
+            # posting a planned transaction keeps what is left null, but its time: a null clears it
+            clears=frozenset({"transaction_time"} if urlsplit(path).path.endswith("/post") else ()),
         )
 
     async def hold(

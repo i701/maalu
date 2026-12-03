@@ -405,6 +405,22 @@ async def test_a_key_cannot_edit_and_a_try_never_makes_anything(client: AsyncCli
     assert (await client.get("/api/v1/transactions", headers=auth)).json() == []
 
 
+async def test_posting_a_planned_one_says_its_time_is_cleared(client: AsyncClient, auth):
+    planned = {**TX, "transaction_date": "2099-01-02", "transaction_time": "09:00", "planned": True}
+    made = (await client.post("/api/v1/transactions", json=planned, headers=auth)).json()
+    key = await key_for(client, auth)
+    held = await client.post(
+        f"/api/v1/transactions/{made['id']}/post",
+        json={"transaction_time": None, "amount": None},
+        headers=key,
+    )
+    assert held.status_code == 202, held.text
+    # the time is cleared; a null amount only keeps the planned one, so it is not mentioned
+    details = held.json()["details"]
+    assert {"label": "Transaction time", "value": "(cleared)"} in details
+    assert not any(d["label"] == "Amount" for d in details)
+
+
 def test_the_schema_says_which_changes_a_key_gets_held():
     paths = create_app().openapi()["paths"]
     assert "202" in paths["/api/v1/transactions"]["post"]["responses"]
