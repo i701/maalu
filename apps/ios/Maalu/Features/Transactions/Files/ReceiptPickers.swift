@@ -13,7 +13,9 @@ struct ReceiptPickers: View {
     @State private var isImportingFile = false
 
     var body: some View {
-        PhotosPicker("Add Photo", selection: $photos, maxSelectionCount: PendingAttachment.maxCount, matching: .images)
+        PhotosPicker(selection: $photos, maxSelectionCount: PendingAttachment.maxCount, matching: .images) {
+            Label("Add Photo", systemImage: "photo.badge.plus")
+        }
             .onChange(of: photos) { Task { await addPhotos() } }
         Button("Add File", systemImage: "doc.badge.plus") { isImportingFile = true }
             .fileImporter(isPresented: $isImportingFile, allowedContentTypes: [.pdf, .jpeg, .png, .webP], allowsMultipleSelection: true, onCompletion: addFiles)
