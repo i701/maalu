@@ -46,8 +46,10 @@ class ApprovalDecidedError(Exception):
 _NAMED: dict[str, type] = {
     "account_id": Account,
     "to_account_id": Account,
+    "repay_account_id": Account,
     "card_id": Card,
     "category_id": Category,
+    "parent_id": Category,
     "vendor_id": Vendor,
     "subscription_id": Subscription,
     "goal_id": Goal,
@@ -55,18 +57,26 @@ _NAMED: dict[str, type] = {
     "group_id": TransactionGroup,
     "template_id": TransactionTemplate,
     "line_id": BudgetLine,
+    "from_line_id": BudgetLine,
+    "to_line_id": BudgetLine,
     "transaction_id": Transaction,
+    "refund_of_id": Transaction,
+    "expense_id": Transaction,
+    "income_id": Transaction,
 }
 
-
-# a bare `ids` list, by the area of the route it was sent to (a bulk change, sorting categories)
-_IDS_BY_AREA = {"transactions": "transaction_id", "categories": "category_id"}
+# what a field's ids are depends on the route's area: a bare `ids` list (a bulk change, sorting
+# categories) and what a merge goes `into_id`
+_BY_AREA = {
+    "ids": {"transactions": "transaction_id", "categories": "category_id"},
+    "into_id": {"categories": "category_id", "tags": "tag_id", "vendors": "vendor_id"},
+}
 
 
 def _named_as(field: str, area: str | None) -> str:
     """The `_NAMED` field a field reads as: a list of ids (`category_ids`, `ids`) as one of them."""
-    if field == "ids":
-        return _IDS_BY_AREA.get(area or "", field)
+    if field in _BY_AREA:
+        return _BY_AREA[field].get(area or "", field)
     return field.removesuffix("s") if field.endswith("_ids") else field
 
 
@@ -126,7 +136,10 @@ class ApprovalService:
                 shown = ", ".join([await self._name(user_id, named, v) for v in values])
             else:
                 shown = _plain(value)
-            lines.append({"label": _label(named), "value": shown})
+            # a list is labelled by what it holds ("Category"), one id by its own name ("Into")
+            lines.append(
+                {"label": _label(named if field.endswith("ids") else field), "value": shown}
+            )
         return lines
 
     async def hold(

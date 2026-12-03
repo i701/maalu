@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.conftest import Signup
+from tests.test_imports import make_account, statement
 
 TX = {
     "type": "expense",
@@ -246,3 +247,48 @@ async def test_the_notifications_hear_of_a_change_only_once_it_is_committed(
             await client.post(path.format(id=held["id"]), headers=headers)
         assert "told" in order, name
         assert "commit" in order[: order.index("told")], (name, order)
+
+
+async def test_an_import_preview_changes_nothing_so_it_is_answered_at_once(
+    client: AsyncClient, auth
+):
+    key = await key_for(client, auth, role="editor")
+    account = await make_account(client, auth)
+    res = await client.post(
+        "/api/v1/imports/preview",
+        params={"account_id": account["id"]},
+        content=statement(),
+        headers=key,
+    )
+    assert res.status_code == 200, res.text
+    assert res.json()["rows"]
+    assert await pending(client, auth) == []
+
+
+async def test_a_refund_and_a_merge_name_what_they_point_at(client: AsyncClient, auth):
+    key = await key_for(client, auth, role="editor")
+    tx = (await client.post("/api/v1/transactions", json=TX, headers=auth)).json()
+    refund = {
+        "type": "income",
+        "amount": "5",
+        "transaction_date": "2026-01-03",
+        "refund_of_id": tx["id"],
+    }
+    held = await client.post("/api/v1/transactions", json=refund, headers=key)
+    assert held.status_code == 202, held.text
+    assert {"label": "Refund of", "value": "Lunch, MVR 12.50 on 02 Jan 2026"} in held.json()[
+        "details"
+    ]
+
+    ids = {}
+    for name in ("Food", "Snacks"):
+        made = await client.post("/api/v1/categories", json={"name": name}, headers=auth)
+        ids[name] = made.json()["id"]
+    merge = await client.post(
+        f"/api/v1/categories/{ids['Snacks']}/merge", json={"into_id": ids["Food"]}, headers=key
+    )
+    assert merge.status_code == 202, merge.text
+    assert merge.json()["details"] == [
+        {"label": "Category", "value": "Snacks"},
+        {"label": "Into", "value": "Food"},
+    ]

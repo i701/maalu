@@ -226,7 +226,7 @@ async def get_principal(
                 if need
                 else "API keys cannot use this route",
             )
-        if api_scopes.action_for(request.method, path) == "read":
+        if not api_scopes.is_held(request.method, path):
             yield Principal(user=user, key=key)
             return
         # A key never changes anything by itself. Its change runs inside a savepoint, so the key

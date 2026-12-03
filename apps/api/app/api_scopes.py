@@ -139,6 +139,16 @@ def action_for(method: str, path: str) -> str:
     return "write"
 
 
+# Sent as POST but change nothing (the import preview only reads the file it is sent)
+_CHANGES_NOTHING = {("POST", "/imports/preview")}
+
+
+def is_held(method: str, path: str) -> bool:
+    """Whether a key's request waits for a person to approve it (`get_principal`): every change,
+    never a read or what changes nothing. The permission it needs is still `action_for`'s."""
+    return action_for(method, path) != "read" and (method.upper(), path) not in _CHANGES_NOTHING
+
+
 def area_of(path: str) -> str | bool | None:
     """The area a path belongs to; None when no key may reach it; False when it is unknown (which
     is treated the same: closed by default)."""
