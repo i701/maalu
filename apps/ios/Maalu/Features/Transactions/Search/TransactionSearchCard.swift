@@ -56,8 +56,8 @@ struct TransactionSearchCard: View {
                     .transition(reveal)
             }
         }
-        .animation(.smooth(duration: 0.35), value: totals != nil)
-        .animation(.smooth(duration: 0.35), value: chips.map(\.id))
+        .animation(.smooth(duration: 0.25), value: totals != nil)
+        .animation(.smooth(duration: 0.25), value: chips.map(\.id))
         .card(radius: Self.pillRadius, elevation: 3)
     }
 

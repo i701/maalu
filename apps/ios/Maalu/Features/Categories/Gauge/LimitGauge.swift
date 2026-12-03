@@ -56,7 +56,7 @@ struct LimitGauge: View {
     }
 
     private func sweepIn() {
-        withAnimation(reduceMotion ? nil : .smooth(duration: 1.8)) { sweep = 1 }
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.6)) { sweep = 1 }
     }
 
     /// Pulls a piece in from its neighbours by the width of its round ends; the two ends of the gauge stay put, level with the track's.

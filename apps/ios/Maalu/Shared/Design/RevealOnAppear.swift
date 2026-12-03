@@ -29,7 +29,7 @@ private struct RevealOnAppear: ViewModifier {
     func body(content: Content) -> some View {
         content.onAppear {
             if RevealWindow.isOpen(screen) && !reduceMotion {
-                withAnimation(.smooth(duration: 0.9)) { isShown = true }
+                withAnimation(.smooth(duration: 0.5)) { isShown = true }
             } else {
                 withAnimation(nil) { isShown = true }
             }

@@ -47,6 +47,7 @@ struct TransactionDetailView: View {
                         Button("Done", action: dismiss.callAsFunction)
                     }
                 }
+                .warningHaptic(when: isConfirmingDelete)
                 .confirmationDialog("Delete this transaction?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
                     Button("Delete", role: .destructive, action: delete)
                 } message: {

@@ -54,6 +54,7 @@ struct AccountDetailView: View {
             .navigationTitle(account.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar(for: account) }
+            .warningHaptic(when: isConfirmingDelete || isConfirmingCardDelete)
             .confirmationDialog("Delete this account?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) { delete(account) }
             } message: {

@@ -66,7 +66,7 @@ final class TransactionsModel {
         let (result, totals, suggestions, profile) = await (pageResult, totalsResult, suggestionsResult, profileResult)
         guard !Task.isCancelled else { return }
         // one animated transaction for everything the reload changes: the figures roll, the rows fade and slide instead of jumping
-        withAnimation(.smooth(duration: 0.35)) {
+        withAnimation(.smooth(duration: 0.25)) {
             isLoading = false
             if case .ok(let value, _) = totals { self.totals = value } else { self.totals = nil }
             if case .ok(let me, _)? = profile { totalsCurrency = me.baseCurrency }

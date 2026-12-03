@@ -29,6 +29,7 @@ struct GoalDetailView: View {
                 }
                 ToolbarItem {
                     Button("Delete", systemImage: "trash", role: .destructive) { isConfirmingDelete = true }
+                        .warningHaptic(when: isConfirmingDelete)
                         .confirmationDialog("Delete this goal?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
                             Button("Delete", role: .destructive, action: delete)
                         } message: {

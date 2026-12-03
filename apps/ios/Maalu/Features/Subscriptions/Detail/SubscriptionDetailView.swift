@@ -24,6 +24,7 @@ struct SubscriptionDetailView: View {
             .navigationTitle(subscription.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar(for: subscription) }
+            .warningHaptic(when: isConfirmingDelete)
             .confirmationDialog("Delete this subscription?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) { delete(subscription) }
             } message: {

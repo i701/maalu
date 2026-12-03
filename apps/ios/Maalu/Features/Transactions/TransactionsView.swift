@@ -75,8 +75,8 @@ struct TransactionsView: View {
             .simultaneousGesture(TapGesture().onEnded { isSearchFocused = false })
             .gradientHeader()
             // the card's height is the list's to change, so the animation has to be here and not inside the row
-            .animation(.smooth(duration: 0.35), value: model.displayedTotals != nil)
-            .animation(.smooth(duration: 0.35), value: chips.map(\.id))
+            .animation(.smooth(duration: 0.25), value: model.displayedTotals != nil)
+            .animation(.smooth(duration: 0.25), value: chips.map(\.id))
             .navigationTitle("Transactions")
             .datedTitle(selection.isSelecting ? Text(selection.isWide ? "All \(selection.count) matching are selected" : "\(selection.count) selected") : Text(model.titleDates))
             .sensoryFeedback(.selection, trigger: selection.count)
@@ -119,6 +119,7 @@ struct TransactionsView: View {
             .sheet(isPresented: $isBulkEditing) {
                 BulkEditView(selection: selection, onDone: bulkDone)
             }
+            .warningHaptic(when: isConfirmingDelete)
             .confirmationDialog("Delete \(TransactionSelection.transactionCount(selection.count))?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
                 Button("Delete", role: .destructive, action: trash)
             } message: {

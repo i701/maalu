@@ -39,6 +39,7 @@ struct TemplatesView: View {
                 await rename(template, to: name)
             }
         }
+        .warningHaptic(when: isConfirmingDelete)
         .confirmationDialog("Delete this template?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive, action: deleteSelected)
         } message: {

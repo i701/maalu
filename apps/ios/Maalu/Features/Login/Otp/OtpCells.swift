@@ -12,6 +12,7 @@ struct OtpCells: View, Animatable {
     var merge: Double
     var shake: Double
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     nonisolated var animatableData: AnimatablePair<Double, Double> {
         get { AnimatablePair(merge, shake) }
@@ -50,7 +51,7 @@ struct OtpCells: View, Animatable {
     }
 
     var body: some View {
-        TimelineView(.animation(paused: !isChecking)) { timeline in
+        TimelineView(.animation(paused: !isChecking || reduceMotion)) { timeline in
             let time = timeline.date.timeIntervalSinceReferenceDate
             ZStack {
                 goo(time: time)
@@ -94,7 +95,7 @@ struct OtpCells: View, Animatable {
 
     /// While the code is being checked a soft wave of breath goes through the cells.
     private func breath(_ i: Int, time: Double) -> CGFloat {
-        guard isChecking else { return 1 }
+        guard isChecking, !reduceMotion else { return 1 }
         let u = (time.truncatingRemainder(dividingBy: 0.9) / 0.9) * Double(length + 2) - Double(i)
         return 1 - 0.07 * (u > 0 && u < 2 ? sin(u / 2 * .pi) : 0)
     }
@@ -109,7 +110,7 @@ struct OtpCells: View, Animatable {
                         .font(.app(.title).weight(.semibold).monospacedDigit())
                         .opacity((1 - smooth(0, 0.45, m)) * (1 - out))
                         .offset(x: cellX(i) + Self.cellWidth / 2 - rowWidth / 2, y: out * 8)
-                        .transition(.offset(y: 14).combined(with: .opacity).combined(with: .scale(scale: 0.86)))
+                        .transition(reduceMotion ? .opacity : .offset(y: 14).combined(with: .opacity).combined(with: .scale(scale: 0.86)))
                         .id("\(i)-\(digit)")
                 }
             }
@@ -125,7 +126,7 @@ struct OtpCells: View, Animatable {
             .frame(width: 2, height: 24)
             .offset(x: home(index) + Self.cellWidth / 2 - rowWidth / 2)
             .opacity(showsCaret && code.count < length && m < 0.08 ? 1 : 0)
-            .animation(.spring(duration: 0.3, bounce: 0.3), value: index)
+            .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0.3), value: index)
             .accessibilityHidden(true)
     }
 

@@ -72,6 +72,7 @@ struct TagsView: View {
             }
             .accentTint(.accentViolet)
         }
+        .warningHaptic(when: isConfirmingDelete)
         .confirmationDialog("Delete this tag?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive, action: deleteSelected)
         } message: {

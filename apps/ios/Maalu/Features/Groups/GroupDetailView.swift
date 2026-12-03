@@ -46,6 +46,7 @@ struct GroupDetailView: View {
                 }
                 ToolbarItem {
                     Button("Delete", systemImage: "trash", role: .destructive) { isConfirmingDelete = true }
+                        .warningHaptic(when: isConfirmingDelete)
                         .confirmationDialog("Delete this group?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
                             Button("Delete", role: .destructive, action: delete)
                         } message: {

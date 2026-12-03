@@ -10,7 +10,7 @@ struct EmptyLimitGauge: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private func rollUp() {
-        withAnimation(reduceMotion ? nil : .smooth(duration: 1.8)) { isShown = true }
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.6)) { isShown = true }
     }
 
     var body: some View {

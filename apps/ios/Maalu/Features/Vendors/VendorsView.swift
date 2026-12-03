@@ -75,6 +75,7 @@ struct VendorsView: View {
             }
             .accentTint(.accentOrange)
         }
+        .warningHaptic(when: isConfirmingDelete)
         .confirmationDialog("Delete this vendor?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive, action: deleteSelected)
         } message: {

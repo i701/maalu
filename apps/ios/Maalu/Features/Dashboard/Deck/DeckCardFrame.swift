@@ -7,7 +7,6 @@ struct DeckCardFrame<Content: View>: View {
     let color: Color
     @ViewBuilder let content: Content
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.deckDepth) private var depth
     @Environment(\.deckIsFlat) private var isFlat
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Radius.card, style: .continuous) }
@@ -44,7 +43,7 @@ struct DeckCardFrame<Content: View>: View {
                     .overlay { pattern }
                     .clipShape(shape)
             }
-            .elevation(2, cornerRadius: Radius.card, isOn: depth == 0)
+            .elevation(2, cornerRadius: Radius.card)
     }
 
     /// The lines, strongest along the bottom edge and gone toward the top, so they are present without getting under the title and the figure. The fade is sized to the card, not to the image.

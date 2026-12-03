@@ -87,6 +87,7 @@ struct CategoriesView: View {
             }
             .accentTint(.accentPink)
         }
+        .warningHaptic(when: isConfirmingDelete)
         .confirmationDialog("Delete this category?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive, action: deleteSelected)
         } message: {

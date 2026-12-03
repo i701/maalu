@@ -10,6 +10,7 @@ struct OtpField: View {
     @State private var merge: Double = 0
     @State private var shake: Double = 0
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let length = 6
 
@@ -43,9 +44,9 @@ struct OtpField: View {
             switch new {
             case .verified:
                 isFocused = false
-                withAnimation(.spring(duration: 0.75, bounce: 0.35)) { merge = 1 }
+                withAnimation(reduceMotion ? nil : .spring(duration: 0.75, bounce: 0.35)) { merge = 1 }
             case .typing:
-                withAnimation(.spring(duration: 0.5, bounce: 0.2)) { merge = 0 }
+                withAnimation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.2)) { merge = 0 }
             case .checking:
                 break
             }
@@ -62,7 +63,8 @@ struct OtpField: View {
     /// The row shivers and the digits fall out, then it is empty again for another try.
     private func shiver() {
         shake = 0
-        withAnimation(.linear(duration: 0.62)) { shake = 1 }
+        // with Reduce Motion the wrong code just clears after the same pause; the error haptic still says why
+        if !reduceMotion { withAnimation(.linear(duration: 0.62)) { shake = 1 } }
         Task {
             try? await Task.sleep(for: .milliseconds(780))
             shake = 0

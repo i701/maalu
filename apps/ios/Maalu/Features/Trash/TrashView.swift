@@ -38,6 +38,7 @@ struct TrashView: View {
         .gradientHeader(.accentSlate)
         .navigationTitle("Trash")
         .navigationBarTitleDisplayMode(.inline)
+        .warningHaptic(when: isConfirmingDelete)
         .confirmationDialog("Delete this transaction for good?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
             Button("Delete Forever", role: .destructive, action: deleteSelected)
         } message: {

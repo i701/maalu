@@ -52,6 +52,7 @@ struct SalaryRulesView: View {
         .sheet(item: $editing) { rule in
             SalaryRuleFormView(model: model, editing: rule, onSaved: load)
         }
+        .warningHaptic(when: isConfirmingDelete)
         .confirmationDialog("Delete this rule?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive, action: delete)
         } message: {

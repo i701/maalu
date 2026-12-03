@@ -7,6 +7,7 @@ struct TransferSlabs: View {
     /// 0 for the top slab, 1 for the bottom one, while its list is open.
     @State private var picking: Int?
     @State private var turns = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var from: Account? { model.accounts.first { $0.id == model.draft.accountID } }
     private var to: Account? { model.toAccount }
@@ -32,7 +33,7 @@ struct TransferSlabs: View {
             }
             .opacity(isOpen ? 0 : 1)
             // the face is gone before the list appears, and back only after the list has gone, so the two never show at once
-            .animation(isOpen ? .easeOut(duration: 0.1) : .easeIn(duration: 0.16).delay(0.14), value: isOpen)
+            .animation(isOpen ? .easeOut(duration: 0.1) : .easeOut(duration: 0.16).delay(0.14), value: isOpen)
             .allowsHitTesting(!isOpen && picking == nil)
             if isOpen {
                 TransferAccountList(
@@ -75,18 +76,18 @@ struct TransferSlabs: View {
         close()
     }
 
-    /// The slab grows over the block on a quick spring, the list fading in as it grows. Explicit, so a Form row cannot swallow it.
+    /// The slab grows over the block on a quick spring, the list fading in as it grows. Explicit, so a Form row cannot swallow it. With Reduce Motion only the fades are left.
     private func open(_ index: Int) {
-        withAnimation(.spring(duration: 0.38, bounce: 0.08)) { picking = index }
+        withAnimation(reduceMotion ? nil : .spring(duration: 0.38, bounce: 0.08)) { picking = index }
     }
 
     private func close() {
-        withAnimation(.spring(duration: 0.3, bounce: 0)) { picking = nil }
+        withAnimation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0)) { picking = nil }
     }
 
     private func swap() {
         model.draft.reverseTransfer(inTwoCurrencies: model.needsToAmount)
         model.accountChanged()
-        withAnimation(.spring(duration: 0.6, bounce: 0.3)) { turns += 1 }
+        withAnimation(reduceMotion ? nil : .spring(duration: 0.6, bounce: 0.3)) { turns += 1 }
     }
 }
