@@ -47,10 +47,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.maalu.data.Api
 import app.maalu.data.ApiResult
+import app.maalu.data.Approval
 import app.maalu.data.SplitResult
 import app.maalu.data.SplitTask
 import app.maalu.data.approveLines
 import app.maalu.data.dayLabel
+import app.maalu.data.formatAgo
 import app.maalu.data.formatMoney
 import app.maalu.data.madeTotal
 import app.maalu.data.pendingLines
@@ -61,7 +63,8 @@ import app.maalu.ui.components.ChoiceChip
 import kotlinx.coroutines.launch
 
 /**
- * Pending: salaries that arrived and are waiting for their split to be approved. Each card says what arrived, what an automatic
+ * Pending: changes asked for with an API key (an AI agent, a script), which change nothing until you approve them (Approve makes
+ * the change as you; Reject drops it), and salaries that arrived and are waiting for their split to be approved. Each card says what arrived, what an automatic
  * rule already moved, what waits, and offers Approve (makes every line that can be made, as proposed), Review and edit (the same
  * dialog as splitting by hand) and Dismiss (the salary can still be split by hand later). [onChanged] tells the badge to count again.
  */
@@ -69,6 +72,7 @@ import kotlinx.coroutines.launch
 fun PendingScreen(api: Api, onChanged: () -> Unit) {
     val edges = rememberLazyListState()
     var tasks by remember { mutableStateOf<List<SplitTask>?>(null) }
+    var approvals by remember { mutableStateOf<List<Approval>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
     var refreshing by remember { mutableStateOf(false) }
@@ -79,10 +83,10 @@ fun PendingScreen(api: Api, onChanged: () -> Unit) {
     fun say(text: String) { scope.launch { snackbar?.showSnackbar(text) } }
 
     LaunchedEffect(reload) {
-        when (val r = api.get<List<SplitTask>>("salary-split-tasks")) {
-            is ApiResult.Ok -> { tasks = r.data; error = null }
-            is ApiResult.Failed -> error = r.message
-        }
+        val t = api.get<List<SplitTask>>("salary-split-tasks")
+        val a = api.get<List<Approval>>("approvals")
+        if (t is ApiResult.Ok && a is ApiResult.Ok) { tasks = t.data; approvals = a.data; error = null }
+        else error = ((t as? ApiResult.Failed) ?: (a as? ApiResult.Failed))?.message
         refreshing = false
     }
     fun changed() { reload++; onChanged() }
@@ -92,14 +96,41 @@ fun PendingScreen(api: Api, onChanged: () -> Unit) {
         list == null && error != null -> LoadFailed(error ?: "", onRetry = { reload++ })
         list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         else -> PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; reload++ }, modifier = Modifier.fillMaxSize()) {
-            if (list.isEmpty()) Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (list.isEmpty() && approvals.isEmpty()) Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Icons.Outlined.TaskAlt, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Nothing is waiting", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "When a salary arrives and you have split rules, its split waits here for you to approve.",
+                    "What an API key (an AI agent, a script) asks to change, and the split of a salary when you have split rules, wait here for you to approve.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
             } else LazyColumn(Modifier.fillMaxSize().fadeInOnAppear().fadingEdges(edges), state = edges, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(approvals, key = { "approval-" + it.id }) { approval -> Box(springItem()) {
+                    ApprovalCard(
+                        approval, busy = busyId == approval.id,
+                        onApprove = {
+                            busyId = approval.id
+                            scope.launch {
+                                when (val r = api.post("approvals/${approval.id}/approve")) {
+                                    is ApiResult.Ok -> say("Approved: ${approval.title}")
+                                    is ApiResult.Failed -> say(r.message.lines().first()) // it keeps waiting
+                                }
+                                changed()
+                                busyId = null
+                            }
+                        },
+                        onReject = {
+                            busyId = approval.id
+                            scope.launch {
+                                when (val r = api.post("approvals/${approval.id}/reject")) {
+                                    is ApiResult.Ok -> say("Rejected. Nothing changed.")
+                                    is ApiResult.Failed -> say(r.message.lines().first())
+                                }
+                                changed()
+                                busyId = null
+                            }
+                        },
+                    )
+                }}
                 items(list, key = { it.id }) { task -> Box(springItem()) {
                     TaskCard(
                         task, busy = busyId == task.id,
@@ -132,6 +163,31 @@ fun PendingScreen(api: Api, onChanged: () -> Unit) {
 
     reviewing?.let { id ->
         SalarySplitDialog(api, id, onClose = { reviewing = null; changed() }, onDone = { msg -> reviewing = null; say(msg); changed() })
+    }
+}
+
+/** What an API key asked to change: the title, which key and when, and every field it sent. Nothing has changed yet. */
+@Composable
+private fun ApprovalCard(approval: Approval, busy: Boolean, onApprove: () -> Unit, onReject: () -> Unit) {
+    Surface(modifier = Modifier.elevation(2, MaterialTheme.shapes.extraLarge), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column {
+                Text(approval.title, style = MaterialTheme.typography.titleMedium)
+                Text("Asked by ${approval.keyName} · ${formatAgo(approval.createdAt)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                approval.details.forEach { d ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(d.label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(0.4f))
+                        Text(d.value, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(0.6f))
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                PrimaryButton(onClick = onApprove, enabled = !busy) { Text(if (busy) "Working…" else "Approve") }
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = onReject, enabled = !busy) { Text("Reject") }
+            }
+        }
     }
 }
 

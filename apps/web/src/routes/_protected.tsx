@@ -7,6 +7,7 @@ import { setShortNumbers } from "#/lib/format";
 import { MapConfigProvider } from "#/lib/map-config";
 import { getMapConfigFn } from "#/server/map";
 import { unreadCountFn } from "#/server/notifications";
+import { approvalCountFn } from "#/server/approvals";
 import { pendingSplitCountFn } from "#/server/salary";
 
 export const Route = createFileRoute("/_protected")({
@@ -19,7 +20,7 @@ export const Route = createFileRoute("/_protected")({
 	// The bell's badge. Refetched with everything else after a change and when the tab regains focus.
 	loader: async () => ({
 		unread: await unreadCountFn(),
-		pending: await pendingSplitCountFn(),
+		pending: (await pendingSplitCountFn()) + (await approvalCountFn()),
 		map: await getMapConfigFn(),
 	}),
 	component: ProtectedLayout,

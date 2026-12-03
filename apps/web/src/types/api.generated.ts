@@ -324,6 +324,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Approvals
+         * @description Changes asked for with an API key, waiting for you to approve them, newest first.
+         */
+        get: operations["list_approvals_api_v1_approvals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approvals/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count Approvals
+         * @description How many are waiting (for the badge in the sidebar).
+         */
+        get: operations["count_approvals_api_v1_approvals_count_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approvals/{approval_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve
+         * @description Makes the change, as you: it is sent again through the API with your session, so it meets
+         *     every check a change made in the app meets. If it no longer works (the data changed since), it
+         *     keeps waiting and the reason comes back.
+         */
+        post: operations["approve_api_v1_approvals__approval_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approvals/{approval_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject
+         * @description Drops it: nothing is changed.
+         */
+        post: operations["reject_api_v1_approvals__approval_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/attachments/{attachment_id}": {
         parameters: {
             query?: never;
@@ -2955,6 +3037,61 @@ export interface components {
             /** Scopes */
             scopes?: string[] | null;
         };
+        /** ApprovalCount */
+        ApprovalCount: {
+            /** Count */
+            count: number;
+        };
+        /** ApprovalDetail */
+        ApprovalDetail: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /**
+         * ApprovalResponse
+         * @description A change asked for with an API key. An API key gets this back (202) instead of the change:
+         *     nothing happens until the user approves it in Maalu.
+         */
+        ApprovalResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at: string | null;
+            /**
+             * Details
+             * @description What was sent, one line a field, with names in place of ids
+             */
+            details: components["schemas"]["ApprovalDetail"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Key Name
+             * @description The API key that asked
+             */
+            key_name: string;
+            /** Method */
+            method: string;
+            status: components["schemas"]["ApprovalStatus"];
+            /**
+             * Title
+             * @description What it does, such as "Create transaction"
+             */
+            title: string;
+        };
+        /**
+         * ApprovalStatus
+         * @description Where a change asked for with an API key stands: it waits until a person decides.
+         * @enum {string}
+         */
+        ApprovalStatus: "pending" | "approved" | "rejected";
         /** AreaInfo */
         AreaInfo: {
             /** Key */
@@ -4951,7 +5088,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "payment_due" | "payment_overdue" | "installments_done" | "budget_warning" | "budget_over" | "goal_reached" | "split_waiting" | "money_short" | "card_due" | "card_overdue" | "card_limit" | "subscription_candidate";
+            kind: "payment_due" | "payment_overdue" | "installments_done" | "budget_warning" | "budget_over" | "goal_reached" | "split_waiting" | "money_short" | "card_due" | "card_overdue" | "card_limit" | "subscription_candidate" | "approval_waiting";
             /**
              * Link
              * @description A page of the app to open for it
@@ -7370,6 +7507,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiKeySecret"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_approvals_api_v1_approvals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"][];
+                };
+            };
+        };
+    };
+    count_approvals_api_v1_approvals_count_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalCount"];
+                };
+            };
+        };
+    };
+    approve_api_v1_approvals__approval_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approval_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_api_v1_approvals__approval_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approval_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
                 };
             };
             /** @description Validation Error */
@@ -11934,6 +12173,7 @@ export const pathsApiV1TransactionsSummaryGetParametersQueryKindAnyOf0Values: Re
 export const pathsApiV1TransactionsSummaryGetParametersQueryTag_matchValues: ReadonlyArray<FlattenedDeepRequired<paths>["/api/v1/transactions/summary"]["get"]["parameters"]["query"]["tag_match"]> = ["any", "all"];
 export const accountGroupValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AccountGroup"]> = ["cash", "accounts", "card", "savings", "prepaid", "investments", "overdrafts", "loan", "insurance", "others"];
 export const apiKeyResponseStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiKeyResponse"]["status"]> = ["active", "expired"];
+export const approvalStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApprovalStatus"]> = ["pending", "approved", "rejected"];
 export const budgetFixedLineStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BudgetFixedLine"]["state"]> = ["upcoming", "active", "ended"];
 export const budgetFixedLineStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BudgetFixedLine"]["status"]> = ["ok", "warning", "over"];
 export const budgetLineResponseStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BudgetLineResponse"]["status"]> = ["ok", "warning", "over"];
@@ -11952,7 +12192,7 @@ export const importSkippedOutcomeValues: ReadonlyArray<FlattenedDeepRequired<com
 export const intervalUnitValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["IntervalUnit"]> = ["week", "month", "year"];
 export const kindShareKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["KindShare"]["kind"]> = ["need", "want", "unsorted"];
 export const netWorthDriverKeyValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NetWorthDriver"]["key"]> = ["income", "spending", "adjustments", "transfers", "exchange_rates"];
-export const notificationResponseKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NotificationResponse"]["kind"]> = ["payment_due", "payment_overdue", "installments_done", "budget_warning", "budget_over", "goal_reached", "split_waiting", "money_short", "card_due", "card_overdue", "card_limit", "subscription_candidate"];
+export const notificationResponseKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NotificationResponse"]["kind"]> = ["payment_due", "payment_overdue", "installments_done", "budget_warning", "budget_over", "goal_reached", "split_waiting", "money_short", "card_due", "card_overdue", "card_limit", "subscription_candidate", "approval_waiting"];
 export const paymentMethodValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PaymentMethod"]> = ["cash", "bank_transfer", "debit_card", "credit_card", "other"];
 export const previewRowDuplicateAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PreviewRow"]["duplicate"]> = ["reference", "transfer", "possible"];
 export const previewRowTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PreviewRow"]["type"]> = ["income", "expense"];

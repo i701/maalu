@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Salaries that arrived and are waiting for their split to be approved.
+/// Changes asked for with an API key, and salaries waiting for their split, until they are approved.
 struct PendingView: View {
     @Environment(Session.self) private var session
     @State private var model = PendingModel()
@@ -11,6 +11,14 @@ struct PendingView: View {
         SurfaceList {
             if let error = model.errorMessage {
                 Text(error).foregroundStyle(.red)
+            }
+            ForEach(model.approvals) { approval in
+                PendingApprovalSection(
+                    approval: approval,
+                    isBusy: model.busyID == approval.id,
+                    onApprove: { approve(approval) },
+                    onReject: { reject(approval) }
+                )
             }
             ForEach(model.tasks) { task in
                 PendingTaskSection(
@@ -25,8 +33,8 @@ struct PendingView: View {
         .overlay {
             if model.isLoading {
                 ProgressView()
-            } else if model.tasks.isEmpty && model.errorMessage == nil {
-                ContentUnavailableView("Nothing is waiting", systemImage: "checkmark.circle", description: Text("When a salary arrives and you have split rules, its split waits here for you to approve."))
+            } else if model.isEmpty && model.errorMessage == nil {
+                ContentUnavailableView("Nothing is waiting", systemImage: "checkmark.circle", description: Text("What an API key (an AI agent, a script) asks to change, and the split of a salary when you have split rules, wait here for you to approve."))
             }
         }
         .gradientHeader(.accentOrange)
@@ -49,6 +57,20 @@ struct PendingView: View {
         Task {
             guard let api = session.api else { return }
             message = await model.approve(task, using: api)
+        }
+    }
+
+    private func approve(_ approval: Approval) {
+        Task {
+            guard let api = session.api else { return }
+            message = await model.approve(approval, using: api)
+        }
+    }
+
+    private func reject(_ approval: Approval) {
+        Task {
+            guard let api = session.api else { return }
+            message = await model.reject(approval, using: api)
         }
     }
 

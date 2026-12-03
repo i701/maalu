@@ -10,6 +10,12 @@ from app.services.account import (
     AccountStatementError,
 )
 from app.services.api_key import ApiKeyNotFoundError, ApiKeyRuleError, ApiKeyService
+from app.services.approval import (
+    ApprovalDecidedError,
+    ApprovalNotFoundError,
+    ApprovalService,
+    HeldForApproval,
+)
 from app.services.attachment import (
     AttachmentNotFoundError,
     AttachmentRuleError,
@@ -102,6 +108,9 @@ __all__ = [
     "ApiKeyNotFoundError",
     "ApiKeyRuleError",
     "ApiKeyService",
+    "ApprovalDecidedError",
+    "ApprovalNotFoundError",
+    "ApprovalService",
     "AttachmentNotFoundError",
     "AttachmentRuleError",
     "AttachmentService",
@@ -135,6 +144,7 @@ __all__ = [
     "GroupNotFoundError",
     "GroupRuleError",
     "GroupService",
+    "HeldForApproval",
     "ImportNotFoundError",
     "ImportService",
     "InvalidPasswordError",

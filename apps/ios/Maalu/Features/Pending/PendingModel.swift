@@ -4,22 +4,47 @@ import Observation
 @MainActor @Observable
 final class PendingModel {
     private(set) var tasks: [SalarySplitTask] = []
+    private(set) var approvals: [Approval] = []
     private(set) var isLoading = true
     private(set) var errorMessage: String?
-    /// The task being approved or dismissed.
+    /// The task or approval being answered.
     private(set) var busyID: String?
 
     func load(using api: Api) async {
-        let result: ApiResult<[SalarySplitTask]> = await api.get("salary-split-tasks")
+        let taskResult: ApiResult<[SalarySplitTask]> = await api.get("salary-split-tasks")
+        let approvalResult: ApiResult<[Approval]> = await api.get("approvals")
         guard !Task.isCancelled else { return }
         isLoading = false
-        switch result {
-        case .ok(let value, _):
-            tasks = value
+        switch (taskResult, approvalResult) {
+        case (.ok(let loadedTasks, _), .ok(let loadedApprovals, _)):
+            tasks = loadedTasks
+            approvals = loadedApprovals
             errorMessage = nil
-        case .failed(_, let message):
+        case (.failed(_, let message), _), (_, .failed(_, let message)):
             errorMessage = message
         }
+    }
+
+    var isEmpty: Bool { tasks.isEmpty && approvals.isEmpty }
+
+    /// Makes the change, as the person signed in. One that no longer works keeps waiting. Returns a message to show.
+    func approve(_ approval: Approval, using api: Api) async -> String {
+        busyID = approval.id
+        defer { busyID = nil }
+        let result = await api.post("approvals/\(approval.id)/approve")
+        await load(using: api)
+        if case .failed(_, let message) = result { return message }
+        return String(localized: "Approved: \(approval.title)")
+    }
+
+    /// Drops it; nothing changes. Returns a message to show.
+    func reject(_ approval: Approval, using api: Api) async -> String {
+        busyID = approval.id
+        defer { busyID = nil }
+        let result = await api.post("approvals/\(approval.id)/reject")
+        if case .failed(_, let message) = result { return message }
+        await load(using: api)
+        return String(localized: "Rejected. Nothing changed.")
     }
 
     /// Makes every line that can be made, as proposed. Returns a message to show.

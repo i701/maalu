@@ -1,0 +1,198 @@
+"""Changes asked for with an API key, held for a person to approve (`Approval`).
+
+The hold itself happens in `get_principal` (`dependencies.py`), the one place every key request
+passes: a key's write runs inside a savepoint, so the key hears at once whether it would work, and
+is then undone and kept here. Approving sends it again as the person who approves (the router does
+that, through the app itself), so it meets every check a change made in the app meets."""
+
+import json
+import uuid
+from datetime import UTC, datetime
+from typing import Any
+
+from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.enums import ApprovalStatus
+from app.models import (
+    Account,
+    ApiKey,
+    Approval,
+    BudgetLine,
+    Card,
+    Category,
+    Goal,
+    Subscription,
+    Tag,
+    Transaction,
+    TransactionGroup,
+    TransactionTemplate,
+    Vendor,
+)
+from app.services.notification import data_changed
+
+
+class ApprovalNotFoundError(Exception):
+    pass
+
+
+class ApprovalDecidedError(Exception):
+    """It was already approved or rejected."""
+
+
+# ids shown by name, for the person deciding (a path parameter or a field of the body)
+_NAMED: dict[str, type] = {
+    "account_id": Account,
+    "to_account_id": Account,
+    "card_id": Card,
+    "category_id": Category,
+    "vendor_id": Vendor,
+    "subscription_id": Subscription,
+    "goal_id": Goal,
+    "tag_id": Tag,
+    "group_id": TransactionGroup,
+    "template_id": TransactionTemplate,
+    "line_id": BudgetLine,
+    "transaction_id": Transaction,
+}
+
+
+def _label(field: str) -> str:
+    return field.removesuffix("_id").replace("_", " ").capitalize()
+
+
+def _plain(value: Any) -> str:
+    if value is None:
+        return "(cleared)"
+    if isinstance(value, bool):
+        return "Yes" if value else "No"
+    if isinstance(value, list):
+        return ", ".join(_plain(v) for v in value)
+    if isinstance(value, dict):
+        return ", ".join(f"{_label(k)}: {_plain(v)}" for k, v in value.items())
+    return str(value)
+
+
+class ApprovalService:
+    def __init__(self, db: AsyncSession) -> None:
+        self.db = db
+
+    async def _name(self, user_id: uuid.UUID, field: str, value: Any) -> str:
+        model = _NAMED.get(field)
+        try:
+            row_id = uuid.UUID(str(value))
+        except ValueError:
+            return _plain(value)
+        row = await self.db.scalar(
+            select(model).where(model.id == row_id, model.user_id == user_id)
+        )
+        if row is None:
+            return f"(not found: {value})"
+        if isinstance(row, Transaction):
+            what = row.description or "Transaction"
+            return f"{what}, {row.currency} {row.amount:,.2f} on {row.transaction_date:%d %b %Y}"
+        return row.name
+
+    async def _details(
+        self, user_id: uuid.UUID, path_params: dict[str, str], body: bytes | None
+    ) -> list[dict[str, str]]:
+        fields: list[tuple[str, Any]] = list(path_params.items())
+        try:
+            sent = json.loads(body) if body else None
+        except ValueError:
+            sent = None
+        if isinstance(sent, dict):
+            fields += sent.items()
+        elif sent is not None:
+            fields.append(("data", sent))
+        lines = []
+        for field, value in fields:
+            named = field in _NAMED and value is not None
+            shown = await self._name(user_id, field, value) if named else _plain(value)
+            lines.append({"label": _label(field), "value": shown})
+        return lines
+
+    async def hold(
+        self,
+        user_id: uuid.UUID,
+        key: ApiKey,
+        *,
+        method: str,
+        path: str,
+        title: str,
+        path_params: dict[str, str],
+        content_type: str | None,
+        body: bytes | None,
+    ) -> Approval:
+        approval = Approval(
+            user_id=user_id,
+            key=key,
+            method=method,
+            path=path,
+            title=title,
+            details=await self._details(user_id, path_params, body),
+            content_type=content_type,
+            body=body or None,
+        )
+        self.db.add(approval)
+        await self.db.flush()
+        data_changed(user_id)  # so the notification shows at the next look
+        return approval
+
+    def _pending(self, user_id: uuid.UUID):
+        return (Approval.user_id == user_id, Approval.status == ApprovalStatus.PENDING)
+
+    async def list_pending(self, user_id: uuid.UUID) -> list[Approval]:
+        stmt = select(Approval).where(*self._pending(user_id)).order_by(Approval.created_at.desc())
+        return list((await self.db.scalars(stmt)).all())
+
+    async def count_pending(self, user_id: uuid.UUID) -> int:
+        stmt = select(func.count()).select_from(Approval).where(*self._pending(user_id))
+        return await self.db.scalar(stmt) or 0
+
+    async def _decide(
+        self, user_id: uuid.UUID, approval_id: uuid.UUID, to: ApprovalStatus
+    ) -> Approval:
+        """Moves a pending one to `to`, refusing one already decided, so two clicks (or two
+        devices) can never both make it."""
+        moved = await self.db.execute(
+            update(Approval)
+            .where(Approval.id == approval_id, *self._pending(user_id))
+            .values(status=to, decided_at=datetime.now(UTC))
+            .execution_options(synchronize_session=False)
+        )
+        approval = await self.db.scalar(
+            select(Approval)
+            .where(Approval.id == approval_id, Approval.user_id == user_id)
+            .execution_options(populate_existing=True)
+        )
+        if approval is None:
+            raise ApprovalNotFoundError
+        if moved.rowcount == 0:
+            raise ApprovalDecidedError
+        return approval
+
+    async def claim(self, user_id: uuid.UUID, approval_id: uuid.UUID) -> Approval:
+        """Marks it approved and commits before it is sent again, so a second approve that comes in
+        meanwhile is refused instead of making it twice."""
+        approval = await self._decide(user_id, approval_id, ApprovalStatus.APPROVED)
+        await self.db.commit()
+        return approval
+
+    async def reopen(self, approval: Approval) -> None:
+        """Sending it again failed (the data changed since it was asked for): it waits again, so
+        the person can put things right and approve, or reject it. Committed here, because the
+        request is about to fail with the reason."""
+        approval.status = ApprovalStatus.PENDING
+        approval.decided_at = None
+        await self.db.commit()
+
+    async def reject(self, user_id: uuid.UUID, approval_id: uuid.UUID) -> Approval:
+        return await self._decide(user_id, approval_id, ApprovalStatus.REJECTED)
+
+
+class HeldForApproval(Exception):  # noqa: N818 - not an error: the key's change waits
+    """Raised once a key's change is held: the API answers 202 with the approval."""
+
+    def __init__(self, approval: Approval) -> None:
+        self.approval = approval

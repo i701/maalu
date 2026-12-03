@@ -11,6 +11,7 @@ from app.schemas.account import (
     BalanceHistory,
     CardStatement,
 )
+from app.schemas.approval import ApprovalCount, ApprovalDetail, ApprovalResponse
 from app.schemas.attachment import AttachmentResponse
 from app.schemas.backup import BackupRestored
 from app.schemas.budget import (
@@ -139,6 +140,9 @@ __all__ = [
     "AccountSummary",
     "AccountTrend",
     "AccountUpdate",
+    "ApprovalCount",
+    "ApprovalDetail",
+    "ApprovalResponse",
     "AttachmentResponse",
     "BackupRestored",
     "BalanceAfter",

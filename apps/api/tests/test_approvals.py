@@ -1,0 +1,139 @@
+"""An API key never changes anything by itself: its change is held until a person approves it."""
+
+from httpx import AsyncClient
+
+from tests.conftest import Signup
+
+TX = {
+    "type": "expense",
+    "amount": "12.50",
+    "payment_method": "cash",
+    "category": "A brand new category",
+    "description": "Lunch",
+    "transaction_date": "2026-01-02",
+}
+
+
+async def key_for(client: AsyncClient, auth, role: str = "assistant") -> dict[str, str]:
+    res = await client.post("/api/v1/api-keys", json={"name": "Claude", "role": role}, headers=auth)
+    assert res.status_code == 201, res.text
+    return {"Authorization": f"Bearer {res.json()['secret']}"}
+
+
+async def pending(client: AsyncClient, auth) -> list[dict]:
+    return (await client.get("/api/v1/approvals", headers=auth)).json()
+
+
+async def test_a_keys_change_waits_until_a_person_approves_it(client: AsyncClient, auth):
+    key = await key_for(client, auth)
+    account = (
+        await client.post(
+            "/api/v1/accounts", json={"name": "BML", "group": "accounts"}, headers=auth
+        )
+    ).json()
+    asked = await client.post(
+        "/api/v1/transactions", json={**TX, "account_id": account["id"]}, headers=key
+    )
+    assert asked.status_code == 202, asked.text
+    held = asked.json()
+    assert held["status"] == "pending"
+    assert held["title"] == "Create transaction"
+    assert held["key_name"] == "Claude"
+    assert {"label": "Account", "value": "BML"} in held["details"]
+    assert {"label": "Amount", "value": "12.50"} in held["details"]
+
+    # nothing happened: not the transaction, not the category it would have made
+    assert (await client.get("/api/v1/transactions", headers=auth)).json() == []
+    names = [c["name"] for c in (await client.get("/api/v1/categories", headers=auth)).json()]
+    assert TX["category"] not in names
+    assert [a["id"] for a in await pending(client, auth)] == [held["id"]]
+    assert (await client.get("/api/v1/approvals/count", headers=auth)).json() == {"count": 1}
+    kinds = [n["kind"] for n in (await client.get("/api/v1/notifications", headers=auth)).json()]
+    assert "approval_waiting" in kinds
+
+    done = await client.post(f"/api/v1/approvals/{held['id']}/approve", headers=auth)
+    assert done.status_code == 200, done.text
+    assert done.json()["status"] == "approved"
+    made = (await client.get("/api/v1/transactions", headers=auth)).json()
+    assert [(t["description"], t["amount"], t["account"]["name"]) for t in made] == [
+        ("Lunch", "12.5000", "BML")
+    ]
+    assert await pending(client, auth) == []
+    again = await client.post(f"/api/v1/approvals/{held['id']}/approve", headers=auth)
+    assert again.status_code == 409
+
+
+async def test_a_change_that_would_fail_tells_the_key_at_once_and_is_not_kept(
+    client: AsyncClient, auth
+):
+    key = await key_for(client, auth)
+    res = await client.post(
+        "/api/v1/transactions", json={**TX, "payment_method": None}, headers=key
+    )
+    assert res.status_code == 422
+    gone = await client.patch(
+        "/api/v1/transactions/00000000-0000-0000-0000-000000000001", json={}, headers=key
+    )
+    assert gone.status_code == 404
+    assert await pending(client, auth) == []
+
+
+async def test_a_key_can_neither_see_nor_approve_what_it_asked_for(client: AsyncClient, auth):
+    key = await key_for(client, auth, role="editor")
+    held = (await client.post("/api/v1/transactions", json=TX, headers=key)).json()
+    assert (await client.get("/api/v1/approvals", headers=key)).status_code == 403
+    res = await client.post(f"/api/v1/approvals/{held['id']}/approve", headers=key)
+    assert res.status_code == 403
+    assert (await client.get("/api/v1/transactions", headers=auth)).json() == []
+
+
+async def test_rejecting_drops_it(client: AsyncClient, auth):
+    key = await key_for(client, auth)
+    held = (await client.post("/api/v1/transactions", json=TX, headers=key)).json()
+    res = await client.post(f"/api/v1/approvals/{held['id']}/reject", headers=auth)
+    assert res.json()["status"] == "rejected"
+    assert await pending(client, auth) == []
+    late = await client.post(f"/api/v1/approvals/{held['id']}/approve", headers=auth)
+    assert late.status_code == 409
+    assert (await client.get("/api/v1/transactions", headers=auth)).json() == []
+
+
+async def test_a_change_that_no_longer_works_keeps_waiting_with_the_reason(
+    client: AsyncClient, auth
+):
+    key = await key_for(client, auth)
+    tx = (await client.post("/api/v1/transactions", json=TX, headers=auth)).json()
+    asked = await client.patch(
+        f"/api/v1/transactions/{tx['id']}", json={"amount": "20"}, headers=key
+    )
+    held = asked.json()
+    assert held["title"] == "Update transaction"
+    assert held["details"][0] == {
+        "label": "Transaction",
+        "value": "Lunch, MVR 12.50 on 02 Jan 2026",
+    }
+    trashed = await client.delete(f"/api/v1/transactions/{tx['id']}", headers=auth)
+    assert trashed.status_code in (200, 204), trashed.text
+    res = await client.post(f"/api/v1/approvals/{held['id']}/approve", headers=auth)
+    assert res.status_code == 404
+    assert res.json()["detail"].startswith("It could not be made:")
+    assert [a["id"] for a in await pending(client, auth)] == [held["id"]]
+
+
+async def test_someone_elses_approval_is_not_found(client: AsyncClient, auth, signup: Signup):
+    key = await key_for(client, auth)
+    held = (await client.post("/api/v1/transactions", json=TX, headers=key)).json()
+    bob = await signup("bob@example.com")
+    assert await pending(client, bob) == []
+    res = await client.post(f"/api/v1/approvals/{held['id']}/approve", headers=bob)
+    assert res.status_code == 404
+
+
+async def test_deleting_the_key_drops_what_it_asked_for(client: AsyncClient, auth):
+    made = await client.post(
+        "/api/v1/api-keys", json={"name": "Claude", "role": "assistant"}, headers=auth
+    )
+    key = {"Authorization": f"Bearer {made.json()['secret']}"}
+    await client.post("/api/v1/transactions", json=TX, headers=key)
+    await client.delete(f"/api/v1/api-keys/{made.json()['key']['id']}", headers=auth)
+    assert await pending(client, auth) == []

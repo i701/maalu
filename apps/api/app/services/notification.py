@@ -6,8 +6,8 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.enums import SplitTaskStatus, SubscriptionStatus
-from app.models import Notification, SalarySplitTask, Subscription, Transaction, User
+from app.enums import ApprovalStatus, SplitTaskStatus, SubscriptionStatus
+from app.models import Approval, Notification, SalarySplitTask, Subscription, Transaction, User
 from app.services.account import AccountService
 from app.services.available import AvailableService
 from app.services.budget import BudgetService
@@ -253,6 +253,25 @@ class NotificationService:
             )
         return made
 
+    async def _approval_waiting(self, user: User, known: set[str]) -> int:
+        """A change asked for with an API key, waiting on the Pending screen. Always told: it is
+        a safeguard, so it has no switch."""
+        stmt = select(Approval).where(
+            Approval.user_id == user.id, Approval.status == ApprovalStatus.PENDING
+        )
+        made = 0
+        for approval in (await self.db.scalars(stmt)).all():
+            made += await self._add(
+                user.id,
+                known,
+                kind="approval_waiting",
+                title=f"{approval.key.name} is waiting for your approval",
+                body=f"{approval.title}. Nothing changes until you approve it.",
+                link="/pending",
+                dedupe_key=f"approval:{approval.id}",
+            )
+        return made
+
     async def _candidates(self, user: User, known: set[str]) -> int:
         """A charge that repeats clearly (regular, alike, still going), not a subscription yet.
         Only the sure ones are told, one notification per vendor, so a loose guess never nags."""
@@ -285,7 +304,7 @@ class NotificationService:
             ).all()
         )
         today = date.today()
-        made = 0
+        made = await self._approval_waiting(user, known)
         if user.notify_payments:
             made += await self._payments(user, known, today)
             made += await self._installments(user, known)

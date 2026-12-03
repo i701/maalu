@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Annotated
 
@@ -12,6 +13,7 @@ from app.models import ApiKey, User, UserSession
 from app.services import (
     AccountService,
     ApiKeyService,
+    ApprovalService,
     AttachmentService,
     AvailableService,
     BackupService,
@@ -21,6 +23,7 @@ from app.services import (
     DashboardService,
     GoalService,
     GroupService,
+    HeldForApproval,
     ImportService,
     LinkService,
     NotificationService,
@@ -49,6 +52,10 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
 def get_api_key_service(db: DbSession) -> ApiKeyService:
     return ApiKeyService(db)
+
+
+def get_approval_service(db: DbSession) -> ApprovalService:
+    return ApprovalService(db)
 
 
 def get_user_service(db: DbSession) -> UserService:
@@ -176,6 +183,7 @@ BackupServiceDep = Annotated[BackupService, Depends(get_backup_service)]
 
 
 ApiKeyServiceDep = Annotated[ApiKeyService, Depends(get_api_key_service)]
+ApprovalServiceDep = Annotated[ApprovalService, Depends(get_approval_service)]
 
 
 @dataclass
@@ -192,7 +200,8 @@ async def get_principal(
     token: Annotated[str, Depends(oauth2_scheme)],
     sessions: SessionServiceDep,
     keys: ApiKeyServiceDep,
-) -> Principal:
+    db: DbSession,
+) -> AsyncIterator[Principal]:
     unauthorized = HTTPException(
         status.HTTP_401_UNAUTHORIZED,
         "Invalid or expired session",
@@ -217,14 +226,40 @@ async def get_principal(
                 if need
                 else "API keys cannot use this route",
             )
-        return Principal(user=user, key=key)
+        if api_scopes.action_for(request.method, path) == "read":
+            yield Principal(user=user, key=key)
+            return
+        # A key never changes anything by itself. Its change runs inside a savepoint, so the key
+        # hears at once whether it would work (a 422 or 409 reaches it as usual); then it is undone
+        # and kept for a person to approve. An error in the route never gets past the yield.
+        savepoint = await db.begin_nested()
+        yield Principal(user=user, key=key)
+        await savepoint.rollback()
+        route = request.scope.get("route")
+        query = request.url.query
+        approval = await ApprovalService(db).hold(
+            user.id,
+            key,
+            method=request.method,
+            path=request.url.path + (f"?{query}" if query else ""),
+            title=(route.summary or route.name.replace("_", " ")).capitalize()
+            if route
+            else request.method,
+            path_params=dict(request.path_params),
+            content_type=request.headers.get("content-type"),
+            body=await request.body(),
+        )
+        await db.commit()  # the exception below would roll it back
+        raise HeldForApproval(approval)
     signed_in = await sessions.authenticate(token)
     if signed_in is None:
         raise unauthorized
-    return Principal(user=signed_in[1], session=signed_in[0])
+    yield Principal(user=signed_in[1], session=signed_in[0])
 
 
-PrincipalDep = Annotated[Principal, Depends(get_principal)]
+# scope="function": a key's held change is undone and kept when the route returns, before get_db
+# commits (see get_principal)
+PrincipalDep = Annotated[Principal, Depends(get_principal, scope="function")]
 
 
 async def get_current_user(principal: PrincipalDep) -> User:

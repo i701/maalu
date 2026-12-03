@@ -147,7 +147,9 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
     var bellTick by remember { mutableIntStateOf(0) }
     androidx.compose.runtime.LaunchedEffect(route, selected, bellTick) {
         (api.get<app.maalu.data.UnreadCount>("notifications/unread-count") as? app.maalu.data.ApiResult.Ok)?.let { unread = it.data.count }
-        (api.get<app.maalu.data.SplitCount>("salary-split-tasks/count") as? app.maalu.data.ApiResult.Ok)?.let { pending = it.data.count }
+        val splits = (api.get<app.maalu.data.SplitCount>("salary-split-tasks/count") as? app.maalu.data.ApiResult.Ok)?.data?.count ?: 0
+        val approvals = (api.get<app.maalu.data.SplitCount>("approvals/count") as? app.maalu.data.ApiResult.Ok)?.data?.count ?: 0
+        pending = splits + approvals
     }
     // opening a screen from inside another (a notification, a link in a guide)
     val openTarget: (app.maalu.data.Target) -> Unit = { target ->

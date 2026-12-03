@@ -65,7 +65,9 @@ async def test_a_viewer_reads_but_cannot_change_anything(client: AsyncClient, au
     assert "transactions:write" in res.json()["detail"]
 
 
-async def test_an_assistant_can_add_a_transaction_but_not_delete_one(client: AsyncClient, auth):
+async def test_an_assistant_can_ask_to_add_a_transaction_but_not_delete_one(
+    client: AsyncClient, auth
+):
     secret = (await make(client, auth, role="assistant"))["secret"]
     tx = {
         "type": "expense",
@@ -74,8 +76,9 @@ async def test_an_assistant_can_add_a_transaction_but_not_delete_one(client: Asy
         "category": "Misc",
         "transaction_date": "2026-01-01",
     }
-    made = await client.post("/api/v1/transactions", json=tx, headers=bearer(secret))
-    assert made.status_code == 201, made.text
+    asked = await client.post("/api/v1/transactions", json=tx, headers=bearer(secret))
+    assert asked.status_code == 202, asked.text  # held for approval (test_approvals.py)
+    made = await client.post("/api/v1/transactions", json=tx, headers=auth)
     gone = await client.delete(f"/api/v1/transactions/{made.json()['id']}", headers=bearer(secret))
     assert gone.status_code == 403
     assert "transactions:delete" in gone.json()["detail"]

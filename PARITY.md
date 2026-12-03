@@ -9,7 +9,7 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 
 | | Web | Android | iOS |
 |---|---:|---:|---:|
-| ✅ done | 79 | 74 | 71 |
+| ✅ done | 80 | 75 | 72 |
 | 🟡 partial | 0 | 0 | 1 |
 | ❌ missing | 2 | 4 | 4 |
 | ➖ n/a | 3 | 6 | 8 |
@@ -46,6 +46,7 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 | **Change password**<br>Current password, a new one twice, and a code when two-factor is on. | ✅ done | ✅ done | ✅ done |
 | **Sign-in alerts**<br>The switch for the email sent at every sign-in. | ✅ done | ✅ done | ✅ done |
 | **API keys**<br>Keys for bots, scripts and agents with chosen permissions, an end date and rotation. | ✅ done | ➖ n/a | ➖ n/a |
+| **Approving what an API key asks to change**<br>Every change made with an API key (an AI agent, a script) waits on the Pending screen until you approve or reject it. | ✅ done | ✅ done | ✅ done |
 | **Your name**<br>An optional name (up to 80 characters) set at sign-up or in Profile, kept on the server; the Dashboard greets you with it. | ✅ done | ✅ done | 🟡 partial |
 
 - **Create the first account** (Android): The app has no Create account: an account is made on the web or with just seed.

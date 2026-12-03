@@ -6,6 +6,7 @@ from app.rate_limit import RateLimitedError
 from app.routers import (
     account,
     api_key,
+    approval,
     attachment,
     auth,
     backup,
@@ -29,6 +30,8 @@ from app.routers import (
     transfer_link,
     vendor,
 )
+from app.schemas import ApprovalResponse
+from app.services import HeldForApproval
 
 
 def create_app() -> FastAPI:
@@ -42,6 +45,11 @@ def create_app() -> FastAPI:
             headers={"Retry-After": str(exc.retry_after)},
         )
 
+    @app.exception_handler(HeldForApproval)
+    async def held(_: Request, exc: HeldForApproval) -> JSONResponse:
+        data = ApprovalResponse.model_validate(exc.approval).model_dump(mode="json")
+        return JSONResponse(data, status_code=202)
+
     @app.get("/health", tags=["meta"])
     async def health() -> dict[str, str]:
         return {"status": "ok"}
@@ -50,6 +58,7 @@ def create_app() -> FastAPI:
     app.include_router(meta.router, prefix="/api/v1")
     app.include_router(api_key.router, prefix="/api/v1")
     app.include_router(api_key.whoami_router, prefix="/api/v1")
+    app.include_router(approval.router, prefix="/api/v1")
     # before the transactions router: its fixed paths must not be read as a transaction id
     app.include_router(transfer_link.router, prefix="/api/v1")
     app.include_router(transaction.router, prefix="/api/v1")

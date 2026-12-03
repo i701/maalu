@@ -142,6 +142,8 @@ export type SalarySplitItem = Schemas["SalarySplitItem"];
 export type SalarySplitMade = Schemas["SalarySplitMade"];
 /** A salary waiting on the Pending screen, with its proposed split. */
 export type SalarySplitTask = Schemas["SalarySplitTaskResponse"];
+/** A change asked for with an API key, waiting on the Pending screen for a person to approve it. */
+export type Approval = Schemas["ApprovalResponse"];
 export type Category = Schemas["CategoryResponse"];
 export type TransactionSplit = Schemas["SplitResponse"];
 export type Transaction = Schemas["TransactionResponse"];

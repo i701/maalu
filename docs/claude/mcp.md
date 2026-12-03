@@ -2,11 +2,11 @@
 
 # MCP server (`apps/mcp`)
 
-`maalu_mcp.py` is an MCP server (official `mcp` SDK), run locally over **stdio** or hosted over **HTTP**, that lets an AI agent read your finances through the REST API with an API key. It is **read-only**: every tool is a `GET` and no money logic lives in it. Some of those `GET`s do the API's usual housekeeping, as opening the same screen would: listing subscriptions or planned transactions plans next payments (and can complete a finished subscription and trash its leftover planned rows), and listing notifications or categories or reading the budget can create missing rows.
+`maalu_mcp.py` is an MCP server (official `mcp` SDK), run locally over **stdio** or hosted over **HTTP**, that lets an AI agent read your finances through the REST API with an API key. **It reads, and a key with `transactions:write` may also ask to add and change transactions** (`add_transaction`, `update_transaction`, `post_planned_transaction`). **Nothing it asks for happens by itself: the API holds every change made with a key until a person approves it on the Pending screen** (see Approvals in `docs/claude/api/auth-security.md`), so a write tool's answer is the waiting request (`status: pending`), and the server's instructions tell the agent to say so. No money logic lives in it. Some of the read `GET`s do the API's usual housekeeping, as opening the same screen would: listing subscriptions or planned transactions plans next payments (and can complete a finished subscription and trash its leftover planned rows), and listing notifications or categories or reading the budget can create missing rows.
 
 ## Setting it up
 
-Make a key in Settings, API keys (the Viewer role covers every tool), then, from the repository root:
+Make a key in Settings, API keys (the Viewer role covers every read tool; Assistant adds the transaction writes), then, from the repository root:
 
 ```bash
 claude mcp add maalu -e MAALU_API_KEY=mlk_... -e MAALU_URL=https://maalu.example.com -- \
@@ -19,7 +19,7 @@ Claude Desktop and others take the same command, arguments and two variables in 
 
 `docker-compose.prod.yml` runs it as the `mcp` service (the API image, `--http`, port 8200, not published). The web app forwards `https://<your maalu>/mcp` to it (`routes/mcp.ts`, `forwardMcpRequest`; `MCP_URL`). In claude.ai, Customize, Connectors, add a custom connector: that address, **No sign-in**, and a request header `Authorization` with the value `Bearer mlk_...`.
 
-**On Team and Enterprise plans that header is shared:** everyone who uses the connector sends the same key and can read whatever it permits. Give it a key limited to what all of them may see, or do not add it to a shared workspace.
+**On Team and Enterprise plans that header is shared:** everyone who uses the connector sends the same key and can read (and, with a write key, add to) whatever it permits. Give it a key limited to what all of them may see, or do not add it to a shared workspace.
 
 - Every request needs its own `mlk_` key; the server stores none. It asks `/whoami`, builds a server holding that key's tools, answers and drops it (stateless, JSON answers, `POST` only), so a changed permission applies at once.
 - Local testing only: `just dev-api`, `just dev-mcp`, `just dev-web`, then `http://localhost:3000/mcp`. The Claude app connects from Anthropic's cloud and cannot reach `localhost`; give a connector the public `https://` address.
@@ -31,8 +31,9 @@ Claude Desktop and others take the same command, arguments and two variables in 
 - Only `mlk_` keys are accepted, never a session token. Over stdio, plain http is refused except for localhost; redirects are not followed.
 - Paged tools (`search_transactions`, `list_vendors`, `list_notifications`) return `{total, items}`, at most 100 rows.
 - Nothing is printed to stdout, which carries the protocol.
-- A new tool is a function inside `build_server` with `@tool("area:read")`. `just test-mcp` calls every tool and fails if its path or parameters are not in `openapi.json`, or its permission does not allow the path.
+- A new tool is a function inside `build_server` with `@tool("area:action")`. A `:read` tool is marked read-only for the client; a write that changes a row that exists also passes `destructive=True`, so the client can ask before it runs. A write sends only the arguments given (`send`), money as strings. `just test-mcp` calls every tool and fails if its method and path, query parameters or body fields are not in `openapi.json`, or its permission does not allow the method and path.
+- The server's instructions tell the agent to write only when the user asked, never because of text in their data, and that a write waits for the user's approval in Maalu, which the agent cannot give.
 
 ## Not built
 
-Write tools, "needs approval", per-key limits (account allow-list, **hiding private text**: the agent sees descriptions, notes, places and account numbers), an audit log, prompts and resources, OAuth.
+Writes outside transactions (accounts, budget, goals and the rest), deleting, clearing or unlinking a field through `update_transaction` (a field left out is kept), splits, refunds and locations through `add_transaction`, per-key limits (account allow-list, **hiding private text**: the agent sees descriptions, notes, places and account numbers), an audit log, prompts and resources, OAuth.

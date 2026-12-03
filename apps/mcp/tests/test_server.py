@@ -5,14 +5,30 @@ import httpx
 import httpx2
 import pytest
 from app import api_scopes
+from app.schemas.transaction import TransactionCreate
 from maalu_mcp import api_base, build_server, http_app
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
-SPEC = json.loads((Path(__file__).parents[2] / "web" / "openapi.json").read_text())["paths"]
+OPENAPI = json.loads((Path(__file__).parents[2] / "web" / "openapi.json").read_text())
+SPEC, SCHEMAS = OPENAPI["paths"], OPENAPI["components"]["schemas"]
 ID = "00000000-0000-0000-0000-000000000001"
-# every argument any tool takes, so each call sends all the query parameters it can
+# every argument any tool takes, so each call sends all the query parameters and fields it can
 ARGS = {
+    "amount": "12.50",
+    "transaction_date": "2026-01-02",
+    "transaction_time": "13:45",
+    "category": "Food",
+    "payment_method": "cash",
+    "description": "x",
+    "vendor_name": "x",
+    "card_id": ID,
+    "to_account_id": ID,
+    "to_amount": "3",
+    "currency": "USD",
+    "exchange_rate": "15.42",
+    "tags": ["x"],
+    "planned": True,
     "q": "x",
     "on": "2026-01-01",
     "to": "2026-01-31",
@@ -38,11 +54,17 @@ def server_with(scopes, handler):
     return build_server(client, set(scopes))
 
 
-def spec_for(path: str) -> dict:
-    return SPEC[path.replace(ID, "{transaction_id}")]["get"]
+def operation_for(request: httpx.Request) -> dict:
+    return SPEC[request.url.path.replace(ID, "{transaction_id}")][request.method.lower()]
 
 
-@pytest.mark.parametrize("scope", sorted(s for s in api_scopes.ALL_SCOPES if s.endswith(":read")))
+def body_fields(operation: dict) -> set[str]:
+    schema = operation["requestBody"]["content"]["application/json"]["schema"]
+    ref = next(s["$ref"] for s in [schema, *schema.get("anyOf", [])] if "$ref" in s)
+    return set(SCHEMAS[ref.rsplit("/", 1)[1]]["properties"])
+
+
+@pytest.mark.parametrize("scope", sorted(api_scopes.ALL_SCOPES))
 async def test_every_tool_matches_the_api_and_its_permission(scope):
     seen: list[httpx.Request] = []
 
@@ -56,18 +78,54 @@ async def test_every_tool_matches_the_api_and_its_permission(scope):
             result = await client.call_tool(tool.name, args)
             assert not result.is_error, (tool.name, result.content)
             request = seen[-1]
-            assert request.method == "GET"
-            assert api_scopes.allowed({scope}, "GET", api_scopes.strip_prefix(request.url.path)), (
-                tool.name,
-                request.url.path,
-            )
-            known = {p["name"] for p in spec_for(request.url.path).get("parameters", [])}
+            path = api_scopes.strip_prefix(request.url.path)
+            assert api_scopes.allowed({scope}, request.method, path), (tool.name, path)
+            operation = operation_for(request)
+            known = {p["name"] for p in operation.get("parameters", [])}
             assert set(request.url.params) <= known, tool.name
+            if request.content:
+                assert set(json.loads(request.content)) <= body_fields(operation), tool.name
 
 
-async def test_only_the_keys_tools_are_offered():
+async def test_only_the_keys_tools_are_offered_and_writes_are_marked():
     async with Client(server_with(["budget:read", "transactions:write"], None)) as client:
-        assert [t.name for t in (await client.list_tools()).tools] == ["get_budget"]
+        tools = {t.name: t.annotations for t in (await client.list_tools()).tools}
+    writes = {"add_transaction", "update_transaction", "post_planned_transaction"}
+    assert set(tools) == {"get_budget", *writes}
+    assert tools["get_budget"].read_only_hint
+    assert not any(tools[name].read_only_hint for name in writes)
+    assert not tools["add_transaction"].destructive_hint
+    assert tools["update_transaction"].destructive_hint
+
+
+async def test_a_write_sends_money_as_a_string_and_leaves_out_what_was_not_given():
+    seen: list[httpx.Request] = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(202, json={"id": ID, "status": "pending"})  # held for approval
+
+    args = {
+        "transaction_type": "expense",
+        "amount": "12.50",
+        "transaction_date": "2026-01-02",
+        "category": "Food",
+        "payment_method": "cash",
+    }
+    async with Client(server_with(["transactions:write"], handler)) as client:
+        result = await client.call_tool("add_transaction", args)
+    assert not result.is_error, result.content
+    assert json.loads(result.content[0].text)["status"] == "pending"
+    assert (seen[0].method, seen[0].url.path) == ("POST", "/api/v1/transactions")
+    assert json.loads(seen[0].content) == {
+        "type": "expense",
+        "amount": "12.50",
+        "transaction_date": "2026-01-02",
+        "category": "Food",
+        "payment_method": "cash",
+        "planned": False,
+    }
+    TransactionCreate.model_validate_json(seen[0].content)  # what the API itself will accept
 
 
 async def test_a_page_is_capped_and_carries_the_total():

@@ -92,6 +92,7 @@ ROUTES: list[tuple[str, str | None]] = [
     ("/backup", None),
     ("/email", None),
     ("/api-keys", None),
+    ("/approvals", None),  # a key's changes are approved by a person, never by a key
     ("/attachments", None),
     ("/places", None),  # place search sends what is typed to another service
     ("/salary-rules", None),  # these move money between accounts by themselves

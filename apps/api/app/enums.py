@@ -15,6 +15,14 @@ class SplitTaskStatus(StrEnum):
     DISMISSED = "dismissed"  # the user chose not to split it (it can still be split by hand)
 
 
+class ApprovalStatus(StrEnum):
+    """Where a change asked for with an API key stands: it waits until a person decides."""
+
+    PENDING = "pending"  # held, nothing changed yet
+    APPROVED = "approved"  # made, as the person who approved it
+    REJECTED = "rejected"  # dropped
+
+
 class SalaryRuleMode(StrEnum):
     """How much of a salary a rule sends on: a share of it, or a fixed amount."""
 

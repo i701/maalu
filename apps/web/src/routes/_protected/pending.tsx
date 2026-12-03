@@ -4,6 +4,7 @@ import { useState } from "react";
 import EmptyState from "#/components/EmptyState";
 import PageHeader from "#/components/PageHeader";
 import PendingOverlay from "#/components/PendingOverlay";
+import ApprovalCard from "#/components/pending/ApprovalCard";
 import PendingSplitCard from "#/components/pending/PendingSplitCard";
 import { RouterLink } from "#/components/RouterLinks";
 import SalarySplitHost from "#/components/SalarySplitHost";
@@ -11,20 +12,25 @@ import { useNotify } from "#/components/Notify";
 import { splitLines, splitRequest } from "#/lib/salary";
 import { unwrap } from "#/lib/unwrap";
 import { useAction } from "#/lib/use-action";
+import { approveFn, listApprovalsFn, rejectFn } from "#/server/approvals";
 import {
 	applySalarySplitFn,
 	dismissSalarySplitTaskFn,
 	listSalarySplitTasksFn,
 } from "#/server/salary";
-import type { SalarySplitTask } from "#/types/api";
+import type { Approval, SalarySplitTask } from "#/types/api";
 
 export const Route = createFileRoute("/_protected/pending")({
-	loader: async () => ({ tasks: unwrap(await listSalarySplitTasksFn()) }),
+	loader: async () => ({
+		approvals: unwrap(await listApprovalsFn()),
+		tasks: unwrap(await listSalarySplitTasksFn()),
+	}),
 	component: PendingPage,
 });
 
 function PendingPage() {
-	const { tasks } = Route.useLoaderData();
+	const { approvals, tasks } = Route.useLoaderData();
+	const waiting = approvals.length + tasks.length;
 	const { run, pending, error } = useAction();
 	const notify = useNotify();
 	const [reviewing, setReviewing] = useState<string | null>(null);
@@ -36,6 +42,16 @@ function PendingPage() {
 		if (items.length === 0) return;
 		if (await run(() => applySalarySplitFn({ data: { id: task.plan.salary_id, items } })))
 			notify(`${task.plan.title} split`);
+	}
+
+	async function approveChange(approval: Approval) {
+		if (await run(() => approveFn({ data: { id: approval.id } })))
+			notify(`Approved: ${approval.title}`);
+	}
+
+	async function reject(approval: Approval) {
+		if (await run(() => rejectFn({ data: { id: approval.id } })))
+			notify("Rejected. Nothing changed");
 	}
 
 	async function dismiss(task: SalarySplitTask) {
@@ -50,16 +66,15 @@ function PendingPage() {
 				symbol="task_alt"
 				accent="orange"
 				shape={4}
-				stats={
-					tasks.length > 0 ? [{ symbol: "task_alt", label: `${tasks.length} waiting` }] : undefined
-				}
-				description="Salary splits waiting for you to approve. Nothing moves until you say so, unless a rule is set to move automatically."
+				stats={waiting > 0 ? [{ symbol: "task_alt", label: `${waiting} waiting` }] : undefined}
+				description="Changes asked for with an API key, and salary splits, waiting for you to approve. Nothing changes until you say so, unless a salary rule is set to move automatically."
 			/>
 			<PendingOverlay>
-				{tasks.length === 0 ? (
+				{waiting === 0 ? (
 					<EmptyState firstRun symbol="task_alt" accent="orange" shape={4}>
-						Nothing is waiting. When a salary arrives and you have rules, its split shows up here
-						for you to approve. <RouterLink to="/settings">Set up your rules</RouterLink> or read{" "}
+						Nothing is waiting. What an API key (an AI agent, a script) asks to change, and the
+						split of a salary when you have rules, show up here for you to approve.{" "}
+						<RouterLink to="/settings">Set up your rules</RouterLink> or read{" "}
 						<RouterLink to="/docs/$slug" params={{ slug: "salary-split" }}>
 							how it works
 						</RouterLink>
@@ -70,6 +85,15 @@ function PendingPage() {
 						component="ul"
 						sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gap: 2, maxWidth: 720 }}
 					>
+						{approvals.map((approval) => (
+							<ApprovalCard
+								key={approval.id}
+								approval={approval}
+								busy={pending}
+								onApprove={approveChange}
+								onReject={reject}
+							/>
+						))}
 						{tasks.map((task) => (
 							<PendingSplitCard
 								key={task.id}
