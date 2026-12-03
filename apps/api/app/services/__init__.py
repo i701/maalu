@@ -14,6 +14,7 @@ from app.services.approval import (
     ApprovalDecidedError,
     ApprovalNotFoundError,
     ApprovalService,
+    ChangeWatch,
     HeldForApproval,
 )
 from app.services.attachment import (
@@ -133,6 +134,7 @@ __all__ = [
     "CategoryParentError",
     "CategoryProtectedError",
     "CategoryService",
+    "ChangeWatch",
     "DashboardService",
     "EmailAlreadyRegisteredError",
     "ExchangeRateRequiredError",

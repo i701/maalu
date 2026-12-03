@@ -1,7 +1,7 @@
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, DateTime, Enum, ForeignKey, LargeBinary, String, Uuid, func
+from sqlalchemy import JSON, DateTime, Enum, ForeignKey, LargeBinary, String, Uuid, func, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.enums import ApprovalStatus
@@ -32,6 +32,12 @@ class Approval(Base):
     # what it does, for the person deciding: worked out when it was asked for, with names, not ids
     title: Mapped[str] = mapped_column(String(200))
     details: Mapped[list[dict[str, str]]] = mapped_column(JSON, default=list)
+    # the transaction as approving would leave it (`TransactionResponse`), when one is touched,
+    # and what it would make along the way ({kind, name}): both read before the change is undone
+    preview: Mapped[dict | None] = mapped_column(JSON, default=None)
+    creates: Mapped[list[dict[str, str]]] = mapped_column(
+        JSON, default=list, server_default=text("'[]'")
+    )
     status: Mapped[ApprovalStatus] = mapped_column(
         Enum(
             ApprovalStatus,

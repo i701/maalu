@@ -3043,6 +3043,19 @@ export interface components {
             /** Count */
             count: number;
         };
+        /**
+         * ApprovalCreates
+         * @description Something approving would also make, found by name and not there yet.
+         */
+        ApprovalCreates: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "category" | "vendor" | "tag";
+            /** Name */
+            name: string;
+        };
         /** ApprovalDetail */
         ApprovalDetail: {
             /** Label */
@@ -3061,6 +3074,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Creates
+             * @description What approving would also make along the way
+             */
+            creates: components["schemas"]["ApprovalCreates"][];
             /** Decided At */
             decided_at: string | null;
             /**
@@ -3080,6 +3098,8 @@ export interface components {
             key_name: string;
             /** Method */
             method: string;
+            /** @description The transaction as approving would make or leave it, when the change touches exactly one */
+            preview: components["schemas"]["TransactionResponse"] | null;
             status: components["schemas"]["ApprovalStatus"];
             /**
              * Title
@@ -12187,6 +12207,7 @@ export const pathsApiV1TransactionsSummaryGetParametersQueryKindAnyOf0Values: Re
 export const pathsApiV1TransactionsSummaryGetParametersQueryTag_matchValues: ReadonlyArray<FlattenedDeepRequired<paths>["/api/v1/transactions/summary"]["get"]["parameters"]["query"]["tag_match"]> = ["any", "all"];
 export const accountGroupValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AccountGroup"]> = ["cash", "accounts", "card", "savings", "prepaid", "investments", "overdrafts", "loan", "insurance", "others"];
 export const apiKeyResponseStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiKeyResponse"]["status"]> = ["active", "expired"];
+export const approvalCreatesKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApprovalCreates"]["kind"]> = ["category", "vendor", "tag"];
 export const approvalStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApprovalStatus"]> = ["pending", "approved", "rejected"];
 export const budgetFixedLineStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BudgetFixedLine"]["state"]> = ["upcoming", "active", "ended"];
 export const budgetFixedLineStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BudgetFixedLine"]["status"]> = ["ok", "warning", "over"];

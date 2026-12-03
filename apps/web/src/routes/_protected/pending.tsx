@@ -30,6 +30,7 @@ export const Route = createFileRoute("/_protected/pending")({
 
 function PendingPage() {
 	const { approvals, tasks } = Route.useLoaderData();
+	const { user } = Route.useRouteContext();
 	const waiting = approvals.length + tasks.length;
 	const { run, pending, error } = useAction();
 	const notify = useNotify();
@@ -89,6 +90,7 @@ function PendingPage() {
 							<ApprovalCard
 								key={approval.id}
 								approval={approval}
+								baseCurrency={user.base_currency}
 								busy={pending}
 								onApprove={approveChange}
 								onReject={reject}

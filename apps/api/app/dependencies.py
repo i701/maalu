@@ -20,6 +20,7 @@ from app.services import (
     BudgetService,
     CardService,
     CategoryService,
+    ChangeWatch,
     DashboardService,
     GoalService,
     GroupService,
@@ -233,7 +234,10 @@ async def get_principal(
         # hears at once whether it would work (a 422 or 409 reaches it as usual); then it is undone
         # and kept for a person to approve. An error in the route never gets past the yield.
         savepoint = await db.begin_nested()
+        watch = ChangeWatch(db)
         yield Principal(user=user, key=key)
+        preview, creates = watch.preview(), watch.creates()  # before the rows are undone
+        watch.stop()
         await savepoint.rollback()
         route = request.scope.get("route")
         query = request.url.query
@@ -248,6 +252,8 @@ async def get_principal(
             path_params=dict(request.path_params),
             content_type=request.headers.get("content-type"),
             body=await request.body(),
+            preview=preview,
+            creates=creates,
         )
         raise HeldForApproval(approval)
     signed_in = await sessions.authenticate(token)

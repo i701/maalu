@@ -11,7 +11,9 @@ from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlsplit
 
-from sqlalchemy import func, select, update
+from pydantic import ValidationError
+from sqlalchemy import event, func, inspect, select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import api_scopes
@@ -31,11 +33,52 @@ from app.models import (
     TransactionTemplate,
     Vendor,
 )
+from app.schemas.transaction import TransactionResponse
 from app.services.notification import NotificationService, data_changed
 
 
 class ApprovalNotFoundError(Exception):
     pass
+
+
+# what a change can make along the way, found or created by name
+_CREATED = {Category: "category", Vendor: "vendor", Tag: "tag"}
+
+
+class ChangeWatch:
+    """What a held change makes and changes, seen at every flush while it runs and read before it
+    is undone: the one transaction it touches is kept as a preview of what approving gives, and a
+    category, vendor or tag it would make along the way is named."""
+
+    def __init__(self, db: AsyncSession) -> None:
+        self._session = db.sync_session
+        self._made: list[Any] = []
+        self._changed: list[Any] = []
+        self._listener = self._seen
+        event.listen(self._session, "after_flush", self._listener)
+
+    def _seen(self, session, _context) -> None:
+        self._made += [row for row in session.new if row not in self._made]
+        self._changed += [row for row in session.dirty if row not in self._changed]
+
+    def stop(self) -> None:
+        event.remove(self._session, "after_flush", self._listener)
+
+    def preview(self) -> dict | None:
+        """The transaction as approving would leave it; none when several are touched (a bulk
+        change), which the details describe instead."""
+        rows = [r for r in (*self._made, *self._changed) if isinstance(r, Transaction)]
+        # one whose columns were expired (a bulk statement) would need a load, which can't run here
+        if len(rows) != 1 or inspect(rows[0]).expired_attributes:
+            return None
+        try:
+            return TransactionResponse.model_validate(rows[0]).model_dump(mode="json")
+        except (SQLAlchemyError, ValidationError):  # something not loaded: the details still say it
+            return None
+
+    def creates(self) -> list[dict[str, str]]:
+        made = [(_CREATED[type(r)], r.name) for r in self._made if type(r) in _CREATED]
+        return [{"kind": kind, "name": name} for kind, name in sorted(made)]
 
 
 class ApprovalDecidedError(Exception):
@@ -153,6 +196,8 @@ class ApprovalService:
         path_params: dict[str, str],
         content_type: str | None,
         body: bytes | None,
+        preview: dict | None = None,
+        creates: list[dict[str, str]] | None = None,
     ) -> Approval:
         approval = Approval(
             user_id=user_id,
@@ -168,6 +213,8 @@ class ApprovalService:
             ),
             content_type=content_type,
             body=body or None,
+            preview=preview,
+            creates=creates or [],
         )
         self.db.add(approval)
         await self._commit(user_id)  # kept: the request goes on to fail with HeldForApproval

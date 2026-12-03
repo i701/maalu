@@ -1053,6 +1053,30 @@
         "title": "ApprovalCount",
         "type": "object"
       },
+      "ApprovalCreates": {
+        "description": "Something approving would also make, found by name and not there yet.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "category",
+              "vendor",
+              "tag"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ],
+        "title": "ApprovalCreates",
+        "type": "object"
+      },
       "ApprovalDetail": {
         "properties": {
           "label": {
@@ -1078,6 +1102,14 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "creates": {
+            "description": "What approving would also make along the way",
+            "items": {
+              "$ref": "#/components/schemas/ApprovalCreates"
+            },
+            "title": "Creates",
+            "type": "array"
           },
           "decided_at": {
             "anyOf": [
@@ -1113,6 +1145,17 @@
             "title": "Method",
             "type": "string"
           },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TransactionResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The transaction as approving would make or leave it, when the change touches exactly one"
+          },
           "status": {
             "$ref": "#/components/schemas/ApprovalStatus"
           },
@@ -1127,6 +1170,8 @@
           "status",
           "title",
           "details",
+          "preview",
+          "creates",
           "key_name",
           "method",
           "created_at",

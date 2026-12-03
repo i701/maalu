@@ -43,6 +43,7 @@ export default defineConfig(({ mode }) => {
 					"PlaceOutlined",
 					"ShowChart",
 					"InsertLinkOutlined",
+					"KeyOutlined",
 					"NotificationsNoneOutlined",
 					"PictureAsPdfOutlined",
 					"Tune",

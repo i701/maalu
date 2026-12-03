@@ -56,6 +56,15 @@ async def test_a_keys_change_waits_until_a_person_approves_it(client: AsyncClien
     assert held["key_name"] == "Claude"
     assert {"label": "Account", "value": "BML"} in held["details"]
     assert {"label": "Amount", "value": "12.50"} in held["details"]
+    # the transaction as approving would make it, and the category it would make along the way
+    preview = held["preview"]
+    assert (preview["description"], preview["amount"], preview["category"]) == (
+        "Lunch",
+        "12.5000",
+        TX["category"],
+    )
+    assert preview["account"]["name"] == "BML"
+    assert held["creates"] == [{"kind": "category", "name": TX["category"]}]
 
     # nothing happened: not the transaction, not the category it would have made
     assert (await client.get("/api/v1/transactions", headers=auth)).json() == []
@@ -125,6 +134,7 @@ async def test_a_change_that_no_longer_works_keeps_waiting_with_the_reason(
     )
     held = asked.json()
     assert held["title"] == "Update transaction"
+    assert held["preview"]["amount"] == "20.0000"  # the transaction as the change would leave it
     assert held["details"][0] == {
         "label": "Transaction",
         "value": "Lunch, MVR 12.50 on 02 Jan 2026",
@@ -304,3 +314,15 @@ async def test_the_list_pages_like_every_other_list(client: AsyncClient, auth):
     page = await client.get("/api/v1/approvals?limit=1&offset=1", headers=auth)
     assert [a["id"] for a in page.json()] == [everything.json()[1]["id"]]
     assert page.headers["X-Total-Count"] == "3"
+
+
+async def test_a_bulk_change_has_no_single_preview(client: AsyncClient, auth):
+    key = await key_for(client, auth)
+    ids = [
+        (await client.post("/api/v1/transactions", json=TX, headers=auth)).json()["id"]
+        for _ in range(2)
+    ]
+    held = await client.post("/api/v1/transactions/bulk/trash", json={"ids": ids}, headers=key)
+    assert held.status_code == 202, held.text
+    assert held.json()["preview"] is None
+    assert held.json()["creates"] == []
