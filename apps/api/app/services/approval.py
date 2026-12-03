@@ -30,6 +30,7 @@ from app.models import (
     Tag,
     Transaction,
     TransactionGroup,
+    TransactionSplit,
     TransactionTemplate,
     Vendor,
 )
@@ -110,6 +111,8 @@ _NAMED: dict[str, type] = {
     "to_line_id": BudgetLine,
     "transaction_id": Transaction,
     "refund_of_id": Transaction,
+    "refund_of_split_id": TransactionSplit,
+    "transfer_account_id": Account,
     "expense_id": Transaction,
     "income_id": Transaction,
 }
@@ -155,9 +158,12 @@ class ApprovalService:
             row_id = uuid.UUID(str(value))
         except ValueError:
             return _plain(value)
-        row = await self.db.scalar(
-            select(model).where(model.id == row_id, model.user_id == user_id)
-        )
+        query = select(model).where(model.id == row_id)
+        if model is TransactionSplit:  # an item is the user's when its transaction is
+            query = query.join(Transaction).where(Transaction.user_id == user_id)
+        else:
+            query = query.where(model.user_id == user_id)
+        row = await self.db.scalar(query)
         if row is None:
             return f"(not found: {value})"
         if isinstance(row, Transaction):
@@ -193,16 +199,28 @@ class ApprovalService:
         lines = []
         for field, value in fields:
             named = _named_as(field, area)
-            if named in _NAMED and value is not None:
-                values = value if isinstance(value, list) else [value]
-                shown = ", ".join([await self._name(user_id, named, v) for v in values])
-            else:
-                shown = _plain(value)
+            shown = await self._shown(user_id, area, field, value)
             # a list is labelled by what it holds ("Category"), one id by its own name ("Into")
             lines.append(
                 {"label": _label(named if field.endswith("ids") else field), "value": shown}
             )
         return lines
+
+    async def _shown(self, user_id: uuid.UUID, area: str | None, field: str, value: Any) -> str:
+        """A sent value for the person deciding, its ids by name, inside a nested row (an item, an
+        import row) too."""
+        named = _named_as(field, area)
+        if named in _NAMED and value is not None:
+            values = value if isinstance(value, list) else [value]
+            return ", ".join([await self._name(user_id, named, v) for v in values])
+        if isinstance(value, dict):
+            parts = [
+                f"{_label(k)}: {await self._shown(user_id, area, k, v)}" for k, v in value.items()
+            ]
+            return ", ".join(parts)
+        if isinstance(value, list) and value:
+            return ", ".join([await self._shown(user_id, area, field, v) for v in value])
+        return _plain(value)
 
     async def describe(
         self,

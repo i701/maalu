@@ -305,6 +305,29 @@ async def test_a_refund_and_a_merge_name_what_they_point_at(client: AsyncClient,
     ]
 
 
+async def test_an_item_a_refund_points_at_is_named(client: AsyncClient, auth):
+    items = [
+        {"name": "Eggs", "category": "Food", "amount": "10"},
+        {"name": "Headphones", "category": "Gadgets", "amount": "40"},
+    ]
+    purchase = {**TX, "amount": "50", "splits": items}
+    purchase.pop("category")
+    bought = (await client.post("/api/v1/transactions", json=purchase, headers=auth)).json()
+    phones = bought["splits"][1]["id"]
+    line = {"name": "x", "category": "x", "amount": "40", "refund_of_split_id": phones}
+    refund = {"type": "income", "amount": "40", "transaction_date": "2026-01-03"}
+    key = await key_for(client, auth)
+    held = await client.post(
+        "/api/v1/transactions",
+        json={**refund, "refund_of_id": bought["id"], "splits": [line]},
+        headers=key,
+    )
+    assert held.status_code == 202, held.text
+    [splits] = [d["value"] for d in held.json()["details"] if d["label"] == "Splits"]
+    assert "Refund of split: Headphones" in splits
+    assert phones not in splits
+
+
 async def test_the_list_pages_like_every_other_list(client: AsyncClient, auth):
     key = await key_for(client, auth)
     for _ in range(3):

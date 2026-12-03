@@ -259,6 +259,10 @@ async def test_a_declined_form_sends_nothing_and_an_account_given_is_not_asked()
         assert not seen
         assert not (await client.call_tool("add_transaction", {**NEW, "account_id": ID})).is_error
         assert len(seen) == 1
+        # a method the user gave is kept as it is: nothing to ask
+        paid = await client.call_tool("add_transaction", {**NEW, "payment_method": "debit_card"})
+        assert not paid.is_error
+        assert json.loads(seen[-1].content)["payment_method"] == "debit_card"
 
 
 async def test_hosted_asks_only_on_the_protocol_that_needs_no_open_connection():
