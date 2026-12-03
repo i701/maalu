@@ -290,6 +290,45 @@ async def test_an_account_gone_while_the_user_answered_is_never_swapped_for_anot
     assert not seen  # nothing sent, not even to the default account
 
 
+async def test_the_default_left_as_it_was_stays_that_account_whatever_its_name():
+    seen: list[httpx.Request] = []
+    twins = [  # the default is the second of two accounts named alike
+        {"id": OTHER, "name": "Wallet", "currency": "MVR"},
+        {"id": ID, "name": "Wallet", "currency": "MVR"},
+    ]
+    api = asking_api(seen)
+
+    def handler(request):
+        if request.url.path.endswith("/accounts"):
+            return httpx.Response(200, json=twins)
+        return api(request)
+
+    async def user(context, params):
+        return ElicitResult(
+            action="accept", content={"account": "Wallet", "paid_by": "Cash", "date": "2026-01-02"}
+        )
+
+    server = server_with(["transactions:write", "accounts:read"], handler)
+    async with Client(server, mode="legacy", elicitation_callback=user) as client:
+        assert not (await client.call_tool("add_transaction", NEW)).is_error
+    assert json.loads(seen[-1].content)["account_id"] == ID
+
+
+async def test_a_move_to_another_account_takes_its_currency():
+    seen: list[httpx.Request] = []
+
+    def handler(request):
+        seen.append(request)
+        if request.url.path.endswith(f"/accounts/{OTHER}"):
+            return httpx.Response(200, json={"id": OTHER, "currency": "USD"})
+        return httpx.Response(202, json={"id": ID, "status": "pending"})
+
+    move = {"transaction_id": ID, "account_id": OTHER, "exchange_rate": "15.42"}
+    async with Client(server_with(["transactions:write", "accounts:read"], handler)) as client:
+        assert not (await client.call_tool("update_transaction", move)).is_error
+    assert json.loads(seen[-1].content)["currency"] == "USD"
+
+
 async def test_hosted_asks_only_on_the_protocol_that_needs_no_open_connection():
     asked = []
 
