@@ -31,7 +31,8 @@ from app.routers import (
     vendor,
 )
 from app.schemas import ApprovalResponse
-from app.services import HeldForApproval
+from app.services import HeldForApproval, TriedOut
+from app.services.approval import DRY_RUN_HEADER
 
 
 def create_app() -> FastAPI:
@@ -49,6 +50,11 @@ def create_app() -> FastAPI:
     async def held(_: Request, exc: HeldForApproval) -> JSONResponse:
         data = ApprovalResponse.model_validate(exc.approval).model_dump(mode="json")
         return JSONResponse(data, status_code=202)
+
+    @app.exception_handler(TriedOut)
+    async def tried(_: Request, exc: TriedOut) -> JSONResponse:
+        # the header says it was only tried: `PATCH /approvals/{id}` refuses an answer without it
+        return JSONResponse(exc.result, headers={DRY_RUN_HEADER: "done"})
 
     @app.get("/health", tags=["meta"])
     async def health() -> dict[str, str]:

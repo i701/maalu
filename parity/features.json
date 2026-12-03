@@ -291,13 +291,14 @@
       "id": "approvals",
       "area": "security",
       "name": "Approving what an API key asks to change",
-      "summary": "Every change made with an API key (an AI agent, a script) waits on the Pending screen until you approve or reject it.",
+      "summary": "Every change made with an API key (an AI agent, a script) waits on the Pending screen until you approve, edit or reject it; the key can list what it asked for.",
       "web": {
         "status": "done",
         "evidence": [
           "apps/web/src/routes/_protected/pending.tsx",
           "apps/web/src/components/pending/ApprovalCard.tsx"
-        ]
+        ],
+        "note": "Edit (the transaction form on a waiting new transaction) is on the web only so far."
       },
       "android": {
         "status": "done",
@@ -319,7 +320,9 @@
         "/api/v1/approvals",
         "/api/v1/approvals/count",
         "/api/v1/approvals/{approval_id}/approve",
-        "/api/v1/approvals/{approval_id}/reject"
+        "/api/v1/approvals/{approval_id}/reject",
+        "/api/v1/approvals/mine",
+        "/api/v1/approvals/{approval_id}"
       ]
     },
     {

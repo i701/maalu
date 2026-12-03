@@ -8384,6 +8384,63 @@
         "title": "TransactionCreate",
         "type": "object"
       },
+      "TransactionDefaults": {
+        "description": "What a new transaction starts with when nothing else is said, as the app's form starts one:\nthe default account (none when you set none) and the payment method it suggests.",
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Name"
+          },
+          "base_currency": {
+            "title": "Base Currency",
+            "type": "string"
+          },
+          "currency": {
+            "description": "The default account's, else your base currency",
+            "title": "Currency",
+            "type": "string"
+          },
+          "payment_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethod"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Suggested for the default account"
+          }
+        },
+        "required": [
+          "account_id",
+          "account_name",
+          "currency",
+          "payment_method",
+          "base_currency"
+        ],
+        "title": "TransactionDefaults",
+        "type": "object"
+      },
       "TransactionResponse": {
         "description": "Public shape. `user_id` is deliberately omitted.",
         "properties": {
@@ -9911,6 +9968,17 @@
       "WhoAmI": {
         "description": "Who is asking: a person signed in, or a key (with what it may do).",
         "properties": {
+          "defaults": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TransactionDefaults"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a key that may add transactions: what a new one starts with"
+          },
           "expires_at": {
             "anyOf": [
               {
@@ -9973,7 +10041,8 @@
           "key_name",
           "role",
           "scopes",
-          "expires_at"
+          "expires_at",
+          "defaults"
         ],
         "title": "WhoAmI",
         "type": "object"
@@ -11114,6 +11183,160 @@
           }
         ],
         "summary": "Count Approvals",
+        "tags": [
+          "approvals"
+        ]
+      }
+    },
+    "/api/v1/approvals/mine": {
+      "get": {
+        "description": "For an API key: the changes it asked for itself, waiting, approved or rejected, newest first,\nso it can tell whether the person has decided. A key sees only its own; a person uses\n`GET /approvals`.",
+        "operationId": "list_my_approvals_api_v1_approvals_mine_get",
+        "parameters": [
+          {
+            "description": "Only those in this state",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ApprovalStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only those in this state",
+              "title": "Status"
+            }
+          },
+          {
+            "description": "Omit for all rows",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Omit for all rows",
+              "title": "Limit"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ApprovalResponse"
+                  },
+                  "title": "Response List My Approvals Api V1 Approvals Mine Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List My Approvals",
+        "tags": [
+          "approvals"
+        ]
+      }
+    },
+    "/api/v1/approvals/{approval_id}": {
+      "patch": {
+        "description": "Changes what a waiting request will send (the web's Edit). Your version is tried as you\nand undone, so a mistake comes back at once, and kept with its new details and preview. It\nstill waits: nothing is made until it is approved.",
+        "operationId": "revise_api_v1_approvals__approval_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "approval_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Approval Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "description": "What it should send instead (JSON)",
+                "title": "Data",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Revise",
         "tags": [
           "approvals"
         ]
@@ -19880,7 +20103,7 @@
     },
     "/api/v1/whoami": {
       "get": {
-        "description": "Who is asking and, for a key, what it may do: a script can check itself before it starts.",
+        "description": "Who is asking and, for a key, what it may do: a script can check itself before it starts.\nA key that may add transactions also hears what a new one starts with (`defaults`).",
         "operationId": "whoami_api_v1_whoami_get",
         "responses": {
           "200": {

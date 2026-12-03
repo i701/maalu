@@ -36,6 +36,9 @@ from app.models import (
 from app.schemas.transaction import TransactionResponse
 from app.services.notification import NotificationService, data_changed
 
+# sent by `PATCH /approvals/{id}` with a person's edit: their change is tried and undone, never made
+DRY_RUN_HEADER = "X-Maalu-Dry-Run"
+
 
 class ApprovalNotFoundError(Exception):
     pass
@@ -128,7 +131,7 @@ def _label(field: str) -> str:
 
 
 def _plain(value: Any) -> str:
-    if value is None:
+    if value is None or value == []:
         return "(cleared)"
     if isinstance(value, bool):
         return "Yes" if value else "No"
@@ -160,7 +163,13 @@ class ApprovalService:
         return row.name
 
     async def _details(
-        self, user_id: uuid.UUID, area: str | None, path_params: dict[str, str], body: bytes | None
+        self,
+        user_id: uuid.UUID,
+        area: str | None,
+        path_params: dict[str, str],
+        body: bytes | None,
+        *,
+        changing: bool,
     ) -> list[dict[str, str]]:
         fields: list[tuple[str, Any]] = list(path_params.items())
         try:
@@ -168,7 +177,8 @@ class ApprovalService:
         except ValueError:
             sent = None
         if isinstance(sent, dict):
-            fields += sent.items()
+            # a change's null removes something, worth saying; a new row's null is just nothing
+            fields += [(k, v) for k, v in sent.items() if changing or v not in (None, [])]
         elif sent is not None:
             fields.append(("data", sent))
         lines = []
@@ -185,6 +195,24 @@ class ApprovalService:
             )
         return lines
 
+    async def describe(
+        self,
+        user_id: uuid.UUID,
+        method: str,
+        path: str,
+        path_params: dict[str, str],
+        body: bytes | None,
+    ) -> list[dict[str, str]]:
+        """What a request sends, one line a field, with names in place of ids."""
+        area = api_scopes.area_of(api_scopes.strip_prefix(urlsplit(path).path))
+        return await self._details(
+            user_id,
+            area if isinstance(area, str) else None,
+            path_params,
+            body,
+            changing=method.upper() in ("PATCH", "PUT"),
+        )
+
     async def hold(
         self,
         user_id: uuid.UUID,
@@ -193,7 +221,7 @@ class ApprovalService:
         method: str,
         path: str,
         title: str,
-        path_params: dict[str, str],
+        details: list[dict[str, str]],
         content_type: str | None,
         body: bytes | None,
         preview: dict | None = None,
@@ -205,12 +233,7 @@ class ApprovalService:
             method=method,
             path=path,
             title=title,
-            details=await self._details(
-                user_id,
-                api_scopes.area_of(api_scopes.strip_prefix(urlsplit(path).path)) or None,
-                path_params,
-                body,
-            ),
+            details=details,
             content_type=content_type,
             body=body or None,
             preview=preview,
@@ -218,6 +241,45 @@ class ApprovalService:
         )
         self.db.add(approval)
         await self._commit(user_id)  # kept: the request goes on to fail with HeldForApproval
+        return approval
+
+    async def revise(
+        self,
+        user_id: uuid.UUID,
+        approval_id: uuid.UUID,
+        *,
+        body: bytes,
+        details: list[dict[str, str]],
+        preview: dict | None,
+        creates: list[dict[str, str]],
+    ) -> Approval:
+        """Replaces what a waiting request will send with the person's edit, already tried. It
+        still waits: only approving makes it."""
+        moved = await self.db.execute(
+            update(Approval)
+            .where(Approval.id == approval_id, *self._pending(user_id))
+            .values(
+                body=body,
+                content_type="application/json",
+                details=details,
+                preview=preview,
+                creates=creates,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        approval = await self.get(user_id, approval_id)
+        if moved.rowcount == 0:
+            raise ApprovalDecidedError
+        return approval
+
+    async def get(self, user_id: uuid.UUID, approval_id: uuid.UUID) -> Approval:
+        approval = await self.db.scalar(
+            select(Approval)
+            .where(Approval.id == approval_id, Approval.user_id == user_id)
+            .execution_options(populate_existing=True)
+        )
+        if approval is None:
+            raise ApprovalNotFoundError
         return approval
 
     async def _commit(self, user_id: uuid.UUID) -> None:
@@ -240,6 +302,33 @@ class ApprovalService:
             .offset(offset)
         )
         return list((await self.db.scalars(stmt)).all())
+
+    def _asked_by(self, key_id: uuid.UUID, status: ApprovalStatus | None):
+        return (Approval.api_key_id == key_id, *([Approval.status == status] if status else []))
+
+    async def list_for_key(
+        self,
+        key_id: uuid.UUID,
+        *,
+        status: ApprovalStatus | None = None,
+        limit: int | None = None,
+        offset: int = 0,
+    ) -> list[Approval]:
+        """What one key asked for, decided or not, newest first."""
+        stmt = (
+            select(Approval)
+            .where(*self._asked_by(key_id, status))
+            .order_by(Approval.created_at.desc(), Approval.id)
+            .limit(limit)
+            .offset(offset)
+        )
+        return list((await self.db.scalars(stmt)).all())
+
+    async def count_for_key(
+        self, key_id: uuid.UUID, *, status: ApprovalStatus | None = None
+    ) -> int:
+        stmt = select(func.count()).select_from(Approval).where(*self._asked_by(key_id, status))
+        return await self.db.scalar(stmt) or 0
 
     async def count_pending(self, user_id: uuid.UUID) -> int:
         stmt = select(func.count()).select_from(Approval).where(*self._pending(user_id))
@@ -287,6 +376,13 @@ class ApprovalService:
         approval = await self._decide(user_id, approval_id, ApprovalStatus.REJECTED)
         await self._commit(user_id)
         return approval
+
+
+class TriedOut(Exception):  # noqa: N818 - not an error: a person's edit was tried and undone
+    """Raised once a person's edit has been tried: the API answers with what it would do."""
+
+    def __init__(self, result: dict) -> None:
+        self.result = result
 
 
 class HeldForApproval(Exception):  # noqa: N818 - not an error: the key's change waits

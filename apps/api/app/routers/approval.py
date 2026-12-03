@@ -1,17 +1,51 @@
+import json
 import uuid
+from typing import Annotated, Any
 
 import httpx
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi import APIRouter, Body, HTTPException, Query, Request, Response, status
 
-from app.dependencies import ApprovalServiceDep, CurrentSession, CurrentUserId
+from app.dependencies import ApprovalServiceDep, CurrentSession, CurrentUserId, PrincipalDep
+from app.enums import ApprovalStatus
 from app.pagination import PageDep, set_total
 from app.schemas import ApprovalCount, ApprovalResponse
 from app.services import ApprovalDecidedError, ApprovalNotFoundError
+from app.services.approval import DRY_RUN_HEADER
 
 router = APIRouter(tags=["approvals"])
 
 _404 = HTTPException(status.HTTP_404_NOT_FOUND, "Approval not found")
 _409 = HTTPException(status.HTTP_409_CONFLICT, "It was already approved or rejected")
+
+
+async def _send(
+    request: Request,
+    method: str,
+    path: str,
+    body: bytes | None,
+    content_type: str | None,
+    *,
+    dry_run: bool = False,
+) -> httpx.Response:
+    """Sends a request through the app itself, as the person making this one (their session)."""
+    headers = {"Authorization": request.headers["authorization"]}
+    if content_type:
+        headers["Content-Type"] = content_type
+    if dry_run:
+        headers[DRY_RUN_HEADER] = "1"
+    transport = httpx.ASGITransport(app=request.app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://maalu") as client:
+        return await client.request(method, path, content=body, headers=headers)
+
+
+def _reason(response: httpx.Response) -> str:
+    try:
+        detail = response.json()["detail"]
+    except (ValueError, KeyError, TypeError):
+        return response.reason_phrase
+    if isinstance(detail, str):
+        return detail
+    return "; ".join(str(e.get("msg", e)) for e in detail)  # a validation error: what is wrong
 
 
 @router.get("/approvals", response_model=list[ApprovalResponse])
@@ -22,6 +56,26 @@ async def list_approvals(
     them, or one page with `limit`/`offset`. How many there are is in `X-Total-Count`."""
     set_total(response, await service.count_pending(user_id))
     return await service.list_pending(user_id, limit=page.limit, offset=page.offset)
+
+
+@router.get("/approvals/mine", response_model=list[ApprovalResponse])
+async def list_my_approvals(
+    principal: PrincipalDep,
+    service: ApprovalServiceDep,
+    response: Response,
+    page: PageDep,
+    state: Annotated[
+        ApprovalStatus | None, Query(alias="status", description="Only those in this state")
+    ] = None,
+):
+    """For an API key: the changes it asked for itself, waiting, approved or rejected, newest first,
+    so it can tell whether the person has decided. A key sees only its own; a person uses
+    `GET /approvals`."""
+    if principal.key is None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This is for an API key: use /approvals")
+    key_id = principal.key.id
+    set_total(response, await service.count_for_key(key_id, status=state))
+    return await service.list_for_key(key_id, status=state, limit=page.limit, offset=page.offset)
 
 
 @router.get("/approvals/count", response_model=ApprovalCount)
@@ -47,28 +101,47 @@ async def approve(
         raise _404 from None
     except ApprovalDecidedError:
         raise _409 from None
-    headers = {"Authorization": request.headers["authorization"]}
-    if approval.content_type:
-        headers["Content-Type"] = approval.content_type
-    transport = httpx.ASGITransport(app=request.app)
     try:
-        async with httpx.AsyncClient(transport=transport, base_url="http://maalu") as client:
-            made = await client.request(
-                approval.method, approval.path, content=approval.body, headers=headers
-            )
+        made = await _send(
+            request, approval.method, approval.path, approval.body, approval.content_type
+        )
     except Exception:
         await service.reopen(approval)  # the route crashed and made nothing: it waits again
         raise
     if not made.is_success:
         await service.reopen(approval)
-        try:
-            detail = made.json()["detail"]
-        except (ValueError, KeyError, TypeError):
-            detail = made.reason_phrase
-        if not isinstance(detail, str):  # a validation error: a list of what is wrong
-            detail = "; ".join(str(e.get("msg", e)) for e in detail)
-        raise HTTPException(made.status_code, f"It could not be made: {detail}")
+        raise HTTPException(made.status_code, f"It could not be made: {_reason(made)}")
     return approval
+
+
+@router.patch("/approvals/{approval_id}", response_model=ApprovalResponse)
+async def revise(
+    approval_id: uuid.UUID,
+    data: Annotated[dict[str, Any], Body(description="What it should send instead (JSON)")],
+    request: Request,
+    _: CurrentSession,
+    user_id: CurrentUserId,
+    service: ApprovalServiceDep,
+):
+    """Changes what a waiting request will send (the web's Edit). Your version is tried as you
+    and undone, so a mistake comes back at once, and kept with its new details and preview. It
+    still waits: nothing is made until it is approved."""
+    try:
+        approval = await service.get(user_id, approval_id)
+    except ApprovalNotFoundError:
+        raise _404 from None
+    body = json.dumps(data).encode()
+    tried = await _send(
+        request, approval.method, approval.path, body, "application/json", dry_run=True
+    )
+    if not tried.is_success:
+        raise HTTPException(tried.status_code, _reason(tried))
+    if tried.headers.get(DRY_RUN_HEADER) != "done":  # it was not only tried: never keep that
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "Your edit could not be tried")
+    try:
+        return await service.revise(user_id, approval_id, body=body, **tried.json())
+    except ApprovalDecidedError:
+        raise _409 from None
 
 
 @router.post("/approvals/{approval_id}/reject", response_model=ApprovalResponse)

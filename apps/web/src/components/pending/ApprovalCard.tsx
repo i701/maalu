@@ -1,5 +1,6 @@
 import CheckIcon from "@mui/icons-material/Check";
 import CloseIcon from "@mui/icons-material/Close";
+import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import KeyOutlinedIcon from "@mui/icons-material/KeyOutlined";
 import Box from "@mui/material/Box";
@@ -9,7 +10,7 @@ import Typography from "@mui/material/Typography";
 import { memo, useState } from "react";
 import ShapeTile from "#/components/ShapeTile";
 import IconSymbol from "#/components/Symbol";
-import { approvalHeadline, createsNote } from "#/lib/approvals";
+import { approvalHeadline, createsNote, isEditable } from "#/lib/approvals";
 import { formatAgo } from "#/lib/format";
 import { ACCENT } from "#/lib/m3";
 import { morph } from "#/lib/shape";
@@ -27,12 +28,15 @@ const ApprovalCard = memo(function ApprovalCard({
 	baseCurrency,
 	busy,
 	onApprove,
+	onEdit,
 	onReject,
 }: {
 	approval: Approval;
 	baseCurrency: string;
 	busy: boolean;
 	onApprove: (approval: Approval) => void;
+	/** Opens the transaction form on it: saving changes the request, approving still makes it. */
+	onEdit: (approval: Approval) => void;
 	onReject: (approval: Approval) => void;
 }) {
 	const [showSent, setShowSent] = useState(false);
@@ -99,6 +103,16 @@ const ApprovalCard = memo(function ApprovalCard({
 				>
 					Approve
 				</Button>
+				{isEditable(approval) && (
+					<Button
+						variant="outlined"
+						startIcon={<EditOutlinedIcon />}
+						disabled={busy}
+						onClick={() => onEdit(approval)}
+					>
+						Edit
+					</Button>
+				)}
 				<Button
 					color="inherit"
 					startIcon={<CloseIcon />}

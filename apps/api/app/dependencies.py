@@ -37,10 +37,12 @@ from app.services import (
     TemplateService,
     TransactionService,
     TransferLinkService,
+    TriedOut,
     UserService,
     VendorService,
 )
 from app.services.api_key import KEY_PREFIX
+from app.services.approval import DRY_RUN_HEADER
 
 # scope="function": the session commits (or rolls back) as soon as the route returns, **before** the
 # response is sent. Without it FastAPI runs the code after `yield` once the response has gone, so a
@@ -227,39 +229,53 @@ async def get_principal(
                 if need
                 else "API keys cannot use this route",
             )
-        if not api_scopes.is_held(request.method, path):
-            yield Principal(user=user, key=key)
-            return
-        # A key never changes anything by itself. Its change runs inside a savepoint, so the key
-        # hears at once whether it would work (a 422 or 409 reaches it as usual); then it is undone
-        # and kept for a person to approve. An error in the route never gets past the yield.
-        savepoint = await db.begin_nested()
-        watch = ChangeWatch(db)
-        yield Principal(user=user, key=key)
-        preview, creates = watch.preview(), watch.creates()  # before the rows are undone
-        watch.stop()
-        await savepoint.rollback()
-        route = request.scope.get("route")
-        query = request.url.query
-        approval = await ApprovalService(db).hold(
-            user.id,
-            key,
-            method=request.method,
-            path=request.url.path + (f"?{query}" if query else ""),
-            title=(route.summary or route.name.replace("_", " ")).capitalize()
-            if route
-            else request.method,
-            path_params=dict(request.path_params),
-            content_type=request.headers.get("content-type"),
-            body=await request.body(),
-            preview=preview,
-            creates=creates,
-        )
-        raise HeldForApproval(approval)
-    signed_in = await sessions.authenticate(token)
-    if signed_in is None:
-        raise unauthorized
-    yield Principal(user=signed_in[1], session=signed_in[0])
+        principal = Principal(user=user, key=key)
+    else:
+        signed_in = await sessions.authenticate(token)
+        if signed_in is None:
+            raise unauthorized
+        principal = Principal(user=signed_in[1], session=signed_in[0])
+        path = api_scopes.strip_prefix(request.url.path)
+    # A key never changes anything by itself, and a person editing what a key asked for tries
+    # their version first (DRY_RUN_HEADER, sent by `PATCH /approvals/{id}`). Either way the change
+    # runs inside a savepoint, so a 422 or 409 comes back as usual, and is then undone: a key's is
+    # kept for a person to approve, a try answers with what it would do. An error in the route
+    # never gets past the yield.
+    trying = principal.key is not None or request.headers.get(DRY_RUN_HEADER) == "1"
+    if not (trying and api_scopes.is_held(request.method, path)):
+        yield principal
+        return
+    savepoint = await db.begin_nested()
+    watch = ChangeWatch(db)
+    yield principal
+    preview, creates = watch.preview(), watch.creates()  # before the rows are undone
+    watch.stop()
+    await savepoint.rollback()
+    service = ApprovalService(db)
+    query = request.url.query
+    full_path = request.url.path + (f"?{query}" if query else "")
+    body = await request.body()
+    details = await service.describe(
+        principal.user.id, request.method, full_path, dict(request.path_params), body
+    )
+    if principal.key is None:
+        raise TriedOut({"details": details, "preview": preview, "creates": creates})
+    route = request.scope.get("route")
+    approval = await service.hold(
+        principal.user.id,
+        principal.key,
+        method=request.method,
+        path=full_path,
+        title=(route.summary or route.name.replace("_", " ")).capitalize()
+        if route
+        else request.method,
+        details=details,
+        content_type=request.headers.get("content-type"),
+        body=body,
+        preview=preview,
+        creates=creates,
+    )
+    raise HeldForApproval(approval)
 
 
 # scope="function": a key's held change is undone and kept when the route returns, before get_db

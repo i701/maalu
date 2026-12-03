@@ -69,7 +69,8 @@ const coordinate = (limit: number) =>
 		.regex(/^-?\d{1,3}(\.\d{1,6})?$/, "Enter a valid coordinate")
 		.refine((v) => Math.abs(Number(v)) <= limit, `Must be within ${limit} degrees`);
 
-const createSchema = z.object({
+/** What creating a transaction sends; also what editing a request an API key made sends. */
+export const createSchema = z.object({
 	type: z.enum(TRANSACTION_TYPES),
 	amount,
 	currency: currency.optional(),
@@ -96,6 +97,7 @@ const createSchema = z.object({
 	longitude: coordinate(180).nullable().optional(),
 	place: z.string().trim().max(200).nullable().optional(),
 });
+export type TransactionCreateInput = z.input<typeof createSchema>;
 
 const updateSchema = z.object({
 	id: z.uuid(),

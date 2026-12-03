@@ -16,6 +16,7 @@ from app.services.approval import (
     ApprovalService,
     ChangeWatch,
     HeldForApproval,
+    TriedOut,
 )
 from app.services.attachment import (
     AttachmentNotFoundError,
@@ -182,6 +183,7 @@ __all__ = [
     "TransactionService",
     "TransferLinkNotFoundError",
     "TransferLinkService",
+    "TriedOut",
     "TwoFactorCodeRequiredError",
     "TwoFactorLockedError",
     "TwoFactorStateError",

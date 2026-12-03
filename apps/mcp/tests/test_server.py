@@ -46,6 +46,9 @@ ARGS = {
     "max_amount": 2,
 }
 
+# where a shared argument name means something else for one tool
+ARGS_FOR = {"list_my_requests": {"status": "pending"}}
+
 
 def server_with(scopes, handler):
     client = httpx.AsyncClient(
@@ -74,7 +77,8 @@ async def test_every_tool_matches_the_api_and_its_permission(scope):
 
     async with Client(server_with([scope], handler)) as client:
         for tool in (await client.list_tools()).tools:
-            args = {k: v for k, v in ARGS.items() if k in tool.input_schema.get("properties", {})}
+            given = ARGS | ARGS_FOR.get(tool.name, {})
+            args = {k: v for k, v in given.items() if k in tool.input_schema.get("properties", {})}
             result = await client.call_tool(tool.name, args)
             assert not result.is_error, (tool.name, result.content)
             request = seen[-1]
@@ -91,7 +95,9 @@ async def test_only_the_keys_tools_are_offered_and_writes_are_marked():
     async with Client(server_with(["budget:read", "transactions:write"], None)) as client:
         tools = {t.name: t.annotations for t in (await client.list_tools()).tools}
     writes = {"add_transaction", "update_transaction", "post_planned_transaction"}
-    assert set(tools) == {"get_budget", *writes}
+    assert set(tools) == {"get_budget", "list_my_requests", "transaction_defaults", *writes}
+    assert tools["list_my_requests"].read_only_hint
+    assert tools["transaction_defaults"].read_only_hint
     assert tools["get_budget"].read_only_hint
     assert not any(tools[name].read_only_hint for name in writes)
     assert not tools["add_transaction"].destructive_hint
@@ -102,6 +108,8 @@ async def test_a_write_sends_money_as_a_string_and_leaves_out_what_was_not_given
     seen: list[httpx.Request] = []
 
     def handler(request):
+        if request.url.path.endswith("/whoami"):
+            return httpx.Response(200, json={"defaults": {}})  # no default account set
         seen.append(request)
         return httpx.Response(202, json={"id": ID, "status": "pending"})  # held for approval
 
@@ -126,6 +134,33 @@ async def test_a_write_sends_money_as_a_string_and_leaves_out_what_was_not_given
         "planned": False,
     }
     TransactionCreate.model_validate_json(seen[0].content)  # what the API itself will accept
+
+
+async def test_an_expense_with_no_account_starts_in_the_default_one():
+    seen: list[httpx.Request] = []
+    start = {"account_id": ID, "account_name": "Wallet", "payment_method": "cash"}
+
+    def handler(request):
+        if request.url.path.endswith("/whoami"):
+            return httpx.Response(200, json={"defaults": start})
+        seen.append(request)
+        return httpx.Response(202, json={"id": ID, "status": "pending"})
+
+    args = {
+        "transaction_type": "expense",
+        "amount": "5",
+        "transaction_date": "2026-01-02",
+        "category": "Food",
+    }
+    async with Client(server_with(["transactions:write"], handler)) as client:
+        assert not (await client.call_tool("add_transaction", args)).is_error
+        sent = json.loads(seen[-1].content)
+        assert (sent["account_id"], sent["payment_method"]) == (ID, "cash")
+        # what the user said wins over the defaults
+        await client.call_tool("add_transaction", {**args, "payment_method": "debit_card"})
+        assert json.loads(seen[-1].content)["payment_method"] == "debit_card"
+        await client.call_tool("add_transaction", {**args, "card_id": ID})
+        assert "account_id" not in json.loads(seen[-1].content)
 
 
 async def test_a_page_is_capped_and_carries_the_total():

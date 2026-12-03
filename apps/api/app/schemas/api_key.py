@@ -4,6 +4,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from app.enums import PaymentMethod
+
 KeyName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 Days = Annotated[int, Field(ge=1, le=3650)]
 
@@ -86,6 +88,17 @@ class ScopeCatalog(BaseModel):
     roles: list[RoleInfo]
 
 
+class TransactionDefaults(BaseModel):
+    """What a new transaction starts with when nothing else is said, as the app's form starts one:
+    the default account (none when you set none) and the payment method it suggests."""
+
+    account_id: uuid.UUID | None
+    account_name: str | None
+    currency: str = Field(description="The default account's, else your base currency")
+    payment_method: PaymentMethod | None = Field(description="Suggested for the default account")
+    base_currency: str
+
+
 class WhoAmI(BaseModel):
     """Who is asking: a person signed in, or a key (with what it may do)."""
 
@@ -94,3 +107,6 @@ class WhoAmI(BaseModel):
     role: str | None
     scopes: list[str] | None
     expires_at: datetime | None
+    defaults: TransactionDefaults | None = Field(
+        description="For a key that may add transactions: what a new one starts with"
+    )

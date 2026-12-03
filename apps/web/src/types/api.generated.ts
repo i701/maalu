@@ -365,6 +365,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/approvals/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List My Approvals
+         * @description For an API key: the changes it asked for itself, waiting, approved or rejected, newest first,
+         *     so it can tell whether the person has decided. A key sees only its own; a person uses
+         *     `GET /approvals`.
+         */
+        get: operations["list_my_approvals_api_v1_approvals_mine_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approvals/{approval_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Revise
+         * @description Changes what a waiting request will send (the web's Edit). Your version is tried as you
+         *     and undone, so a mistake comes back at once, and kept with its new details and preview. It
+         *     still waits: nothing is made until it is approved.
+         */
+        patch: operations["revise_api_v1_approvals__approval_id__patch"];
+        trace?: never;
+    };
     "/api/v1/approvals/{approval_id}/approve": {
         parameters: {
             query?: never;
@@ -2615,6 +2659,7 @@ export interface paths {
         /**
          * Whoami
          * @description Who is asking and, for a key, what it may do: a script can check itself before it starts.
+         *     A key that may add transactions also hears what a new one starts with (`defaults`).
          */
         get: operations["whoami_api_v1_whoami_get"];
         put?: never;
@@ -6351,6 +6396,26 @@ export interface components {
             vendor_name?: string | null;
         };
         /**
+         * TransactionDefaults
+         * @description What a new transaction starts with when nothing else is said, as the app's form starts one:
+         *     the default account (none when you set none) and the payment method it suggests.
+         */
+        TransactionDefaults: {
+            /** Account Id */
+            account_id: string | null;
+            /** Account Name */
+            account_name: string | null;
+            /** Base Currency */
+            base_currency: string;
+            /**
+             * Currency
+             * @description The default account's, else your base currency
+             */
+            currency: string;
+            /** @description Suggested for the default account */
+            payment_method: components["schemas"]["PaymentMethod"] | null;
+        };
+        /**
          * TransactionResponse
          * @description Public shape. `user_id` is deliberately omitted.
          */
@@ -6912,6 +6977,8 @@ export interface components {
          * @description Who is asking: a person signed in, or a key (with what it may do).
          */
         WhoAmI: {
+            /** @description For a key that may add transactions: what a new one starts with */
+            defaults: components["schemas"]["TransactionDefaults"] | null;
             /** Expires At */
             expires_at: string | null;
             /** Key Name */
@@ -7590,6 +7657,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApprovalCount"];
+                };
+            };
+        };
+    };
+    list_my_approvals_api_v1_approvals_mine_get: {
+        parameters: {
+            query?: {
+                /** @description Only those in this state */
+                status?: components["schemas"]["ApprovalStatus"] | null;
+                /** @description Omit for all rows */
+                limit?: number | null;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revise_api_v1_approvals__approval_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approval_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

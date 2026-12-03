@@ -92,6 +92,8 @@ ROUTES: list[tuple[str, str | None]] = [
     ("/backup", None),
     ("/email", None),
     ("/api-keys", None),
+    # a key may read what it asked for itself (the route answers only its own), nothing else here
+    ("/approvals/mine", "public"),
     ("/approvals", None),  # a key's changes are approved by a person, never by a key
     ("/attachments", None),
     ("/places", None),  # place search sends what is typed to another service

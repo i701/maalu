@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeApproval, makeTransaction } from "#/test/fixtures";
-import { approvalHeadline, createsNote, isNew, sentValue } from "./approvals";
+import { approvalHeadline, createsNote, isEditable, isNew, sentValue } from "./approvals";
 
 describe("approvalHeadline", () => {
 	it("says what a transaction change does, as a person would", () => {
@@ -66,5 +66,16 @@ describe("sentValue", () => {
 		expect(sentValue("Description", "debit_card")).toBe("debit_card");
 		expect(sentValue("Type", "something new")).toBe("something new");
 		expect(sentValue("Amount", "12.50")).toBe("12.50");
+	});
+});
+
+describe("isEditable", () => {
+	it("offers Edit only on a new transaction the form can draw", () => {
+		const preview = makeTransaction();
+		expect(isEditable(makeApproval({ preview }))).toBe(true);
+		expect(
+			isEditable(makeApproval({ preview, title: "Update transaction", method: "PATCH" })),
+		).toBe(false);
+		expect(isEditable(makeApproval({ preview: null }))).toBe(false);
 	});
 });

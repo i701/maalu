@@ -326,3 +326,97 @@ async def test_a_bulk_change_has_no_single_preview(client: AsyncClient, auth):
     assert held.status_code == 202, held.text
     assert held.json()["preview"] is None
     assert held.json()["creates"] == []
+
+
+async def test_a_key_lists_what_it_asked_for_and_nothing_else(client: AsyncClient, auth):
+    claude = await key_for(client, auth)
+    other = await key_for(client, auth)
+    first = (await client.post("/api/v1/transactions", json=TX, headers=claude)).json()
+    second = (await client.post("/api/v1/transactions", json=TX, headers=claude)).json()
+    await client.post("/api/v1/transactions", json=TX, headers=other)
+    await client.post(f"/api/v1/approvals/{first['id']}/reject", headers=auth)
+
+    mine = await client.get("/api/v1/approvals/mine", headers=claude)
+    assert mine.status_code == 200, mine.text
+    assert [(a["id"], a["status"]) for a in mine.json()] == [
+        (second["id"], "pending"),
+        (first["id"], "rejected"),
+    ]
+    assert mine.headers["X-Total-Count"] == "2"
+    waiting = await client.get("/api/v1/approvals/mine?status=pending", headers=claude)
+    assert [a["id"] for a in waiting.json()] == [second["id"]]
+    # a viewer key may look too (it has none), a person is pointed at /approvals
+    viewer = await key_for(client, auth, role="viewer")
+    assert (await client.get("/api/v1/approvals/mine", headers=viewer)).json() == []
+    assert (await client.get("/api/v1/approvals/mine", headers=auth)).status_code == 403
+
+
+async def test_an_edit_is_tried_kept_and_still_waits_until_approved(client: AsyncClient, auth):
+    key = await key_for(client, auth)
+    held = (await client.post("/api/v1/transactions", json=TX, headers=key)).json()
+    edited = {**TX, "amount": "15", "description": "Lunch for two", "category": "Food"}
+    res = await client.patch(f"/api/v1/approvals/{held['id']}", json=edited, headers=auth)
+    assert res.status_code == 200, res.text
+    after = res.json()
+    assert after["status"] == "pending"
+    assert (after["preview"]["amount"], after["preview"]["description"]) == (
+        "15.0000",
+        "Lunch for two",
+    )
+    assert after["creates"] == [{"kind": "category", "name": "Food"}]
+    assert {"label": "Amount", "value": "15"} in after["details"]
+    # trying it made nothing
+    assert (await client.get("/api/v1/transactions", headers=auth)).json() == []
+    names = [c["name"] for c in (await client.get("/api/v1/categories", headers=auth)).json()]
+    assert "Food" not in names
+
+    await client.post(f"/api/v1/approvals/{held['id']}/approve", headers=auth)
+    made = (await client.get("/api/v1/transactions", headers=auth)).json()
+    assert [(t["description"], t["amount"], t["category"]) for t in made] == [
+        ("Lunch for two", "15.0000", "Food")
+    ]
+
+
+async def test_an_edit_that_would_fail_is_refused_and_the_request_kept(client: AsyncClient, auth):
+    key = await key_for(client, auth)
+    held = (await client.post("/api/v1/transactions", json=TX, headers=key)).json()
+    bad = {**TX, "payment_method": None}
+    res = await client.patch(f"/api/v1/approvals/{held['id']}", json=bad, headers=auth)
+    assert res.status_code == 422
+    assert (await pending(client, auth))[0]["details"] == held["details"]
+    await client.post(f"/api/v1/approvals/{held['id']}/reject", headers=auth)
+    late = await client.patch(f"/api/v1/approvals/{held['id']}", json=TX, headers=auth)
+    assert late.status_code == 409
+
+
+async def test_a_key_cannot_edit_and_a_try_never_makes_anything(client: AsyncClient, auth):
+    key = await key_for(client, auth, role="editor")
+    held = (await client.post("/api/v1/transactions", json=TX, headers=key)).json()
+    res = await client.patch(f"/api/v1/approvals/{held['id']}", json=TX, headers=key)
+    assert res.status_code == 403
+    # a person sending the header themselves only gets the try back
+    tried = await client.post(
+        "/api/v1/transactions", json=TX, headers={**auth, "X-Maalu-Dry-Run": "1"}
+    )
+    assert tried.status_code == 200, tried.text
+    assert tried.headers["X-Maalu-Dry-Run"] == "done"
+    assert tried.json()["preview"]["description"] == "Lunch"
+    assert (await client.get("/api/v1/transactions", headers=auth)).json() == []
+
+
+async def test_a_new_rows_empty_fields_are_left_out_and_a_changes_say_cleared(
+    client: AsyncClient, auth
+):
+    key = await key_for(client, auth)
+    sent = {**TX, "transaction_time": None, "tags": []}
+    held = (await client.post("/api/v1/transactions", json=sent, headers=key)).json()
+    labels = [d["label"] for d in held["details"]]
+    assert "Transaction time" not in labels
+    assert "Tags" not in labels
+    tx = (await client.post("/api/v1/transactions", json=TX, headers=auth)).json()
+    change = {"transaction_time": None, "tags": []}
+    asked = (
+        await client.patch(f"/api/v1/transactions/{tx['id']}", json=change, headers=key)
+    ).json()
+    assert {"label": "Transaction time", "value": "(cleared)"} in asked["details"]
+    assert {"label": "Tags", "value": "(cleared)"} in asked["details"]

@@ -46,13 +46,14 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 | **Change password**<br>Current password, a new one twice, and a code when two-factor is on. | ✅ done | ✅ done | ✅ done |
 | **Sign-in alerts**<br>The switch for the email sent at every sign-in. | ✅ done | ✅ done | ✅ done |
 | **API keys**<br>Keys for bots, scripts and agents with chosen permissions, an end date and rotation. | ✅ done | ➖ n/a | ➖ n/a |
-| **Approving what an API key asks to change**<br>Every change made with an API key (an AI agent, a script) waits on the Pending screen until you approve or reject it. | ✅ done | ✅ done | ✅ done |
+| **Approving what an API key asks to change**<br>Every change made with an API key (an AI agent, a script) waits on the Pending screen until you approve, edit or reject it; the key can list what it asked for. | ✅ done | ✅ done | ✅ done |
 | **Your name**<br>An optional name (up to 80 characters) set at sign-up or in Profile, kept on the server; the Dashboard greets you with it. | ✅ done | ✅ done | 🟡 partial |
 
 - **Create the first account** (Android): The app has no Create account: an account is made on the web or with just seed.
 - **Create the first account** (iOS): Same as Android: the app has no Create account.
 - **API keys** (Android): Web only, by choice: API keys are managed on the web.
 - **API keys** (iOS): Web only, by choice: API keys are managed on the web.
+- **Approving what an API key asks to change** (Web): Edit (the transaction form on a waiting new transaction) is on the web only so far.
 - **Your name** (Android): Greets in the Dashboard's title and sets or clears the name in Settings. The app has no sign-up (see Create the first account), so it is never asked there.
 - **Your name** (iOS): Shows the name in the Dashboard greeting; it is set on the web, as the app has no sign-up and no profile edit yet.
 

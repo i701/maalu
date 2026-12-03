@@ -2,7 +2,11 @@ import type { AccountChoice } from "./AccountPicker";
 import { toScaled } from "#/lib/decimal";
 import { newPlacePayload, placeOf, placePayload, type PlaceValue } from "#/lib/places";
 import type { TemplateDraft } from "#/server/templates";
-import { createTransactionFn, updateTransactionFn } from "#/server/transactions";
+import {
+	createTransactionFn,
+	type TransactionCreateInput,
+	updateTransactionFn,
+} from "#/server/transactions";
 import type {
 	Account,
 	AccountRef,
@@ -141,8 +145,11 @@ export type SubRef = { id: string; name: string };
 
 type Send = () => ReturnType<typeof createTransactionFn | typeof updateTransactionFn>;
 
-/** Either a message for the user, or the request to send and what to tell them when it worked. */
-export type TransactionRequest = { error: string } | { send: Send; success: string };
+/** Either a message for the user, or the request to send and what to tell them when it worked;
+ * for a new transaction also its body (`create`), which editing a waiting request sends instead. */
+export type TransactionRequest =
+	| { error: string }
+	| { send: Send; success: string; create?: TransactionCreateInput };
 
 /** What the form's values point at, looked up: the request builders need these as well. */
 export type State = {
@@ -169,6 +176,7 @@ function transferRequest(v: TxValues, s: State): TransactionRequest {
 		to_amount: s.crossCurrency ? v.to_amount : undefined,
 		planned: v.planned,
 	};
+	const create = { ...fields, description: v.description || undefined, tags: v.tags };
 	return {
 		success: transaction
 			? "Transfer updated"
@@ -183,9 +191,8 @@ function transferRequest(v: TxValues, s: State): TransactionRequest {
 							changes: { ...fields, description: v.description || null, tags: v.tags },
 						},
 					})
-				: createTransactionFn({
-						data: { ...fields, description: v.description || undefined, tags: v.tags },
-					}),
+				: createTransactionFn({ data: create }),
+		...(transaction ? {} : { create }),
 	};
 }
 
@@ -231,21 +238,20 @@ function ordinaryRequest(v: TxValues, s: State): TransactionRequest {
 	};
 
 	if (!transaction) {
+		const create = {
+			...base,
+			description: description || undefined,
+			vendor_name: vendorName || undefined,
+			subscription_id: subscription?.id,
+			account_id: accountId || undefined,
+			card_id: card?.id,
+			tags: v.tags,
+			...newPlacePayload(v.location),
+		};
 		return {
 			success: v.planned ? "Planned transaction added" : "Transaction added",
-			send: () =>
-				createTransactionFn({
-					data: {
-						...base,
-						description: description || undefined,
-						vendor_name: vendorName || undefined,
-						subscription_id: subscription?.id,
-						account_id: accountId || undefined,
-						card_id: card?.id,
-						tags: v.tags,
-						...newPlacePayload(v.location),
-					},
-				}),
+			send: () => createTransactionFn({ data: create }),
+			create,
 		};
 	}
 

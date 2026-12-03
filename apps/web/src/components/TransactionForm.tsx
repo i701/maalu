@@ -4,6 +4,7 @@ import { useWatch } from "react-hook-form";
 import { placeOf } from "#/lib/places";
 import { useSheet } from "#/lib/sheet";
 import { useAction } from "#/lib/use-action";
+import type { TransactionCreateInput } from "#/server/transactions";
 import {
 	type Account,
 	type Card,
@@ -14,6 +15,7 @@ import {
 	type TransactionTemplate,
 	type TransactionType,
 	type Vendor,
+	type ApiResult,
 } from "#/types/api";
 import AttachmentsField from "./AttachmentsField";
 import FormDialog from "./FormDialog";
@@ -61,6 +63,7 @@ export default function TransactionForm({
 	baseCurrency,
 	onClose,
 	onCreated,
+	revise,
 }: {
 	/** undefined = create a new transaction */
 	transaction?: Transaction;
@@ -83,6 +86,10 @@ export default function TransactionForm({
 	onClose: () => void;
 	/** Called with a transaction that was just created (not edited). */
 	onCreated?: (created: Transaction) => void;
+	/** Editing what an API key asked for: Save sends the new transaction's body here (to the
+	 * waiting request) and makes nothing; it is made when the request is approved. Files, links,
+	 * templates and "add another" are left out, since there is no transaction yet. */
+	revise?: (body: TransactionCreateInput) => Promise<ApiResult<unknown>>;
 }) {
 	const { run, pending, error } = useAction();
 	const sheet = useSheet(onClose);
@@ -142,6 +149,20 @@ export default function TransactionForm({
 		const request = buildTransactionRequest(values, state);
 		if ("error" in request) return setLocalError(request.error);
 		setLocalError(null);
+		if (revise) {
+			const { create } = request;
+			if (!create) return;
+			setBusy(true);
+			try {
+				if (await run(() => revise(create))) {
+					notify("Saved. It still waits for your approval");
+					sheet.close();
+				}
+			} finally {
+				setBusy(false);
+			}
+			return;
+		}
 		let refocus = false;
 		setBusy(true);
 		try {
@@ -179,7 +200,7 @@ export default function TransactionForm({
 	return (
 		<>
 			<FormDialog
-				title={transaction ? "Edit transaction" : "Add transaction"}
+				title={revise ? "Edit request" : transaction ? "Edit transaction" : "Add transaction"}
 				error={localError ?? error}
 				pending={pending || busy}
 				onSubmit={handleSubmit(submit)}
@@ -189,7 +210,7 @@ export default function TransactionForm({
 				maxWidth={splits.enabled && !isTransfer ? "md" : "sm"}
 			>
 				<Grid container columnSpacing={2} key={fields.round}>
-					{!transaction && templates.length > 0 && (
+					{!transaction && !revise && templates.length > 0 && (
 						<Cell size={12}>
 							<TemplatePicker
 								templates={templates}
@@ -255,17 +276,20 @@ export default function TransactionForm({
 
 					<TagsAndNote control={control} tags={tags} tagsKey={vendorDefaults.tagsKey} />
 
-					<Cell size={12}>
-						<AttachmentsField state={attachments} links={links} />
-					</Cell>
-
-					<Cell size={12}>
-						<FormFooter
-							another={transaction ? undefined : another}
-							onAnotherChange={setAnother}
-							onSaveTemplate={() => setSavingTemplate(true)}
-						/>
-					</Cell>
+					{!revise && (
+						<>
+							<Cell size={12}>
+								<AttachmentsField state={attachments} links={links} />
+							</Cell>
+							<Cell size={12}>
+								<FormFooter
+									another={transaction ? undefined : another}
+									onAnotherChange={setAnother}
+									onSaveTemplate={() => setSavingTemplate(true)}
+								/>
+							</Cell>
+						</>
+					)}
 				</Grid>
 			</FormDialog>
 			{savingTemplate && (

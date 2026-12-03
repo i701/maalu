@@ -284,3 +284,31 @@ async def test_keys_are_not_in_a_backup(client: AsyncClient, auth):
     backup = (await client.get("/api/v1/backup", headers=auth)).text
     assert made["secret"] not in backup
     assert made["key"]["id"] not in backup
+
+
+async def test_a_key_that_adds_transactions_hears_what_a_new_one_starts_with(
+    client: AsyncClient, auth
+):
+    assistant = bearer((await make(client, auth, role="assistant"))["secret"])
+    viewer = bearer((await make(client, auth, role="viewer"))["secret"])
+    bare = (await client.get("/api/v1/whoami", headers=assistant)).json()["defaults"]
+    assert bare == {
+        "account_id": None,
+        "account_name": None,
+        "currency": "MVR",
+        "payment_method": None,
+        "base_currency": "MVR",
+    }
+    account = (
+        await client.post(
+            "/api/v1/accounts", json={"name": "Wallet", "group": "cash"}, headers=auth
+        )
+    ).json()
+    await client.patch("/api/v1/users/me", json={"default_account_id": account["id"]}, headers=auth)
+    set_ = (await client.get("/api/v1/whoami", headers=assistant)).json()["defaults"]
+    assert (set_["account_id"], set_["account_name"], set_["payment_method"]) == (
+        account["id"],
+        "Wallet",
+        "cash",
+    )
+    assert (await client.get("/api/v1/whoami", headers=viewer)).json()["defaults"] is None

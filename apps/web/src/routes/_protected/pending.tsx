@@ -8,11 +8,15 @@ import ApprovalCard from "#/components/pending/ApprovalCard";
 import PendingSplitCard from "#/components/pending/PendingSplitCard";
 import { RouterLink } from "#/components/RouterLinks";
 import SalarySplitHost from "#/components/SalarySplitHost";
+import TransactionForm from "#/components/TransactionForm";
+import type { FormLists } from "#/components/account/AccountTransactionList";
+import { seedFromTransaction } from "#/components/transaction-form/request";
 import { useNotify } from "#/components/Notify";
 import { splitLines, splitRequest } from "#/lib/salary";
 import { unwrap } from "#/lib/unwrap";
+import { loadFormLists } from "#/lib/form-lists";
 import { useAction } from "#/lib/use-action";
-import { approveFn, listApprovalsFn, rejectFn } from "#/server/approvals";
+import { approveFn, listApprovalsFn, rejectFn, reviseApprovalFn } from "#/server/approvals";
 import {
 	applySalarySplitFn,
 	dismissSalarySplitTaskFn,
@@ -35,6 +39,9 @@ function PendingPage() {
 	const { run, pending, error } = useAction();
 	const notify = useNotify();
 	const [reviewing, setReviewing] = useState<string | null>(null);
+	// the request being edited, with what the form needs (fetched only when Edit is pressed)
+	const [editing, setEditing] = useState<{ approval: Approval; lists: FormLists } | null>(null);
+	const [opening, setOpening] = useState(false);
 
 	/** Make the split as proposed: every line that can be made and has not been. */
 	async function approve(task: SalarySplitTask) {
@@ -48,6 +55,15 @@ function PendingPage() {
 	async function approveChange(approval: Approval) {
 		if (await run(() => approveFn({ data: { id: approval.id } })))
 			notify(`Approved: ${approval.title}`);
+	}
+
+	async function edit(approval: Approval) {
+		setOpening(true);
+		try {
+			setEditing({ approval, lists: await loadFormLists(user.base_currency) });
+		} finally {
+			setOpening(false);
+		}
 	}
 
 	async function reject(approval: Approval) {
@@ -91,8 +107,9 @@ function PendingPage() {
 								key={approval.id}
 								approval={approval}
 								baseCurrency={user.base_currency}
-								busy={pending}
+								busy={pending || opening}
 								onApprove={approveChange}
+								onEdit={edit}
 								onReject={reject}
 							/>
 						))}
@@ -115,6 +132,14 @@ function PendingPage() {
 				)}
 			</PendingOverlay>
 			<SalarySplitHost id={reviewing} onClose={() => setReviewing(null)} />
+			{editing?.approval.preview && (
+				<TransactionForm
+					seed={seedFromTransaction(editing.approval.preview)}
+					{...editing.lists}
+					revise={(body) => reviseApprovalFn({ data: { id: editing.approval.id, body } })}
+					onClose={() => setEditing(null)}
+				/>
+			)}
 		</>
 	);
 }
