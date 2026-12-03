@@ -56,10 +56,7 @@ export function useAction() {
 		try {
 			const res = await call();
 			if (!res.ok) {
-				if (res.status === 401) {
-					router.clearCache(); // session is gone: drop any cached page data
-					await router.navigate({ to: "/login" });
-				} else setError(res.error);
+				await fail(res);
 				return false;
 			}
 			// Mark every cached route stale (e.g. a renamed vendor also changes the Transactions
@@ -75,5 +72,14 @@ export function useAction() {
 		}
 	}
 
-	return { run, pending, error, setError };
+	/** What `run` does with a failed answer, for a call that is not a mutation (it needs no refetch):
+	 * a lost session goes to /login, anything else is shown as the error. */
+	async function fail(res: { status: number; error: string }) {
+		if (res.status === 401) {
+			router.clearCache(); // session is gone: drop any cached page data
+			await router.navigate({ to: "/login" });
+		} else setError(res.error);
+	}
+
+	return { run, fail, pending, error, setError };
 }

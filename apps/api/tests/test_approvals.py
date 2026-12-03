@@ -405,6 +405,17 @@ async def test_a_key_cannot_edit_and_a_try_never_makes_anything(client: AsyncCli
     assert (await client.get("/api/v1/transactions", headers=auth)).json() == []
 
 
+async def test_a_transaction_is_named_with_its_exact_amount(client: AsyncClient, auth):
+    made = await client.post("/api/v1/transactions", json={**TX, "amount": "12.3456"}, headers=auth)
+    key = await key_for(client, auth)
+    held = await client.patch(
+        f"/api/v1/transactions/{made.json()['id']}", json={"description": "Dinner"}, headers=key
+    )
+    assert {"label": "Transaction", "value": "Lunch, MVR 12.3456 on 02 Jan 2026"} in held.json()[
+        "details"
+    ]
+
+
 async def test_posting_a_planned_one_says_its_time_is_cleared(client: AsyncClient, auth):
     planned = {**TX, "transaction_date": "2099-01-02", "transaction_time": "09:00", "planned": True}
     made = (await client.post("/api/v1/transactions", json=planned, headers=auth)).json()

@@ -191,13 +191,15 @@ def asking_api(seen):
     def handler(request):
         if request.url.path.endswith("/whoami"):
             return httpx.Response(200, json={"defaults": start})
+        accounts = [
+            {"id": ID, "name": "Wallet", "currency": "MVR"},
+            {"id": OTHER, "name": "BML", "currency": "MVR"},
+        ]
         if request.url.path.endswith("/accounts"):
+            return httpx.Response(200, json=accounts)
+        if "/accounts/" in request.url.path:
             return httpx.Response(
-                200,
-                json=[
-                    {"id": ID, "name": "Wallet", "currency": "MVR"},
-                    {"id": OTHER, "name": "BML", "currency": "MVR"},
-                ],
+                200, json=next(a for a in accounts if a["id"] in request.url.path)
             )
         seen.append(request)
         return httpx.Response(202, json={"id": ID, "status": "pending"})
@@ -312,6 +314,39 @@ async def test_an_account_in_another_currency_gets_the_days_market_rate():
         # a rate the agent gives is kept
         await client.call_tool("add_transaction", {**NEW, "exchange_rate": "15.5"})
         assert json.loads(seen[-1].content)["exchange_rate"] == "15.5"
+
+
+@pytest.mark.parametrize(
+    ("given", "looked_up", "found"),
+    [
+        ({"account_id": ID}, f"/accounts/{ID}", {"currency": "USD"}),
+        ({"card_id": ID}, f"/cards/{ID}", {"account": {"currency": "USD"}}),
+    ],
+)
+async def test_an_account_or_card_given_in_another_currency_gets_the_rate_too(
+    given, looked_up, found
+):
+    seen: list[httpx.Request] = []
+
+    def handler(request):
+        if request.url.path.endswith("/whoami"):
+            return httpx.Response(200, json={"defaults": {"base_currency": "MVR"}})
+        seen.append(request)
+        if request.url.path.endswith(looked_up):
+            return httpx.Response(200, json=found)
+        if request.url.path.endswith("/currencies/rate"):
+            return httpx.Response(200, json={"rate": "15.42"})
+        return httpx.Response(202, json={"id": ID, "status": "pending"})
+
+    server = server_with(["transactions:write", "accounts:read"], handler)
+    async with Client(server) as client:
+        assert not (await client.call_tool("add_transaction", {**NEW, **given})).is_error
+    assert json.loads(seen[-1].content)["exchange_rate"] == "15.42"
+    # a key that can't read accounts sends it as it is, and the API says if a rate is needed
+    seen.clear()
+    async with Client(server_with(["transactions:write"], handler)) as client:
+        assert not (await client.call_tool("add_transaction", {**NEW, **given})).is_error
+    assert [r.url.path for r in seen] == ["/api/v1/transactions"]
 
 
 async def test_a_page_is_capped_and_carries_the_total():

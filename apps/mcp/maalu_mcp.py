@@ -337,6 +337,8 @@ def build_server(
             raise ToolError("Not sent: the user wants to change something. Ask what.")
         if isinstance(confirmed, CancelledElicitation):
             raise ToolError("Not sent: the user closed the form. Ask before trying again.")
+        start: dict[str, Any] = {}
+        in_currency = None  # the currency of the account it goes in, when known
         if transaction_type != "transfer" and account_id is None and card_id is None:
             start = await defaults()
             account_id, in_currency = start.get("account_id"), start.get("currency")
@@ -347,14 +349,20 @@ def build_server(
                     account_id, in_currency = picked["id"], picked["currency"]
                 payment_method = next(c for c, n in METHOD_NAMES.items() if n == chosen.paid_by)
                 transaction_date = chosen.date
-            base = start.get("base_currency")
-            if account_id and exchange_rate is None and base and in_currency not in (None, base):
-                # an account in another currency needs a rate: the day's market rate, as Maalu's
-                # own form suggests, shown on Pending for the user to approve or change
-                found = await get(
-                    "/currencies/rate", base=in_currency, quote=base, on=transaction_date
-                )
-                exchange_rate = found["rate"]
+        elif transaction_type != "transfer" and exchange_rate is None and "accounts:read" in scopes:
+            # an account or card given: its account's currency (a key that can't read accounts is
+            # told by the API that a rate is needed)
+            start = await defaults()
+            if card_id:
+                in_currency = (await get(f"/cards/{card_id}"))["account"]["currency"]
+            else:
+                in_currency = (await get(f"/accounts/{account_id}"))["currency"]
+        base = start.get("base_currency")
+        if exchange_rate is None and base and in_currency not in (None, base):
+            # an account in another currency needs a rate: the day's market rate, as Maalu's own
+            # form suggests, shown on Pending for the user to approve or change
+            found = await get("/currencies/rate", base=in_currency, quote=base, on=transaction_date)
+            exchange_rate = found["rate"]
         return await send(
             "POST",
             "/transactions",

@@ -68,6 +68,8 @@ describe("sentValue", () => {
 		expect(sentValue("Amount", "12.50")).toBe("12.50");
 		expect(sentValue("Description", "2026-12-03")).toBe("2026-12-03");
 		expect(sentValue("Description", "13:45")).toBe("13:45");
+		expect(sentValue("Update", "2026-12-03")).toBe("2026-12-03");
+		expect(sentValue("Date", "2026-12-03")).toBe("03 Dec 2026");
 	});
 });
 

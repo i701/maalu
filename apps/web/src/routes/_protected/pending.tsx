@@ -43,7 +43,7 @@ function PendingPage() {
 	].filter((what): what is string => what !== null);
 	const { user } = Route.useRouteContext();
 	const waiting = approvals.length + tasks.length;
-	const { run, pending, error, setError } = useAction();
+	const { run, fail, pending, error } = useAction();
 	const notify = useNotify();
 	const [reviewing, setReviewing] = useState<string | null>(null);
 	// the request being edited, with what the form needs (fetched only when Edit is pressed)
@@ -69,7 +69,7 @@ function PendingPage() {
 		try {
 			const lists = await loadFormLists(user.base_currency);
 			if (lists.ok) setEditing({ approval, lists: lists.data });
-			else setError(lists.error);
+			else await fail(lists);
 		} finally {
 			setOpening(false);
 		}

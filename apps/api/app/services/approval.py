@@ -162,7 +162,10 @@ class ApprovalService:
             return f"(not found: {value})"
         if isinstance(row, Transaction):
             what = row.description or "Transaction"
-            return f"{what}, {row.currency} {row.amount:,.2f} on {row.transaction_date:%d %b %Y}"
+            # as stored, to the cent at least: 12.5000 as 12.50, 12.3456 as it is
+            places = max(2, -row.amount.normalize().as_tuple().exponent)
+            amount = f"{row.amount:,.{places}f}"
+            return f"{what}, {row.currency} {amount} on {row.transaction_date:%d %b %Y}"
         return row.name
 
     async def _details(

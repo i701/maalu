@@ -74,8 +74,8 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
 export function sentValue(label: string, value: string): string {
 	const named = VALUE_LABELS[label]?.[value];
 	if (named) return named;
-	if (/date$/i.test(label) && /^\d{4}-\d{2}-\d{2}$/.test(value)) return formatDate(value);
-	if (/time$/i.test(label) && /^\d{2}:\d{2}(:\d{2})?$/.test(value))
+	if (/\bdate$/i.test(label) && /^\d{4}-\d{2}-\d{2}$/.test(value)) return formatDate(value);
+	if (/\btime$/i.test(label) && /^\d{2}:\d{2}(:\d{2})?$/.test(value))
 		return formatTime(value) ?? value;
 	return value;
 }
