@@ -17,8 +17,8 @@ struct TransactionFormView: View {
     /// The rounded top of the container the fields sit in, under the fixed type bar.
     private static let containerShape = UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous)
 
-    init(editing transaction: Transaction? = nil, duplicating copy: Transaction? = nil, startingFrom template: TransactionTemplate? = nil, seed: TransactionDraft? = nil, onSaved: @escaping () -> Void) {
-        let model = TransactionFormModel(editing: transaction, duplicating: copy, startingFrom: template, seed: seed)
+    init(editing transaction: Transaction? = nil, duplicating copy: Transaction? = nil, startingFrom template: TransactionTemplate? = nil, seed: TransactionDraft? = nil, revising approval: Approval? = nil, onSaved: @escaping () -> Void) {
+        let model = TransactionFormModel(editing: transaction, duplicating: copy, startingFrom: template, seed: seed, revising: approval)
         _model = State(initialValue: model)
         _position = State(initialValue: model.draft.type)
         _progress = State(initialValue: Double(TransactionType.allCases.firstIndex(of: model.draft.type) ?? 0))
@@ -73,7 +73,7 @@ struct TransactionFormView: View {
             .sensoryFeedback(.success, trigger: model.savedCount)
             .overlay { if model.isLoading { ProgressView() } }
             .saving(model.isSaving)
-            .navigationTitle(model.isEditing ? "Edit Transaction" : "New Transaction")
+            .navigationTitle(model.isRevising ? "Edit Request" : model.isEditing ? "Edit Transaction" : "New Transaction")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -81,7 +81,7 @@ struct TransactionFormView: View {
                         .disabled(model.isSaving)
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    if !model.isEditing {
+                    if model.isNewEntry {
                         Menu("Template", systemImage: "bookmark") {
                             if !model.templates.isEmpty {
                                 Button("Start from a template", systemImage: "bookmark") { isPickingTemplate = true }

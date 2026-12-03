@@ -6,28 +6,33 @@ struct PendingView: View {
     @State private var model = PendingModel()
     @State private var reviewing: SalarySplitTask?
     @State private var message: String?
+    @State private var editing: Approval?
 
     var body: some View {
-        SurfaceList {
+        // the requests set their own row look, which `SurfaceSections` would drop, so only the salaries go through it
+        SurfaceList(keepsSections: true) {
             if let error = model.errorMessage {
                 Text(error).foregroundStyle(.red)
             }
-            ForEach(model.approvals) { approval in
+            if !model.approvals.isEmpty {
                 PendingApprovalSection(
-                    approval: approval,
+                    approvals: model.approvals,
                     isBusy: model.busyID != nil,
-                    onApprove: { approve(approval) },
-                    onReject: { reject(approval) }
+                    onApprove: approve,
+                    onReject: reject,
+                    onEdit: { editing = $0 }
                 )
             }
-            ForEach(model.tasks) { task in
-                PendingTaskSection(
-                    task: task,
-                    isBusy: model.busyID != nil,
-                    onApprove: { approve(task) },
-                    onReview: { reviewing = task },
-                    onDismiss: { dismiss(task) }
-                )
+            SurfaceSections {
+                ForEach(model.tasks) { task in
+                    PendingTaskSection(
+                        task: task,
+                        isBusy: model.busyID != nil,
+                        onApprove: { approve(task) },
+                        onReview: { reviewing = task },
+                        onDismiss: { dismiss(task) }
+                    )
+                }
             }
         }
         .overlay {
@@ -47,7 +52,12 @@ struct PendingView: View {
                 Task { await load() }
             }
         }
-        .alert("Pending", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+        .sheet(item: $editing) { approval in
+            TransactionFormView(revising: approval) {
+                Task { await load() }
+            }
+        }
+        .alert("Pending",isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
         } message: {
             Text(message ?? "")
         }

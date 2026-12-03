@@ -25,13 +25,13 @@ struct TransactionFormPage: View {
                 }
                 TransactionDateSection(model: model)
                 TransactionLocationSection(location: $model.draft.location)
-                if !model.isEditing {
+                if model.isNewEntry {
                     TransactionAttachmentsSection(model: model)
                 }
                 if let message = model.errorMessage {
                     Text(message).foregroundStyle(.red)
                 }
-                if !model.isEditing {
+                if model.isNewEntry {
                     Section {
                         Button("Save and Add Another", action: onSaveAndAddAnother).disabled(!model.canSave)
                     } footer: {
