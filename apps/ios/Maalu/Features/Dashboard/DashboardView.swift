@@ -21,6 +21,8 @@ struct DashboardView: View {
                     }
                 }
             }
+            // before the sheets and destinations, so the forms they open do not inherit it
+            .refreshable { await load() }
             .gradientHeader(.accentLime)
             .environment(\.revealScreen, "dashboard")
             .overlay { DashboardPlaceholder(model: model, retry: reloadNow) }
@@ -67,7 +69,6 @@ struct DashboardView: View {
             .sheet(isPresented: $model.isShowingTransactions, onDismiss: reloadNow) {
                 TransactionsView(isSheet: true)
             }
-            .refreshable { await load() }
             .task(id: model.dates) { await load() }
         }
     }

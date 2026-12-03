@@ -40,13 +40,10 @@ struct TransactionDetailView: View {
                     onLinkTransfer: { sheet = .linkTransfer(transaction) }
                 )
             }
-                .navigationTitle(transaction.title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done", action: dismiss.callAsFunction)
-                    }
-                }
+                // always a sheet, closed by swiping down: the grabber says so and VoiceOver can activate it, and its escape gesture closes too
+                .toolbarVisibility(.hidden, for: .navigationBar)
+                .presentationDragIndicator(.visible)
+                .accessibilityAction(.escape, dismiss.callAsFunction)
                 .warningHaptic(when: isConfirmingDelete)
                 .confirmationDialog("Delete this transaction?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
                     Button("Delete", role: .destructive, action: delete)

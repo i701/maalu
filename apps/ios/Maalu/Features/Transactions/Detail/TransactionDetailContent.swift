@@ -38,7 +38,8 @@ struct TransactionDetailContent<Quick: View, Actions: View>: View {
             actions
                 .listRowBackground(Self.cardFill)
         }
-        .contentMargins(.top, 0, for: .scrollContent)
+        // room for the sheet's grabber
+        .contentMargins(.top, 24, for: .scrollContent)
         .gradientHeader(.gray)
         .transactionFilesPresentations(files)
     }

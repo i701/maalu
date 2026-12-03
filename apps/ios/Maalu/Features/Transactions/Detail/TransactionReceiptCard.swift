@@ -24,7 +24,8 @@ struct TransactionReceiptCard: View {
                     .accessibilityElement(children: .combine)
                 }
             }
-            if let note = transaction.description, !note.isEmpty {
+            // with no vendor the description is already the title above
+            if let note = transaction.description, !note.isEmpty, note != transaction.rowTitle {
                 DashedLine()
                     .stroke(.separator, style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
                     .frame(height: 1)

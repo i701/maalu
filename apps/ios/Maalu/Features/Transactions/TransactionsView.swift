@@ -66,6 +66,8 @@ struct TransactionsView: View {
                 }
             }
             .listStyle(.plain)
+            // on the list, before any sheet: a sheet declared inside it inherits the refresh, and the transaction form's sideways pages could then be dragged up and down
+            .refreshable { await reload() }
             .environment(\.defaultMinListRowHeight, 32)
             // the list's frame starts where the bar ends, and moves as the large title collapses
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { listTop = $0 }
@@ -126,7 +128,6 @@ struct TransactionsView: View {
                 Text("They move to the trash.")
             }
             .onChange(of: model.filter) { selection.clearPicks() }
-            .refreshable { await reload() }
             .task(id: model.filter) { await reload(debounced: !model.filter.text.isEmpty) }
             .task(id: isFiltering) { await loadOptions() }
         }

@@ -17,7 +17,6 @@ struct TransactionReceiptRow: Identifiable {
             rows.append(TransactionReceiptRow(label: "Refunded", value: refundedText(of: transaction)))
         }
         if transaction.type != .transfer {
-            if let vendor = transaction.vendor { rows.append(TransactionReceiptRow(label: "Vendor", value: vendor.name)) }
             rows.append(TransactionReceiptRow(label: "Paid with", value: String(localized: transaction.paymentMethod.title)))
         }
         if let account = transaction.account {

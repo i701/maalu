@@ -18,6 +18,8 @@ struct AccountsView: View {
                     AccountTileGroup(section: section, model: model)
                 }
             }
+            // before the sheets and destinations, so the forms they open do not inherit it
+            .refreshable { await load() }
             .overlay { AccountsPlaceholder(model: model) }
             .gradientHeader(.accentGreen)
             .environment(\.revealScreen, "accounts")
@@ -42,7 +44,6 @@ struct AccountsView: View {
                 }
                 .accentTint(.accentGreen)
             }
-            .refreshable { await load() }
             .task(id: model.showsArchived) { await load() }
         }
     }

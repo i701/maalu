@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The sections of a list or form with their type set apart from the rows: a heading is a small semibold, a footnote a smaller regular, both muted. The app's body font, set at its root, otherwise draws all three alike.
-/// It rebuilds each `Section`, which keeps what is set on rows but not editing modifiers on a `ForEach` (`onMove`) or section-wide ones (`listSectionMargins`); a list that needs those opts out.
+/// It rebuilds each `Section`, which loses what rows set for their own look (`listRowBackground`, `listRowInsets`), editing modifiers on a `ForEach` (`onMove`) and section-wide ones (`listSectionMargins`); content that needs those stays outside it.
 struct SurfaceSections<Content: View>: View {
     @ViewBuilder let content: Content
 

@@ -37,6 +37,8 @@ struct CategoriesView: View {
             }
         }
         .listStyle(.plain)
+        // before the sheets, so the forms they open do not inherit it
+        .refreshable { await load() }
         .scrollDismissesKeyboard(.immediately)
         .environment(\.defaultMinListRowHeight, 32)
         .overlay { CategoriesPlaceholder(model: model) }
@@ -107,7 +109,6 @@ struct CategoriesView: View {
             CategoryDetailView(id: category.id, categories: model, onChanged: reloadNow)
                 .accentTint(.accentPink)
         }
-        .refreshable { await load() }
         .task(id: model.day) { await load() }
     }
 

@@ -47,7 +47,6 @@ struct TransactionFormView: View {
                 .scrollTargetBehavior(.paging)
                 .scrollIndicators(.hidden)
                 .onScrollGeometryChange(for: Double.self) { $0.containerSize.width > 0 ? $0.contentOffset.x / $0.containerSize.width : 0 } action: { _, page in progress = page }
-                .overlay(alignment: .top) { EdgeBlur(edge: .top, height: 36) }
                 .overlay(alignment: .bottom) {
                     ZStack(alignment: .bottom) {
                         EdgeBlur(edge: .bottom, height: 110 + bottomInset)

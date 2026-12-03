@@ -27,6 +27,8 @@ struct TemplatesView: View {
                 }
             }
         }
+        // before the sheets, so the transaction form does not inherit it
+        .refreshable { await load() }
         .overlay { TemplatesPlaceholder(model: model) }
         .gradientHeader(.accentLime)
         .navigationTitle("Templates")
@@ -49,7 +51,6 @@ struct TemplatesView: View {
         } message: { message in
             Text(message)
         }
-        .refreshable { await load() }
         .task { await load() }
     }
 
