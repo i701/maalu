@@ -22,7 +22,7 @@ struct KeptDeckCard: View {
                 }
                 MoneyText(totals.kept, currency: totals.currency)
                     .font(.app(.largeTitle))
-                    .fontWeight(.semibold)
+                    .fontWeight(.figure)
                     .allowsHitTesting(false)
                 if let split = KeptSplit(income: totals.incomeValue, spent: totals.expenseValue) {
                     Text("of \(MoneyFormat.string(totals.incomeValue, currency: totals.currency)) income")

@@ -18,7 +18,7 @@ struct AvailableDeckCard: View {
                 }
                 MoneyText(available.magnitude, currency: available.currency)
                     .font(.app(.largeTitle))
-                    .fontWeight(.semibold)
+                    .fontWeight(.figure)
                     .allowsHitTesting(false)
                 Spacer(minLength: 6)
                 HStack(spacing: 8) {

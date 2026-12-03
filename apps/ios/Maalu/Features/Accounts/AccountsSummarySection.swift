@@ -17,7 +17,7 @@ struct AccountsSummarySection: View {
                     .opacity(0.8)
                 MoneyText(summary.total, currency: summary.currency)
                     .font(.app(.largeTitle))
-                    .fontWeight(.semibold)
+                    .fontWeight(.figure)
                     .allowsHitTesting(false)
                 // the owed share of everything held and owed: assets are the rest
                 if let split = KeptSplit(income: assets + liabilities, spent: liabilities) {

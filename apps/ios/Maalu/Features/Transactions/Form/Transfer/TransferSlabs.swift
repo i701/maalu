@@ -28,7 +28,7 @@ struct TransferSlabs: View {
         let isOpen = picking == index
         let isSqueezed = picking != nil && !isOpen
         return ZStack(alignment: index == 0 ? .top : .bottom) {
-            TransferSlabFace(role: index == 0 ? "From" : "To", account: index == 0 ? from : to, onChoose: { open(index) }, topInset: index == 0 ? 0 : 14) {
+            TransferSlabFace(role: index == 0 ? "From" : "To", account: index == 0 ? from : to, isEmpty: isEmpty(index), onChoose: { open(index) }, topInset: index == 0 ? 0 : 14) {
                 amount(index)
             }
             .opacity(isOpen ? 0 : 1)
@@ -53,6 +53,10 @@ struct TransferSlabs: View {
         .opacity(isSqueezed ? 0 : 1)
         .zIndex(isOpen ? 3 : 1)
         .accessibilityElement(children: .contain)
+    }
+
+    private func isEmpty(_ index: Int) -> Bool {
+        (index == 1 && model.needsToAmount ? model.draft.toAmount : model.draft.amount) == nil
     }
 
     /// The paying slab holds the amount typed; the receiving one the same amount, or in another currency what arrives, which is typed too.

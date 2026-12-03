@@ -11,7 +11,9 @@ struct TransactionDetailHeader: View {
                 .font(.app(.headline))
                 .multilineTextAlignment(.center)
             TransactionAmount(transaction: transaction)
-                .font(.app(.largeTitle).weight(.semibold))
+                // the weight apart from the font: the amount reads the font to size itself
+                .font(.app(.largeTitle))
+                .fontWeight(.figure)
             if let when {
                 Text(when)
                     .font(.app(.subheadline))

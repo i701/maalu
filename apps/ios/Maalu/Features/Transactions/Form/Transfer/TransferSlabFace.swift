@@ -4,6 +4,8 @@ import SwiftUI
 struct TransferSlabFace<Amount: View>: View {
     let role: LocalizedStringResource
     let account: Account?
+    /// Nothing typed yet, so the zero stays light.
+    let isEmpty: Bool
     let onChoose: () -> Void
     /// Extra room at the top, for the arrow that overlaps the top of the lower slab.
     var topInset: CGFloat = 0
@@ -24,14 +26,14 @@ struct TransferSlabFace<Amount: View>: View {
                 .foregroundStyle(.secondary)
                 Spacer(minLength: 0)
                 amount
-                    .font(.app(.title).weight(.medium))
+                    .font(.app(.title).weight(isEmpty ? .quiet : .figure))
                     .padding(.trailing, 130)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             Button(action: onChoose) {
                 HStack(spacing: 8) {
                     Text(account?.name ?? String(localized: "Choose"))
-                        .font(.app(.footnote).weight(.medium))
+                        .font(.app(.footnote).weight(.name))
                         .lineLimit(1)
                     Image(systemName: "chevron.up.chevron.down")
                         .font(.app(.caption2))

@@ -50,6 +50,16 @@ enum AppFont {
     }
 }
 
+/// The weights that carry a role; titles are bold (`bold()`), section headings semibold (`SurfaceSections`, `SectionTitle`) and everything else regular.
+extension Font.Weight {
+    /// The one headline figure of a screen or card, and a typed amount.
+    static let figure = Font.Weight.bold
+    /// A name you pick or scan for: an account, a person's rule, a device.
+    static let name = Font.Weight.medium
+    /// A large number with nothing in it yet.
+    static let quiet = Font.Weight.light
+}
+
 extension Font {
     /// A text style in the app's typeface; a headline is semibold, as the system's is.
     static func app(_ style: Font.TextStyle) -> Font {

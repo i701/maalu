@@ -15,7 +15,7 @@ struct AccountRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 8) {
                         Text(account.name)
-                            .font(.app(.subheadline).weight(.semibold))
+                            .font(.app(.subheadline).weight(.name))
                             .lineLimit(2)
                         // a bank with a logo is already the avatar
                         if let bank = account.bank, BankBrand(bank: bank) == nil {

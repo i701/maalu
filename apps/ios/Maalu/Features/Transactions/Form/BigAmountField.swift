@@ -12,7 +12,7 @@ struct BigAmountField: View {
                 .font(.app(.footnote).weight(.medium))
                 .foregroundStyle(.secondary)
             DecimalField("0", value: $value)
-                .font(.app(.largeTitle).weight(.semibold))
+                .font(.app(.largeTitle).weight(value == nil ? .quiet : .figure))
                 .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.6)
                 .focused(isFocused)

@@ -29,7 +29,7 @@ struct TransferAccountList: View {
                             HStack(spacing: 12) {
                                 VStack(alignment: .leading, spacing: 1) {
                                     HStack(spacing: 8) {
-                                        Text(account.name).fontWeight(.medium)
+                                        Text(account.name).fontWeight(.name)
                                         Text(account.currency).font(.app(.footnote)).foregroundStyle(.secondary)
                                     }
                                     Text(account.numberAndBalance)

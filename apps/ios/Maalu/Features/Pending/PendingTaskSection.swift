@@ -14,7 +14,7 @@ struct PendingTaskSection: View {
         Section {
             AmountRow {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(plan.title.isEmpty ? "Salary" : plan.title).fontWeight(.medium)
+                    Text(plan.title.isEmpty ? "Salary" : plan.title).fontWeight(.name)
                     Text(subtitle).font(.app(.subheadline)).foregroundStyle(.secondary)
                 }
             } amount: {

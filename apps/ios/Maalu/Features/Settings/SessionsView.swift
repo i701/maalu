@@ -14,7 +14,7 @@ struct SessionsView: View {
                 ForEach(model.sessions) { device in
                     VStack(alignment: .leading, spacing: 2) {
                         HStack {
-                            Text(DeviceName.describe(device.userAgent)).fontWeight(.medium)
+                            Text(DeviceName.describe(device.userAgent)).fontWeight(.name)
                             if device.current {
                                 Text("This device").font(.app(.caption)).foregroundStyle(.tint)
                             }

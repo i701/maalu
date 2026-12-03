@@ -7,7 +7,7 @@ struct SalaryRuleRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                Text(rule.targetName).fontWeight(.medium)
+                Text(rule.targetName).fontWeight(.name)
                 Text(rule.isGoal ? "goal" : "account").font(.app(.caption)).foregroundStyle(.secondary)
             }
             Text(SalaryRuleText.text(rule, currency: currency))
