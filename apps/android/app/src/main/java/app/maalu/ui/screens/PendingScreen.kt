@@ -60,6 +60,8 @@ import app.maalu.data.ruleText
 import app.maalu.data.splitRequest
 import app.maalu.ui.components.MoneyText
 import app.maalu.ui.components.ChoiceChip
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 /**
@@ -84,8 +86,12 @@ fun PendingScreen(api: Api, onChanged: () -> Unit) {
     fun say(text: String) { scope.launch { snackbar?.showSnackbar(text) } }
 
     suspend fun load() {
-        val t = api.get<List<SplitTask>>("salary-split-tasks")
-        val a = api.get<List<Approval>>("approvals")
+        // both at once, so a slow one does not hold the other back
+        val (t, a) = coroutineScope {
+            val splits = async { api.get<List<SplitTask>>("salary-split-tasks") }
+            val asked = async { api.get<List<Approval>>("approvals") }
+            splits.await() to asked.await()
+        }
         // each list is kept as it loaded: one failing does not hide the other
         if (t is ApiResult.Ok) tasks = t.data
         if (a is ApiResult.Ok) approvals = a.data

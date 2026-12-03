@@ -11,8 +11,9 @@ final class PendingModel {
     private(set) var busyID: String?
 
     func load(using api: Api) async {
-        let taskResult: ApiResult<[SalarySplitTask]> = await api.get("salary-split-tasks")
-        let approvalResult: ApiResult<[Approval]> = await api.get("approvals")
+        async let taskCall: ApiResult<[SalarySplitTask]> = api.get("salary-split-tasks")
+        async let approvalCall: ApiResult<[Approval]> = api.get("approvals")
+        let (taskResult, approvalResult) = await (taskCall, approvalCall)
         guard !Task.isCancelled else { return }
         isLoading = false
         if case .ok(let loadedTasks, _) = taskResult { tasks = loadedTasks }
