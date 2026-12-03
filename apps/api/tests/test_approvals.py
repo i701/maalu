@@ -292,3 +292,15 @@ async def test_a_refund_and_a_merge_name_what_they_point_at(client: AsyncClient,
         {"label": "Category", "value": "Snacks"},
         {"label": "Into", "value": "Food"},
     ]
+
+
+async def test_the_list_pages_like_every_other_list(client: AsyncClient, auth):
+    key = await key_for(client, auth)
+    for _ in range(3):
+        await client.post("/api/v1/transactions", json=TX, headers=key)
+    everything = await client.get("/api/v1/approvals", headers=auth)
+    assert len(everything.json()) == 3
+    assert everything.headers["X-Total-Count"] == "3"
+    page = await client.get("/api/v1/approvals?limit=1&offset=1", headers=auth)
+    assert [a["id"] for a in page.json()] == [everything.json()[1]["id"]]
+    assert page.headers["X-Total-Count"] == "3"

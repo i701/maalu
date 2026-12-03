@@ -15,7 +15,7 @@ struct PendingView: View {
             ForEach(model.approvals) { approval in
                 PendingApprovalSection(
                     approval: approval,
-                    isBusy: model.busyID == approval.id,
+                    isBusy: model.busyID != nil,
                     onApprove: { approve(approval) },
                     onReject: { reject(approval) }
                 )
@@ -23,7 +23,7 @@ struct PendingView: View {
             ForEach(model.tasks) { task in
                 PendingTaskSection(
                     task: task,
-                    isBusy: model.busyID == task.id,
+                    isBusy: model.busyID != nil,
                     onApprove: { approve(task) },
                     onReview: { reviewing = task },
                     onDismiss: { dismiss(task) }

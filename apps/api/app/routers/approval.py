@@ -1,9 +1,10 @@
 import uuid
 
 import httpx
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, HTTPException, Request, Response, status
 
 from app.dependencies import ApprovalServiceDep, CurrentSession, CurrentUserId
+from app.pagination import PageDep, set_total
 from app.schemas import ApprovalCount, ApprovalResponse
 from app.services import ApprovalDecidedError, ApprovalNotFoundError
 
@@ -14,9 +15,13 @@ _409 = HTTPException(status.HTTP_409_CONFLICT, "It was already approved or rejec
 
 
 @router.get("/approvals", response_model=list[ApprovalResponse])
-async def list_approvals(user_id: CurrentUserId, service: ApprovalServiceDep):
-    """Changes asked for with an API key, waiting for you to approve them, newest first."""
-    return await service.list_pending(user_id)
+async def list_approvals(
+    user_id: CurrentUserId, service: ApprovalServiceDep, response: Response, page: PageDep
+):
+    """Changes asked for with an API key, waiting for you to approve them, newest first: all of
+    them, or one page with `limit`/`offset`. How many there are is in `X-Total-Count`."""
+    set_total(response, await service.count_pending(user_id))
+    return await service.list_pending(user_id, limit=page.limit, offset=page.offset)
 
 
 @router.get("/approvals/count", response_model=ApprovalCount)

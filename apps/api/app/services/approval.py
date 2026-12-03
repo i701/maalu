@@ -182,8 +182,16 @@ class ApprovalService:
     def _pending(self, user_id: uuid.UUID):
         return (Approval.user_id == user_id, Approval.status == ApprovalStatus.PENDING)
 
-    async def list_pending(self, user_id: uuid.UUID) -> list[Approval]:
-        stmt = select(Approval).where(*self._pending(user_id)).order_by(Approval.created_at.desc())
+    async def list_pending(
+        self, user_id: uuid.UUID, *, limit: int | None = None, offset: int = 0
+    ) -> list[Approval]:
+        stmt = (
+            select(Approval)
+            .where(*self._pending(user_id))
+            .order_by(Approval.created_at.desc(), Approval.id)
+            .limit(limit)
+            .offset(offset)
+        )
         return list((await self.db.scalars(stmt)).all())
 
     async def count_pending(self, user_id: uuid.UUID) -> int:

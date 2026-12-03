@@ -10975,8 +10975,41 @@
     },
     "/api/v1/approvals": {
       "get": {
-        "description": "Changes asked for with an API key, waiting for you to approve them, newest first.",
+        "description": "Changes asked for with an API key, waiting for you to approve them, newest first: all of\nthem, or one page with `limit`/`offset`. How many there are is in `X-Total-Count`.",
         "operationId": "list_approvals_api_v1_approvals_get",
+        "parameters": [
+          {
+            "description": "Omit for all rows",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Omit for all rows",
+              "title": "Limit"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -10991,6 +11024,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [

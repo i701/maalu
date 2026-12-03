@@ -7,7 +7,7 @@ final class PendingModel {
     private(set) var approvals: [Approval] = []
     private(set) var isLoading = true
     private(set) var errorMessage: String?
-    /// The task or approval being answered.
+    /// The task or approval being answered; every action waits until it is done.
     private(set) var busyID: String?
 
     func load(using api: Api) async {
@@ -15,13 +15,13 @@ final class PendingModel {
         let approvalResult: ApiResult<[Approval]> = await api.get("approvals")
         guard !Task.isCancelled else { return }
         isLoading = false
+        if case .ok(let loadedTasks, _) = taskResult { tasks = loadedTasks }
+        if case .ok(let loadedApprovals, _) = approvalResult { approvals = loadedApprovals }
         switch (taskResult, approvalResult) {
-        case (.ok(let loadedTasks, _), .ok(let loadedApprovals, _)):
-            tasks = loadedTasks
-            approvals = loadedApprovals
-            errorMessage = nil
         case (.failed(_, let message), _), (_, .failed(_, let message)):
             errorMessage = message
+        default:
+            errorMessage = nil
         }
     }
 

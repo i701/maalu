@@ -71,8 +71,9 @@ import kotlinx.coroutines.launch
 @Composable
 fun PendingScreen(api: Api, onChanged: () -> Unit) {
     val edges = rememberLazyListState()
-    var tasks by remember { mutableStateOf<List<SplitTask>?>(null) }
+    var tasks by remember { mutableStateOf<List<SplitTask>>(emptyList()) }
     var approvals by remember { mutableStateOf<List<Approval>>(emptyList()) }
+    var loaded by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
     var refreshing by remember { mutableStateOf(false) }
@@ -85,16 +86,21 @@ fun PendingScreen(api: Api, onChanged: () -> Unit) {
     LaunchedEffect(reload) {
         val t = api.get<List<SplitTask>>("salary-split-tasks")
         val a = api.get<List<Approval>>("approvals")
-        if (t is ApiResult.Ok && a is ApiResult.Ok) { tasks = t.data; approvals = a.data; error = null }
-        else error = ((t as? ApiResult.Failed) ?: (a as? ApiResult.Failed))?.message
+        // each list is kept as it loaded: one failing does not hide the other
+        if (t is ApiResult.Ok) tasks = t.data
+        if (a is ApiResult.Ok) approvals = a.data
+        error = ((t as? ApiResult.Failed) ?: (a as? ApiResult.Failed))?.message
+        val showing = loaded || t is ApiResult.Ok || a is ApiResult.Ok
+        if (showing) error?.let { say(it.lines().first()) } // rows stay on screen: say they may be out of date
+        loaded = showing
         refreshing = false
     }
     fun changed() { reload++; onChanged() }
 
     val list = tasks
     when {
-        list == null && error != null -> LoadFailed(error ?: "", onRetry = { reload++ })
-        list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        !loaded && error != null -> LoadFailed(error ?: "", onRetry = { reload++ })
+        !loaded -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         else -> PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; reload++ }, modifier = Modifier.fillMaxSize()) {
             if (list.isEmpty() && approvals.isEmpty()) Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Icons.Outlined.TaskAlt, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -106,7 +112,7 @@ fun PendingScreen(api: Api, onChanged: () -> Unit) {
             } else LazyColumn(Modifier.fillMaxSize().fadeInOnAppear().fadingEdges(edges), state = edges, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(approvals, key = { "approval-" + it.id }) { approval -> Box(springItem()) {
                     ApprovalCard(
-                        approval, busy = busyId == approval.id,
+                        approval, busy = busyId == approval.id, enabled = busyId == null,
                         onApprove = {
                             busyId = approval.id
                             scope.launch {
@@ -133,7 +139,7 @@ fun PendingScreen(api: Api, onChanged: () -> Unit) {
                 }}
                 items(list, key = { it.id }) { task -> Box(springItem()) {
                     TaskCard(
-                        task, busy = busyId == task.id,
+                        task, busy = busyId == task.id, enabled = busyId == null,
                         onApprove = {
                             busyId = task.id
                             scope.launch {
@@ -168,7 +174,7 @@ fun PendingScreen(api: Api, onChanged: () -> Unit) {
 
 /** What an API key asked to change: the title, which key and when, and every field it sent. Nothing has changed yet. */
 @Composable
-private fun ApprovalCard(approval: Approval, busy: Boolean, onApprove: () -> Unit, onReject: () -> Unit) {
+private fun ApprovalCard(approval: Approval, busy: Boolean, enabled: Boolean, onApprove: () -> Unit, onReject: () -> Unit) {
     Surface(modifier = Modifier.elevation(2, MaterialTheme.shapes.extraLarge), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column {
@@ -184,15 +190,15 @@ private fun ApprovalCard(approval: Approval, busy: Boolean, onApprove: () -> Uni
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                PrimaryButton(onClick = onApprove, enabled = !busy) { Text(if (busy) "Working…" else "Approve") }
-                TextButton(shapes = ButtonDefaults.shapes(), onClick = onReject, enabled = !busy) { Text("Reject") }
+                PrimaryButton(onClick = onApprove, enabled = enabled) { Text(if (busy) "Working…" else "Approve") }
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = onReject, enabled = enabled) { Text("Reject") }
             }
         }
     }
 }
 
 @Composable
-private fun TaskCard(task: SplitTask, busy: Boolean, onApprove: () -> Unit, onReview: () -> Unit, onDismiss: () -> Unit) {
+private fun TaskCard(task: SplitTask, busy: Boolean, enabled: Boolean, onApprove: () -> Unit, onReview: () -> Unit, onDismiss: () -> Unit) {
     val plan = task.plan
     val ready = pendingLines(plan)
     val blocked = plan.items.filter { !it.ok }
@@ -230,9 +236,9 @@ private fun TaskCard(task: SplitTask, busy: Boolean, onApprove: () -> Unit, onRe
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                PrimaryButton(onClick = onApprove, enabled = !busy && ready.isNotEmpty() && !plan.over) { Text(if (busy) "Working…" else "Approve") }
-                SecondaryButton(onClick = onReview, enabled = !busy) { Text("Review and edit") }
-                TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss, enabled = !busy) { Text("Dismiss") }
+                PrimaryButton(onClick = onApprove, enabled = enabled && ready.isNotEmpty() && !plan.over) { Text(if (busy) "Working…" else "Approve") }
+                SecondaryButton(onClick = onReview, enabled = enabled) { Text("Review and edit") }
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss, enabled = enabled) { Text("Dismiss") }
             }
         }
     }
