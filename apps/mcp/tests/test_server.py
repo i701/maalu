@@ -44,6 +44,7 @@ ARGS = {
     "kind": "need",
     "status": "active",
     "transaction_id": ID,
+    "request_id": ID,
     "min_amount": 1,
     "max_amount": 2,
 }
@@ -60,13 +61,23 @@ def server_with(scopes, handler, app_url=None):
 
 
 def operation_for(request: httpx.Request) -> dict:
-    return SPEC[request.url.path.replace(ID, "{transaction_id}")][request.method.lower()]
+    """The API's operation for a request, its ids matched against the paths' `{...}` parts."""
+    sent, method = request.url.path.split("/"), request.method.lower()
+    for template, operations in SPEC.items():
+        parts = template.split("/")
+        same = len(parts) == len(sent) and all(
+            p == s or (p.startswith("{") and s == ID) for p, s in zip(parts, sent, strict=True)
+        )
+        if same and method in operations:
+            return operations[method]
+    raise AssertionError(f"no {request.method} {request.url.path} in openapi.json")
 
 
-def body_fields(operation: dict) -> set[str]:
+def body_fields(operation: dict) -> set[str] | None:
+    """The fields the body may have, or None for a free-form one (changing a request)."""
     schema = operation["requestBody"]["content"]["application/json"]["schema"]
-    ref = next(s["$ref"] for s in [schema, *schema.get("anyOf", [])] if "$ref" in s)
-    return set(SCHEMAS[ref.rsplit("/", 1)[1]]["properties"])
+    ref = next((s["$ref"] for s in [schema, *schema.get("anyOf", [])] if "$ref" in s), None)
+    return set(SCHEMAS[ref.rsplit("/", 1)[1]]["properties"]) if ref else None
 
 
 @pytest.mark.parametrize("scope", sorted(api_scopes.ALL_SCOPES))
@@ -89,15 +100,16 @@ async def test_every_tool_matches_the_api_and_its_permission(scope):
             operation = operation_for(request)
             known = {p["name"] for p in operation.get("parameters", [])}
             assert set(request.url.params) <= known, tool.name
-            if request.content:
-                assert set(json.loads(request.content)) <= body_fields(operation), tool.name
+            if request.content and (fields := body_fields(operation)) is not None:
+                assert set(json.loads(request.content)) <= fields, tool.name
 
 
 async def test_only_the_keys_tools_are_offered_and_writes_are_marked():
     async with Client(server_with(["budget:read", "transactions:write"], None)) as client:
         tools = {t.name: t.annotations for t in (await client.list_tools()).tools}
     writes = {"add_transaction", "update_transaction", "post_planned_transaction"}
-    assert set(tools) == {"get_budget", "list_my_requests", "transaction_defaults", *writes}
+    asks = {"list_my_requests", "transaction_defaults", "change_my_request"}
+    assert set(tools) == {"get_budget", *asks, *writes}
     assert tools["list_my_requests"].read_only_hint
     assert tools["transaction_defaults"].read_only_hint
     assert tools["get_budget"].read_only_hint
@@ -415,6 +427,35 @@ async def test_an_account_or_card_given_in_another_currency_gets_the_rate_too(
     async with Client(server_with(["transactions:write"], handler)) as client:
         assert not (await client.call_tool("add_transaction", {**NEW, **given})).is_error
     assert [r.url.path for r in seen] == ["/api/v1/transactions"]
+
+
+async def test_a_change_to_a_waiting_request_sends_only_what_changes():
+    seen: list[httpx.Request] = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(202, json={"id": OTHER, "status": "pending"})
+
+    async with Client(server_with(["transactions:write"], handler)) as client:
+        result = await client.call_tool("change_my_request", {"request_id": ID, "amount": "20"})
+    assert json.loads(result.content[0].text) == {"id": OTHER, "status": "pending"}
+    assert (seen[0].method, seen[0].url.path) == ("PATCH", f"/api/v1/approvals/mine/{ID}")
+    assert json.loads(seen[0].content) == {"amount": "20"}
+
+
+async def test_a_change_to_another_account_takes_its_currency():
+    seen: list[httpx.Request] = []
+
+    def handler(request):
+        seen.append(request)
+        if request.url.path.endswith(f"/accounts/{OTHER}"):
+            return httpx.Response(200, json={"id": OTHER, "currency": "USD"})
+        return httpx.Response(202, json={"id": OTHER, "status": "pending"})
+
+    change = {"request_id": ID, "account_id": OTHER, "exchange_rate": "15.42"}
+    async with Client(server_with(["transactions:write", "accounts:read"], handler)) as client:
+        assert not (await client.call_tool("change_my_request", change)).is_error
+    assert json.loads(seen[-1].content)["currency"] == "USD"
 
 
 async def test_a_page_is_capped_and_carries_the_total():

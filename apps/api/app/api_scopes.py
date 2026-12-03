@@ -143,11 +143,20 @@ def action_for(method: str, path: str) -> str:
 
 # Sent as POST but change nothing (the import preview only reads the file it is sent)
 _CHANGES_NOTHING = {("POST", "/imports/preview")}
+# A key changing a request it made that still waits (`PATCH /approvals/mine/{id}`): it changes
+# nothing by itself, it asks again, and that is held and needs the request's own permission
+_OWN_REQUEST = "/approvals/mine/"
+
+
+def _changes_own_request(method: str, path: str) -> bool:
+    return method.upper() == "PATCH" and path.startswith(_OWN_REQUEST)
 
 
 def is_held(method: str, path: str) -> bool:
     """Whether a key's request waits for a person to approve it (`get_principal`): every change,
     never a read or what changes nothing. The permission it needs is still `action_for`'s."""
+    if _changes_own_request(method, path):
+        return False
     return action_for(method, path) != "read" and (method.upper(), path) not in _CHANGES_NOTHING
 
 
@@ -171,7 +180,9 @@ def required_scope(method: str, path: str) -> str | None:
         return None
     action = action_for(method, path)
     if area == "public":
-        return "public:read" if action == "read" else None
+        if action == "read":
+            return "public:read"
+        return "public:write" if _changes_own_request(method, path) else None
     return f"{area}:{action}"
 
 
@@ -180,7 +191,7 @@ def allowed(scopes: set[str] | frozenset[str], method: str, path: str) -> bool:
     need = required_scope(method, path)
     if need is None:
         return False
-    return need == "public:read" or need in scopes
+    return need in ("public:read", "public:write") or need in scopes
 
 
 def strip_prefix(path: str) -> str:

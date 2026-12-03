@@ -24,8 +24,10 @@ TX = {
 }
 
 
-async def key_for(client: AsyncClient, auth, role: str = "assistant") -> dict[str, str]:
-    res = await client.post("/api/v1/api-keys", json={"name": "Claude", "role": role}, headers=auth)
+async def key_for(
+    client: AsyncClient, auth, role: str = "assistant", name: str = "Claude"
+) -> dict[str, str]:
+    res = await client.post("/api/v1/api-keys", json={"name": name, "role": role}, headers=auth)
     assert res.status_code == 201, res.text
     return {"Authorization": f"Bearer {res.json()['secret']}"}
 
@@ -326,6 +328,73 @@ async def test_an_item_a_refund_points_at_is_named(client: AsyncClient, auth):
     [splits] = [d["value"] for d in held.json()["details"] if d["label"] == "Splits"]
     assert "Refund of split: Headphones" in splits
     assert phones not in splits
+
+
+async def test_a_key_changes_what_it_asked_for_by_asking_again(client: AsyncClient, auth):
+    key = await key_for(client, auth)
+    held = (await client.post("/api/v1/transactions", json=TX, headers=key)).json()
+    res = await client.patch(
+        f"/api/v1/approvals/mine/{held['id']}", json={"amount": "20"}, headers=key
+    )
+    assert res.status_code == 202, res.text
+    new = res.json()
+    assert (new["status"], new["preview"]["amount"]) == ("pending", "20.0000")
+    assert new["preview"]["description"] == "Lunch"  # what was not given stays as it was sent
+    assert new["id"] != held["id"]
+    # the person sees only the new one, and the old can no longer be approved
+    assert [a["id"] for a in await pending(client, auth)] == [new["id"]]
+    late = await client.post(f"/api/v1/approvals/{held['id']}/approve", headers=auth)
+    assert late.status_code == 409
+    mine = (await client.get("/api/v1/approvals/mine", headers=key)).json()
+    assert {a["id"]: a["status"] for a in mine} == {new["id"]: "pending", held["id"]: "replaced"}
+    assert (await client.get("/api/v1/transactions", headers=auth)).json() == []
+
+
+async def test_a_change_that_would_fail_leaves_the_request_as_it_was(client: AsyncClient, auth):
+    key = await key_for(client, auth)
+    held = (await client.post("/api/v1/transactions", json=TX, headers=key)).json()
+    res = await client.patch(
+        f"/api/v1/approvals/mine/{held['id']}", json={"amount": "-5"}, headers=key
+    )
+    assert res.status_code == 422, res.text
+    assert [(a["id"], a["status"]) for a in await pending(client, auth)] == [
+        (held["id"], "pending")
+    ]
+
+
+async def test_only_the_key_that_asked_changes_it_and_only_while_it_waits(
+    client: AsyncClient, auth
+):
+    key = await key_for(client, auth)
+    other = await key_for(client, auth, name="Script")
+    held = (await client.post("/api/v1/transactions", json=TX, headers=key)).json()
+    path = f"/api/v1/approvals/mine/{held['id']}"
+    assert (await client.patch(path, json={"amount": "20"}, headers=other)).status_code == 404
+    # a person edits on the Pending screen (PATCH /approvals/{id}), never through this
+    assert (await client.patch(path, json={"amount": "20"}, headers=auth)).status_code == 403
+    await client.post(f"/api/v1/approvals/{held['id']}/reject", headers=auth)
+    assert (await client.patch(path, json={"amount": "20"}, headers=key)).status_code == 409
+
+
+async def test_a_change_from_rate_to_base_amount_on_posting_replaces_the_rate(
+    client: AsyncClient, auth
+):
+    bill = {
+        **TX,
+        "currency": "USD",
+        "exchange_rate": "15.42",
+        "transaction_date": "2099-01-02",
+        "planned": True,
+    }
+    made = (await client.post("/api/v1/transactions", json=bill, headers=auth)).json()
+    key = await key_for(client, auth)
+    post = f"/api/v1/transactions/{made['id']}/post"
+    held = (await client.post(post, json={"exchange_rate": "15.5"}, headers=key)).json()
+    res = await client.patch(
+        f"/api/v1/approvals/mine/{held['id']}", json={"base_amount": "200"}, headers=key
+    )
+    assert res.status_code == 202, res.text
+    assert res.json()["preview"]["base_amount"] == "200.0000"
 
 
 async def test_the_list_pages_like_every_other_list(client: AsyncClient, auth):

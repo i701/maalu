@@ -291,7 +291,7 @@
       "id": "approvals",
       "area": "security",
       "name": "Approving what an API key asks to change",
-      "summary": "Every change made with an API key (an AI agent, a script) waits on the Pending screen until you approve, edit or reject it; the key can list what it asked for.",
+      "summary": "Every change made with an API key (an AI agent, a script) waits on the Pending screen until you approve, edit or reject it; the key can list what it asked for, and change it while it waits (a new request takes the old one's place).",
       "web": {
         "status": "done",
         "evidence": [
@@ -322,6 +322,7 @@
         "/api/v1/approvals/{approval_id}/approve",
         "/api/v1/approvals/{approval_id}/reject",
         "/api/v1/approvals/mine",
+        "/api/v1/approvals/mine/{approval_id}",
         "/api/v1/approvals/{approval_id}"
       ]
     },
