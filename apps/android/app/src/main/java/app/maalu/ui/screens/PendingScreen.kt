@@ -97,7 +97,7 @@ fun PendingScreen(api: Api, onChanged: () -> Unit) {
             val asked = async { api.get<List<Approval>>("approvals") }
             splits.await() to asked.await()
         }
-        if (mine < loadShown) return
+        if (mine <= loadShown) return
         loadShown = mine
         // each list is kept as it loaded: one failing does not hide the other
         if (t is ApiResult.Ok) tasks = t.data
@@ -110,6 +110,12 @@ fun PendingScreen(api: Api, onChanged: () -> Unit) {
     }
     LaunchedEffect(reload) { load() }
     fun changed() { reload++; onChanged() }
+    /** A decision went through: its card goes now, even if the reload after it fails, and no load started before it can bring it back. */
+    fun decided(id: String) {
+        approvals = approvals.filterNot { it.id == id }
+        tasks = tasks.filterNot { it.id == id }
+        loadShown = loadsStarted
+    }
     /** After an action: the list is loaded again before its card is let go, so a decided card can't be pressed twice. */
     suspend fun reloadAfterAction() { load(); onChanged(); busyId = null }
 
@@ -133,7 +139,7 @@ fun PendingScreen(api: Api, onChanged: () -> Unit) {
                             busyId = approval.id
                             scope.launch {
                                 when (val r = api.post("approvals/${approval.id}/approve")) {
-                                    is ApiResult.Ok -> say("Approved: ${approval.title}")
+                                    is ApiResult.Ok -> { decided(approval.id); say("Approved: ${approval.title}") }
                                     is ApiResult.Failed -> say(r.message.lines().first()) // it keeps waiting
                                 }
                                 reloadAfterAction()
@@ -143,7 +149,7 @@ fun PendingScreen(api: Api, onChanged: () -> Unit) {
                             busyId = approval.id
                             scope.launch {
                                 when (val r = api.post("approvals/${approval.id}/reject")) {
-                                    is ApiResult.Ok -> say("Rejected. Nothing changed.")
+                                    is ApiResult.Ok -> { decided(approval.id); say("Rejected. Nothing changed.") }
                                     is ApiResult.Failed -> say(r.message.lines().first())
                                 }
                                 reloadAfterAction()
@@ -158,7 +164,7 @@ fun PendingScreen(api: Api, onChanged: () -> Unit) {
                             busyId = task.id
                             scope.launch {
                                 when (val r = api.postJson<SplitResult>("transactions/${task.plan.salaryId}/salary-split", splitRequest(approveLines(task.plan)).toString())) {
-                                    is ApiResult.Ok -> say(splitMessage(r.data))
+                                    is ApiResult.Ok -> { decided(task.id); say(splitMessage(r.data)) }
                                     is ApiResult.Failed -> say(r.message.lines().first())
                                 }
                                 reloadAfterAction() // also after a failure: the answer may be lost though it was made
@@ -169,7 +175,7 @@ fun PendingScreen(api: Api, onChanged: () -> Unit) {
                             busyId = task.id
                             scope.launch {
                                 when (val r = api.post("salary-split-tasks/${task.id}/dismiss")) {
-                                    is ApiResult.Ok -> say("Dismissed. You can still split it from the salary.")
+                                    is ApiResult.Ok -> { decided(task.id); say("Dismissed. You can still split it from the salary.") }
                                     is ApiResult.Failed -> say(r.message.lines().first())
                                 }
                                 reloadAfterAction()

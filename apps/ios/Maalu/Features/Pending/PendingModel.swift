@@ -40,6 +40,7 @@ final class PendingModel {
         busyID = approval.id
         defer { busyID = nil }
         let result = await api.post("approvals/\(approval.id)/approve")
+        if case .ok = result { decided(approval.id) }
         await load(using: api)
         if case .failed(_, let message) = result { return message }
         return String(localized: "Approved: \(approval.title)")
@@ -50,6 +51,7 @@ final class PendingModel {
         busyID = approval.id
         defer { busyID = nil }
         let result = await api.post("approvals/\(approval.id)/reject")
+        if case .ok = result { decided(approval.id) }
         await load(using: api)
         if case .failed(_, let message) = result { return message }
         return String(localized: "Rejected. Nothing changed.")
@@ -61,6 +63,7 @@ final class PendingModel {
         defer { busyID = nil }
         let lines = SalarySplitLine.lines(of: task.plan)
         let result: ApiResult<SalarySplitResult> = await api.postJSON("transactions/\(task.plan.salaryId)/salary-split", body: SalarySplitRequest(lines: lines))
+        if case .ok = result { decided(task.id) }
         await load(using: api)
         switch result {
         case .ok(let value, _):
@@ -75,8 +78,17 @@ final class PendingModel {
         busyID = task.id
         defer { busyID = nil }
         let result = await api.post("salary-split-tasks/\(task.id)/dismiss")
+        if case .ok = result { decided(task.id) }
         await load(using: api)
         if case .failed(_, let message) = result { return message }
         return String(localized: "Dismissed. You can still split it from the salary.")
+    }
+
+    /// A decision went through: its row goes now, even if the reload after it fails, and no load
+    /// started before it can bring it back.
+    private func decided(_ id: String) {
+        approvals.removeAll { $0.id == id }
+        tasks.removeAll { $0.id == id }
+        loadShown = loadsStarted
     }
 }
