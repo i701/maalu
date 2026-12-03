@@ -112,6 +112,8 @@ services:
     environment:
       MAALU_URL: http://api:8000
       MCP_HOST: 0.0.0.0
+      # where a request the agent made links to, for approving it
+      APP_URL: ${APP_URL:-}
     depends_on:
       - api
     restart: unless-stopped

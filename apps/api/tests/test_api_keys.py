@@ -65,7 +65,9 @@ async def test_a_viewer_reads_but_cannot_change_anything(client: AsyncClient, au
     assert "transactions:write" in res.json()["detail"]
 
 
-async def test_an_assistant_can_add_a_transaction_but_not_delete_one(client: AsyncClient, auth):
+async def test_an_assistant_can_ask_to_add_a_transaction_but_not_delete_one(
+    client: AsyncClient, auth
+):
     secret = (await make(client, auth, role="assistant"))["secret"]
     tx = {
         "type": "expense",
@@ -74,8 +76,9 @@ async def test_an_assistant_can_add_a_transaction_but_not_delete_one(client: Asy
         "category": "Misc",
         "transaction_date": "2026-01-01",
     }
-    made = await client.post("/api/v1/transactions", json=tx, headers=bearer(secret))
-    assert made.status_code == 201, made.text
+    asked = await client.post("/api/v1/transactions", json=tx, headers=bearer(secret))
+    assert asked.status_code == 202, asked.text  # held for approval (test_approvals.py)
+    made = await client.post("/api/v1/transactions", json=tx, headers=auth)
     gone = await client.delete(f"/api/v1/transactions/{made.json()['id']}", headers=bearer(secret))
     assert gone.status_code == 403
     assert "transactions:delete" in gone.json()["detail"]
@@ -281,3 +284,31 @@ async def test_keys_are_not_in_a_backup(client: AsyncClient, auth):
     backup = (await client.get("/api/v1/backup", headers=auth)).text
     assert made["secret"] not in backup
     assert made["key"]["id"] not in backup
+
+
+async def test_a_key_that_adds_transactions_hears_what_a_new_one_starts_with(
+    client: AsyncClient, auth
+):
+    assistant = bearer((await make(client, auth, role="assistant"))["secret"])
+    viewer = bearer((await make(client, auth, role="viewer"))["secret"])
+    bare = (await client.get("/api/v1/whoami", headers=assistant)).json()["defaults"]
+    assert bare == {
+        "account_id": None,
+        "account_name": None,
+        "currency": "MVR",
+        "payment_method": None,
+        "base_currency": "MVR",
+    }
+    account = (
+        await client.post(
+            "/api/v1/accounts", json={"name": "Wallet", "group": "cash"}, headers=auth
+        )
+    ).json()
+    await client.patch("/api/v1/users/me", json={"default_account_id": account["id"]}, headers=auth)
+    set_ = (await client.get("/api/v1/whoami", headers=assistant)).json()["defaults"]
+    assert (set_["account_id"], set_["account_name"], set_["payment_method"]) == (
+        account["id"],
+        "Wallet",
+        "cash",
+    )
+    assert (await client.get("/api/v1/whoami", headers=viewer)).json()["defaults"] is None

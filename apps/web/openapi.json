@@ -1040,6 +1040,156 @@
         "title": "ApiKeyUpdate",
         "type": "object"
       },
+      "ApprovalCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "title": "ApprovalCount",
+        "type": "object"
+      },
+      "ApprovalCreates": {
+        "description": "Something approving would also make, found by name and not there yet.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "category",
+              "vendor",
+              "tag"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ],
+        "title": "ApprovalCreates",
+        "type": "object"
+      },
+      "ApprovalDetail": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "title": "ApprovalDetail",
+        "type": "object"
+      },
+      "ApprovalResponse": {
+        "description": "A change asked for with an API key. An API key gets this back (202) instead of the change:\nnothing happens until the user approves it in Maalu.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "creates": {
+            "description": "What approving would also make along the way",
+            "items": {
+              "$ref": "#/components/schemas/ApprovalCreates"
+            },
+            "title": "Creates",
+            "type": "array"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "details": {
+            "description": "What was sent, one line a field, with names in place of ids",
+            "items": {
+              "$ref": "#/components/schemas/ApprovalDetail"
+            },
+            "title": "Details",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key_name": {
+            "description": "The API key that asked",
+            "title": "Key Name",
+            "type": "string"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TransactionResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The transaction as approving would make or leave it, when the change touches exactly one"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApprovalStatus"
+          },
+          "title": {
+            "description": "What it does, such as \"Create transaction\"",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "title",
+          "details",
+          "preview",
+          "creates",
+          "key_name",
+          "method",
+          "created_at",
+          "decided_at"
+        ],
+        "title": "ApprovalResponse",
+        "type": "object"
+      },
+      "ApprovalStatus": {
+        "description": "Where a change asked for with an API key stands: it waits until a person decides.",
+        "enum": [
+          "pending",
+          "approved",
+          "rejected"
+        ],
+        "title": "ApprovalStatus",
+        "type": "string"
+      },
       "AreaInfo": {
         "properties": {
           "key": {
@@ -5290,7 +5440,8 @@
               "card_due",
               "card_overdue",
               "card_limit",
-              "subscription_candidate"
+              "subscription_candidate",
+              "approval_waiting"
             ],
             "title": "Kind",
             "type": "string"
@@ -8233,6 +8384,63 @@
         "title": "TransactionCreate",
         "type": "object"
       },
+      "TransactionDefaults": {
+        "description": "What a new transaction starts with when nothing else is said, as the app's form starts one:\nthe default account (none when you set none) and the payment method it suggests.",
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Name"
+          },
+          "base_currency": {
+            "title": "Base Currency",
+            "type": "string"
+          },
+          "currency": {
+            "description": "The default account's, else your base currency",
+            "title": "Currency",
+            "type": "string"
+          },
+          "payment_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethod"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Suggested for the default account"
+          }
+        },
+        "required": [
+          "account_id",
+          "account_name",
+          "currency",
+          "payment_method",
+          "base_currency"
+        ],
+        "title": "TransactionDefaults",
+        "type": "object"
+      },
       "TransactionResponse": {
         "description": "Public shape. `user_id` is deliberately omitted.",
         "properties": {
@@ -9760,6 +9968,17 @@
       "WhoAmI": {
         "description": "Who is asking: a person signed in, or a key (with what it may do).",
         "properties": {
+          "defaults": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TransactionDefaults"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a key that may add transactions: what a new one starts with"
+          },
           "expires_at": {
             "anyOf": [
               {
@@ -9822,7 +10041,8 @@
           "key_name",
           "role",
           "scopes",
-          "expires_at"
+          "expires_at",
+          "defaults"
         ],
         "title": "WhoAmI",
         "type": "object"
@@ -9992,6 +10212,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -10146,6 +10376,16 @@
           }
         ],
         "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "204": {
             "description": "Successful Response"
           },
@@ -10251,6 +10491,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -10310,6 +10560,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -10358,6 +10618,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
           },
           "422": {
             "content": {
@@ -10583,6 +10853,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
           },
           "422": {
             "content": {
@@ -10864,6 +11144,359 @@
         "summary": "Rotate Key",
         "tags": [
           "api-keys"
+        ]
+      }
+    },
+    "/api/v1/approvals": {
+      "get": {
+        "description": "Changes asked for with an API key, waiting for you to approve them, newest first: all of\nthem, or one page with `limit`/`offset`. How many there are is in `X-Total-Count`.",
+        "operationId": "list_approvals_api_v1_approvals_get",
+        "parameters": [
+          {
+            "description": "Omit for all rows",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Omit for all rows",
+              "title": "Limit"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ApprovalResponse"
+                  },
+                  "title": "Response List Approvals Api V1 Approvals Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Approvals",
+        "tags": [
+          "approvals"
+        ]
+      }
+    },
+    "/api/v1/approvals/count": {
+      "get": {
+        "description": "How many are waiting (for the badge in the sidebar).",
+        "operationId": "count_approvals_api_v1_approvals_count_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalCount"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Count Approvals",
+        "tags": [
+          "approvals"
+        ]
+      }
+    },
+    "/api/v1/approvals/mine": {
+      "get": {
+        "description": "For an API key: the changes it asked for itself, waiting, approved or rejected, newest first,\nso it can tell whether the person has decided. A key sees only its own; a person uses\n`GET /approvals`.",
+        "operationId": "list_my_approvals_api_v1_approvals_mine_get",
+        "parameters": [
+          {
+            "description": "Only those in this state",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ApprovalStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only those in this state",
+              "title": "Status"
+            }
+          },
+          {
+            "description": "Omit for all rows",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Omit for all rows",
+              "title": "Limit"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ApprovalResponse"
+                  },
+                  "title": "Response List My Approvals Api V1 Approvals Mine Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List My Approvals",
+        "tags": [
+          "approvals"
+        ]
+      }
+    },
+    "/api/v1/approvals/{approval_id}": {
+      "patch": {
+        "description": "Changes what a waiting request will send (the web's Edit). Your version is tried as you\nand undone, so a mistake comes back at once, and kept with its new details and preview. It\nstill waits: nothing is made until it is approved.",
+        "operationId": "revise_api_v1_approvals__approval_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "approval_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Approval Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "description": "What it should send instead (JSON)",
+                "title": "Data",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Revise",
+        "tags": [
+          "approvals"
+        ]
+      }
+    },
+    "/api/v1/approvals/{approval_id}/approve": {
+      "post": {
+        "description": "Makes the change, as you: it is sent again through the API with your session, so it meets\nevery check a change made in the app meets. If it no longer works (the data changed since), it\nkeeps waiting and the reason comes back.",
+        "operationId": "approve_api_v1_approvals__approval_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "approval_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Approval Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Approve",
+        "tags": [
+          "approvals"
+        ]
+      }
+    },
+    "/api/v1/approvals/{approval_id}/reject": {
+      "post": {
+        "description": "Drops it: nothing is changed.",
+        "operationId": "reject_api_v1_approvals__approval_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "approval_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Approval Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Reject",
+        "tags": [
+          "approvals"
         ]
       }
     },
@@ -11569,6 +12202,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -11615,6 +12258,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -11653,6 +12306,16 @@
           }
         ],
         "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "204": {
             "description": "Successful Response"
           },
@@ -11711,6 +12374,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
           },
           "422": {
             "content": {
@@ -11812,6 +12485,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -11860,6 +12543,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
           },
           "422": {
             "content": {
@@ -11966,6 +12659,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -12005,6 +12708,16 @@
           }
         ],
         "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "204": {
             "description": "Successful Response"
           },
@@ -12109,6 +12822,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
           },
           "422": {
             "content": {
@@ -12247,6 +12970,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -12294,6 +13027,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -12333,6 +13076,16 @@
           }
         ],
         "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "204": {
             "description": "Successful Response"
           },
@@ -12438,6 +13191,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -12496,6 +13259,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
           },
           "422": {
             "content": {
@@ -12831,6 +13604,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -12869,6 +13652,16 @@
           }
         ],
         "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "204": {
             "description": "Successful Response"
           },
@@ -12993,6 +13786,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -13052,6 +13855,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -13109,6 +13922,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
           },
           "422": {
             "content": {
@@ -13248,6 +14071,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -13287,6 +14120,16 @@
           }
         ],
         "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "204": {
             "description": "Successful Response"
           },
@@ -13393,6 +14236,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -13452,6 +14305,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -13510,6 +14373,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
           },
           "422": {
             "content": {
@@ -13630,6 +14503,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -13740,6 +14623,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
           },
           "422": {
             "content": {
@@ -13949,6 +14842,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
           }
         },
         "security": [
@@ -14006,6 +14909,16 @@
           }
         ],
         "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "204": {
             "description": "Successful Response"
           },
@@ -14056,6 +14969,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
           },
           "422": {
             "content": {
@@ -14917,6 +15840,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -14995,6 +15928,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -15032,6 +15975,16 @@
           "required": true
         },
         "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "204": {
             "description": "Successful Response"
           },
@@ -15093,6 +16046,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
           },
           "422": {
             "content": {
@@ -15160,6 +16123,16 @@
           }
         ],
         "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "204": {
             "description": "Successful Response"
           },
@@ -15264,6 +16237,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
           },
           "422": {
             "content": {
@@ -15403,6 +16386,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -15442,6 +16435,16 @@
           }
         ],
         "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "204": {
             "description": "Successful Response"
           },
@@ -15547,6 +16550,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -15605,6 +16618,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
           },
           "422": {
             "content": {
@@ -15725,6 +16748,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -15763,6 +16796,16 @@
           }
         ],
         "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "204": {
             "description": "Successful Response"
           },
@@ -15867,6 +16910,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
           },
           "422": {
             "content": {
@@ -16285,6 +17338,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -16331,6 +17394,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
           },
           "422": {
             "content": {
@@ -16379,6 +17452,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -16426,6 +17509,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -16472,6 +17565,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
           },
           "422": {
             "content": {
@@ -17639,6 +18742,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -18142,6 +19255,16 @@
           "required": true
         },
         "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "204": {
             "description": "Successful Response"
           },
@@ -18290,6 +19413,16 @@
           }
         ],
         "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "204": {
             "description": "Successful Response"
           },
@@ -18394,6 +19527,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
           },
           "422": {
             "content": {
@@ -18628,6 +19771,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -18667,6 +19820,16 @@
           }
         ],
         "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "204": {
             "description": "Successful Response"
           },
@@ -18735,6 +19898,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
           },
           "422": {
             "content": {
@@ -18867,6 +20040,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
           },
           "422": {
             "content": {
@@ -19303,6 +20486,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -19342,6 +20535,16 @@
           }
         ],
         "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "204": {
             "description": "Successful Response"
           },
@@ -19447,6 +20650,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -19506,6 +20719,16 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Made with an API key: held until a person approves it in Maalu"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -19530,7 +20753,7 @@
     },
     "/api/v1/whoami": {
       "get": {
-        "description": "Who is asking and, for a key, what it may do: a script can check itself before it starts.",
+        "description": "Who is asking and, for a key, what it may do: a script can check itself before it starts.\nA key that may add transactions also hears what a new one starts with (`defaults`).",
         "operationId": "whoami_api_v1_whoami_get",
         "responses": {
           "200": {

@@ -92,6 +92,9 @@ ROUTES: list[tuple[str, str | None]] = [
     ("/backup", None),
     ("/email", None),
     ("/api-keys", None),
+    # a key may read what it asked for itself (the route answers only its own), nothing else here
+    ("/approvals/mine", "public"),
+    ("/approvals", None),  # a key's changes are approved by a person, never by a key
     ("/attachments", None),
     ("/places", None),  # place search sends what is typed to another service
     ("/salary-rules", None),  # these move money between accounts by themselves
@@ -136,6 +139,16 @@ def action_for(method: str, path: str) -> str:
     if method in ("GET", "HEAD", "OPTIONS"):
         return "read"
     return "write"
+
+
+# Sent as POST but change nothing (the import preview only reads the file it is sent)
+_CHANGES_NOTHING = {("POST", "/imports/preview")}
+
+
+def is_held(method: str, path: str) -> bool:
+    """Whether a key's request waits for a person to approve it (`get_principal`): every change,
+    never a read or what changes nothing. The permission it needs is still `action_for`'s."""
+    return action_for(method, path) != "read" and (method.upper(), path) not in _CHANGES_NOTHING
 
 
 def area_of(path: str) -> str | bool | None:

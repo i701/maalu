@@ -5,14 +5,32 @@ import httpx
 import httpx2
 import pytest
 from app import api_scopes
+from app.schemas.transaction import TransactionCreate
 from maalu_mcp import api_base, build_server, http_app
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
+from mcp_types import ElicitResult
 
-SPEC = json.loads((Path(__file__).parents[2] / "web" / "openapi.json").read_text())["paths"]
+OPENAPI = json.loads((Path(__file__).parents[2] / "web" / "openapi.json").read_text())
+SPEC, SCHEMAS = OPENAPI["paths"], OPENAPI["components"]["schemas"]
 ID = "00000000-0000-0000-0000-000000000001"
-# every argument any tool takes, so each call sends all the query parameters it can
+# every argument any tool takes, so each call sends all the query parameters and fields it can
 ARGS = {
+    "amount": "12.50",
+    "transaction_date": "2026-01-02",
+    "transaction_time": "13:45",
+    "category": "Food",
+    "payment_method": "cash",
+    "description": "x",
+    "vendor_name": "x",
+    "card_id": ID,
+    "to_account_id": ID,
+    "to_amount": "3",
+    "currency": "USD",
+    "exchange_rate": "15.42",
+    "base_amount": "154.20",
+    "tags": ["x"],
+    "planned": True,
     "q": "x",
     "on": "2026-01-01",
     "to": "2026-01-31",
@@ -30,19 +48,28 @@ ARGS = {
     "max_amount": 2,
 }
 
+# where a shared argument name means something else for one tool
+ARGS_FOR = {"list_my_requests": {"status": "pending"}}
 
-def server_with(scopes, handler):
+
+def server_with(scopes, handler, app_url=None):
     client = httpx.AsyncClient(
         base_url="http://localhost/api/v1/", transport=httpx.MockTransport(handler)
     )
-    return build_server(client, set(scopes))
+    return build_server(client, set(scopes), app_url)
 
 
-def spec_for(path: str) -> dict:
-    return SPEC[path.replace(ID, "{transaction_id}")]["get"]
+def operation_for(request: httpx.Request) -> dict:
+    return SPEC[request.url.path.replace(ID, "{transaction_id}")][request.method.lower()]
 
 
-@pytest.mark.parametrize("scope", sorted(s for s in api_scopes.ALL_SCOPES if s.endswith(":read")))
+def body_fields(operation: dict) -> set[str]:
+    schema = operation["requestBody"]["content"]["application/json"]["schema"]
+    ref = next(s["$ref"] for s in [schema, *schema.get("anyOf", [])] if "$ref" in s)
+    return set(SCHEMAS[ref.rsplit("/", 1)[1]]["properties"])
+
+
+@pytest.mark.parametrize("scope", sorted(api_scopes.ALL_SCOPES))
 async def test_every_tool_matches_the_api_and_its_permission(scope):
     seen: list[httpx.Request] = []
 
@@ -52,22 +79,342 @@ async def test_every_tool_matches_the_api_and_its_permission(scope):
 
     async with Client(server_with([scope], handler)) as client:
         for tool in (await client.list_tools()).tools:
-            args = {k: v for k, v in ARGS.items() if k in tool.input_schema.get("properties", {})}
+            given = ARGS | ARGS_FOR.get(tool.name, {})
+            args = {k: v for k, v in given.items() if k in tool.input_schema.get("properties", {})}
             result = await client.call_tool(tool.name, args)
             assert not result.is_error, (tool.name, result.content)
             request = seen[-1]
-            assert request.method == "GET"
-            assert api_scopes.allowed({scope}, "GET", api_scopes.strip_prefix(request.url.path)), (
-                tool.name,
-                request.url.path,
-            )
-            known = {p["name"] for p in spec_for(request.url.path).get("parameters", [])}
+            path = api_scopes.strip_prefix(request.url.path)
+            assert api_scopes.allowed({scope}, request.method, path), (tool.name, path)
+            operation = operation_for(request)
+            known = {p["name"] for p in operation.get("parameters", [])}
             assert set(request.url.params) <= known, tool.name
+            if request.content:
+                assert set(json.loads(request.content)) <= body_fields(operation), tool.name
 
 
-async def test_only_the_keys_tools_are_offered():
+async def test_only_the_keys_tools_are_offered_and_writes_are_marked():
     async with Client(server_with(["budget:read", "transactions:write"], None)) as client:
-        assert [t.name for t in (await client.list_tools()).tools] == ["get_budget"]
+        tools = {t.name: t.annotations for t in (await client.list_tools()).tools}
+    writes = {"add_transaction", "update_transaction", "post_planned_transaction"}
+    assert set(tools) == {"get_budget", "list_my_requests", "transaction_defaults", *writes}
+    assert tools["list_my_requests"].read_only_hint
+    assert tools["transaction_defaults"].read_only_hint
+    assert tools["get_budget"].read_only_hint
+    assert not any(tools[name].read_only_hint for name in writes)
+    assert not tools["add_transaction"].destructive_hint
+    assert tools["update_transaction"].destructive_hint
+
+
+async def test_a_write_sends_money_as_a_string_and_leaves_out_what_was_not_given():
+    seen: list[httpx.Request] = []
+
+    def handler(request):
+        if request.url.path.endswith("/whoami"):
+            return httpx.Response(200, json={"defaults": {}})  # no default account set
+        seen.append(request)
+        return httpx.Response(202, json={"id": ID, "status": "pending"})  # held for approval
+
+    args = {
+        "transaction_type": "expense",
+        "amount": "12.50",
+        "transaction_date": "2026-01-02",
+        "category": "Food",
+        "payment_method": "cash",
+    }
+    async with Client(server_with(["transactions:write"], handler)) as client:
+        result = await client.call_tool("add_transaction", args)
+    assert not result.is_error, result.content
+    assert json.loads(result.content[0].text)["status"] == "pending"
+    assert (seen[0].method, seen[0].url.path) == ("POST", "/api/v1/transactions")
+    assert json.loads(seen[0].content) == {
+        "type": "expense",
+        "amount": "12.50",
+        "transaction_date": "2026-01-02",
+        "category": "Food",
+        "payment_method": "cash",
+        "planned": False,
+    }
+    TransactionCreate.model_validate_json(seen[0].content)  # what the API itself will accept
+
+
+async def test_an_expense_with_no_account_starts_in_the_default_one():
+    seen: list[httpx.Request] = []
+    start = {"account_id": ID, "account_name": "Wallet", "payment_method": "cash"}
+
+    def handler(request):
+        if request.url.path.endswith("/whoami"):
+            return httpx.Response(200, json={"defaults": start})
+        seen.append(request)
+        return httpx.Response(202, json={"id": ID, "status": "pending"})
+
+    args = {
+        "transaction_type": "expense",
+        "amount": "5",
+        "transaction_date": "2026-01-02",
+        "category": "Food",
+    }
+    async with Client(server_with(["transactions:write"], handler)) as client:
+        assert not (await client.call_tool("add_transaction", args)).is_error
+        sent = json.loads(seen[-1].content)
+        assert (sent["account_id"], sent["payment_method"]) == (ID, "cash")
+        # what the user said wins over the defaults
+        await client.call_tool("add_transaction", {**args, "payment_method": "debit_card"})
+        assert json.loads(seen[-1].content)["payment_method"] == "debit_card"
+        await client.call_tool("add_transaction", {**args, "card_id": ID})
+        assert "account_id" not in json.loads(seen[-1].content)
+
+
+async def test_a_write_says_where_the_user_approves_it():
+    def handler(request):
+        return httpx.Response(202, json={"id": ID, "status": "pending"})
+
+    server = server_with(["transactions:write"], handler, "https://maalu.example/")
+    async with Client(server) as client:
+        result = await client.call_tool("post_planned_transaction", {"transaction_id": ID})
+    asked = json.loads(result.content[0].text)
+    assert asked == {"id": ID, "status": "pending", "approve_at": "https://maalu.example/pending"}
+
+
+OTHER = "00000000-0000-0000-0000-000000000002"
+
+
+def asking_api(seen):
+    """An API with a default account (Wallet, cash) and another account (BML)."""
+    start = {
+        "account_id": ID,
+        "account_name": "Wallet",
+        "currency": "MVR",
+        "payment_method": "cash",
+    }
+
+    def handler(request):
+        if request.url.path.endswith("/whoami"):
+            return httpx.Response(200, json={"defaults": start})
+        accounts = [
+            {"id": ID, "name": "Wallet", "currency": "MVR"},
+            {"id": OTHER, "name": "BML", "currency": "MVR"},
+        ]
+        if request.url.path.endswith("/accounts"):
+            return httpx.Response(200, json=accounts)
+        if "/accounts/" in request.url.path:
+            return httpx.Response(
+                200, json=next(a for a in accounts if a["id"] in request.url.path)
+            )
+        seen.append(request)
+        return httpx.Response(202, json={"id": ID, "status": "pending"})
+
+    return handler
+
+
+NEW = {
+    "transaction_type": "expense",
+    "amount": "120",
+    "transaction_date": "2026-01-02",
+    "category": "Food",
+    "vendor_name": "Cafe",
+}
+
+
+# legacy: the 2025 protocol, asked mid-call; auto: 2026-07-28, asked with an input-required answer
+@pytest.mark.parametrize("mode", ["legacy", "auto"])
+async def test_an_app_that_shows_forms_is_asked_with_the_defaults_filled_in(mode):
+    seen: list[httpx.Request] = []
+    asked = []
+
+    async def user(context, params):
+        asked.append(params)
+        return ElicitResult(
+            action="accept",
+            content={"account": "BML", "paid_by": "Debit card", "date": "2026-01-03"},
+        )
+
+    server = server_with(["transactions:write", "accounts:read"], asking_api(seen))
+    async with Client(server, mode=mode, elicitation_callback=user) as client:
+        assert json.loads((await client.call_tool("transaction_defaults", {})).content[0].text)[
+            "asks_user"
+        ]
+        result = await client.call_tool("add_transaction", NEW)
+    assert not result.is_error, result.content
+    form = asked[0].requested_schema["properties"]
+    assert asked[0].message == "Add this expense to Maalu? MVR 120, Food at Cafe."
+    assert (form["account"]["default"], form["account"]["enum"]) == ("Wallet", ["Wallet", "BML"])
+    assert (form["paid_by"]["default"], form["date"]["default"]) == ("Cash", "2026-01-02")
+    sent = json.loads(seen[-1].content)
+    assert (sent["account_id"], sent["payment_method"]) == (OTHER, "debit_card")
+    assert sent["transaction_date"] == "2026-01-03"
+
+
+async def test_a_declined_form_sends_nothing_and_an_account_given_is_not_asked():
+    seen: list[httpx.Request] = []
+
+    async def user(context, params):
+        return ElicitResult(action="decline")
+
+    server = server_with(["transactions:write", "accounts:read"], asking_api(seen))
+    async with Client(server, mode="legacy", elicitation_callback=user) as client:
+        result = await client.call_tool("add_transaction", NEW)
+        assert result.is_error
+        assert "wants to change something" in result.content[0].text
+        assert not seen
+        assert not (await client.call_tool("add_transaction", {**NEW, "account_id": ID})).is_error
+        assert len(seen) == 1
+        # a method the user gave is kept as it is: nothing to ask
+        paid = await client.call_tool("add_transaction", {**NEW, "payment_method": "debit_card"})
+        assert not paid.is_error
+        assert json.loads(seen[-1].content)["payment_method"] == "debit_card"
+
+
+async def test_an_account_gone_while_the_user_answered_is_never_swapped_for_another():
+    seen: list[httpx.Request] = []
+    looks: list[httpx.Request] = []
+    api = asking_api(seen)
+
+    def handler(request):
+        if request.url.path.endswith("/accounts"):
+            looks.append(request)
+            if len(looks) > 1:  # BML was deleted before the answer came back
+                return httpx.Response(200, json=[{"id": ID, "name": "Wallet", "currency": "MVR"}])
+        return api(request)
+
+    async def user(context, params):
+        return ElicitResult(
+            action="accept", content={"account": "BML", "paid_by": "Cash", "date": "2026-01-03"}
+        )
+
+    server = server_with(["transactions:write", "accounts:read"], handler)
+    async with Client(server, mode="legacy", elicitation_callback=user) as client:
+        result = await client.call_tool("add_transaction", NEW)
+    assert result.is_error
+    assert "BML is no longer there" in result.content[0].text
+    assert not seen  # nothing sent, not even to the default account
+
+
+async def test_the_default_left_as_it_was_stays_that_account_whatever_its_name():
+    seen: list[httpx.Request] = []
+    twins = [  # the default is the second of two accounts named alike
+        {"id": OTHER, "name": "Wallet", "currency": "MVR"},
+        {"id": ID, "name": "Wallet", "currency": "MVR"},
+    ]
+    api = asking_api(seen)
+
+    def handler(request):
+        if request.url.path.endswith("/accounts"):
+            return httpx.Response(200, json=twins)
+        return api(request)
+
+    async def user(context, params):
+        return ElicitResult(
+            action="accept", content={"account": "Wallet", "paid_by": "Cash", "date": "2026-01-02"}
+        )
+
+    server = server_with(["transactions:write", "accounts:read"], handler)
+    async with Client(server, mode="legacy", elicitation_callback=user) as client:
+        assert not (await client.call_tool("add_transaction", NEW)).is_error
+    assert json.loads(seen[-1].content)["account_id"] == ID
+
+
+async def test_a_move_to_another_account_takes_its_currency():
+    seen: list[httpx.Request] = []
+
+    def handler(request):
+        seen.append(request)
+        if request.url.path.endswith(f"/accounts/{OTHER}"):
+            return httpx.Response(200, json={"id": OTHER, "currency": "USD"})
+        return httpx.Response(202, json={"id": ID, "status": "pending"})
+
+    move = {"transaction_id": ID, "account_id": OTHER, "exchange_rate": "15.42"}
+    async with Client(server_with(["transactions:write", "accounts:read"], handler)) as client:
+        assert not (await client.call_tool("update_transaction", move)).is_error
+    assert json.loads(seen[-1].content)["currency"] == "USD"
+
+
+async def test_hosted_asks_only_on_the_protocol_that_needs_no_open_connection():
+    asked = []
+
+    async def user(context, params):
+        asked.append(params)
+        return ElicitResult(
+            action="accept", content={"account": "BML", "paid_by": "Cash", "date": "2026-01-03"}
+        )
+
+    seen: list[httpx.Request] = []
+    sub = asking_api(seen)
+
+    def api(request):
+        if request.url.path.endswith("/whoami"):
+            scopes = {"scopes": ["transactions:write", "accounts:read"]}
+            return httpx.Response(200, json=scopes | json.loads(sub(request).content))
+        return sub(request)
+
+    async with hosted(api) as http:
+        http.headers["Authorization"] = "Bearer mlk_x"
+        for mode in ["legacy", "auto"]:
+            transport = streamable_http_client("https://maalu.example/mcp", http_client=http)
+            async with Client(transport, mode=mode, elicitation_callback=user) as client:
+                answer = await client.call_tool("transaction_defaults", {})
+                assert json.loads(answer.content[0].text)["asks_user"] == (mode == "auto")
+                assert not (await client.call_tool("add_transaction", NEW)).is_error
+    # 2025: no capabilities reach a stateless server, so the defaults went as they were
+    assert json.loads(seen[0].content)["account_id"] == ID
+    # 2026: asked, and the answer came back in a later request, read by another server
+    assert len(asked) == 1
+    assert json.loads(seen[1].content)["account_id"] == OTHER
+
+
+async def test_an_account_in_another_currency_gets_the_days_market_rate():
+    seen: list[httpx.Request] = []
+    start = {"account_id": ID, "currency": "USD", "base_currency": "MVR", "payment_method": "cash"}
+
+    def handler(request):
+        if request.url.path.endswith("/whoami"):
+            return httpx.Response(200, json={"defaults": start})
+        seen.append(request)
+        if request.url.path.endswith("/currencies/rate"):
+            return httpx.Response(200, json={"rate": "15.42"})
+        return httpx.Response(202, json={"id": ID, "status": "pending"})
+
+    async with Client(server_with(["transactions:write"], handler)) as client:
+        assert not (await client.call_tool("add_transaction", NEW)).is_error
+        rate, sent = seen[-2], json.loads(seen[-1].content)
+        assert dict(rate.url.params) == {"base": "USD", "quote": "MVR", "on": "2026-01-02"}
+        assert (sent["account_id"], sent["exchange_rate"]) == (ID, "15.42")
+        # a rate the agent gives is kept
+        await client.call_tool("add_transaction", {**NEW, "exchange_rate": "15.5"})
+        assert json.loads(seen[-1].content)["exchange_rate"] == "15.5"
+
+
+@pytest.mark.parametrize(
+    ("given", "looked_up", "found"),
+    [
+        ({"account_id": ID}, f"/accounts/{ID}", {"currency": "USD"}),
+        ({"card_id": ID}, f"/cards/{ID}", {"account": {"currency": "USD"}}),
+    ],
+)
+async def test_an_account_or_card_given_in_another_currency_gets_the_rate_too(
+    given, looked_up, found
+):
+    seen: list[httpx.Request] = []
+
+    def handler(request):
+        if request.url.path.endswith("/whoami"):
+            return httpx.Response(200, json={"defaults": {"base_currency": "MVR"}})
+        seen.append(request)
+        if request.url.path.endswith(looked_up):
+            return httpx.Response(200, json=found)
+        if request.url.path.endswith("/currencies/rate"):
+            return httpx.Response(200, json={"rate": "15.42"})
+        return httpx.Response(202, json={"id": ID, "status": "pending"})
+
+    server = server_with(["transactions:write", "accounts:read"], handler)
+    async with Client(server) as client:
+        assert not (await client.call_tool("add_transaction", {**NEW, **given})).is_error
+    assert json.loads(seen[-1].content)["exchange_rate"] == "15.42"
+    # a key that can't read accounts sends it as it is, and the API says if a rate is needed
+    seen.clear()
+    async with Client(server_with(["transactions:write"], handler)) as client:
+        assert not (await client.call_tool("add_transaction", {**NEW, **given})).is_error
+    assert [r.url.path for r in seen] == ["/api/v1/transactions"]
 
 
 async def test_a_page_is_capped_and_carries_the_total():

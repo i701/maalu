@@ -1,5 +1,12 @@
 import { withDefaults } from "#/lib/utils";
-import type { AccountRef, Category, CategoryTotal, Transaction, Vendor } from "#/types/api";
+import type {
+	AccountRef,
+	Approval,
+	Category,
+	CategoryTotal,
+	Transaction,
+	Vendor,
+} from "#/types/api";
 
 /** Shared, fully typed test fixtures: each returns a complete API object with plain defaults. */
 
@@ -117,3 +124,21 @@ export const makeCategory = (over: Partial<Category> = {}): Category => {
 		over,
 	);
 };
+
+/** A change an API key asked for, waiting on Pending; `preview` defaults to none (not a transaction). */
+export const makeApproval = (over: Partial<Approval> = {}): Approval =>
+	withDefaults<Approval>(
+		{
+			id: "a1",
+			status: "pending",
+			title: "Create transaction",
+			details: [],
+			preview: null,
+			creates: [],
+			key_name: "Claude",
+			method: "POST",
+			created_at: "2026-12-03T10:00:00Z",
+			decided_at: null,
+		},
+		over,
+	);

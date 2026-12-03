@@ -38,6 +38,7 @@ val KindMetas: Map<String, KindMeta> = mapOf(
     "card_overdue" to KindMeta("Card overdue", "error"),
     "card_limit" to KindMeta("Card limit", "amber"),
     "subscription_candidate" to KindMeta("Looks like a subscription", "green"),
+    "approval_waiting" to KindMeta("Needs approval", "orange"),
 )
 
 fun kindMeta(kind: String): KindMeta = KindMetas[kind] ?: KindMeta("Notice", "slate")

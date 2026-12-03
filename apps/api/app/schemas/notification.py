@@ -17,6 +17,7 @@ NotificationKind = Literal[
     "card_overdue",
     "card_limit",
     "subscription_candidate",
+    "approval_waiting",
 ]
 
 

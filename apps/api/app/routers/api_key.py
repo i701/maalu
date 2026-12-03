@@ -4,11 +4,13 @@ from fastapi import APIRouter, HTTPException, Response, status
 
 from app import api_scopes
 from app.dependencies import (
+    AccountServiceDep,
     ApiKeyServiceDep,
     CurrentSession,
     CurrentUser,
     PrincipalDep,
 )
+from app.enums import SUGGESTED_PAYMENT_METHOD
 from app.models import ApiKey
 from app.schemas.api_key import (
     ApiKeyCreate,
@@ -19,6 +21,7 @@ from app.schemas.api_key import (
     AreaInfo,
     RoleInfo,
     ScopeCatalog,
+    TransactionDefaults,
     WhoAmI,
 )
 from app.services import ApiKeyNotFoundError, ApiKeyRuleError
@@ -140,15 +143,33 @@ async def delete_key(
 
 
 @whoami_router.get("/whoami", response_model=WhoAmI)
-async def whoami(principal: PrincipalDep):
-    """Who is asking and, for a key, what it may do: a script can check itself before it starts."""
+async def whoami(principal: PrincipalDep, accounts: AccountServiceDep):
+    """Who is asking and, for a key, what it may do: a script can check itself before it starts.
+    A key that may add transactions also hears what a new one starts with (`defaults`)."""
     if principal.key is None:
-        return WhoAmI(kind="session", key_name=None, role=None, scopes=None, expires_at=None)
-    key = principal.key
+        return WhoAmI(
+            kind="session", key_name=None, role=None, scopes=None, expires_at=None, defaults=None
+        )
+    key, user = principal.key, principal.user
+    defaults = None
+    if "transactions:write" in key.scopes:
+        account = (
+            await accounts.get(user.id, user.default_account_id)
+            if user.default_account_id
+            else None
+        )
+        defaults = TransactionDefaults(
+            account_id=account.id if account else None,
+            account_name=account.name if account else None,
+            currency=account.currency if account else user.base_currency,
+            payment_method=SUGGESTED_PAYMENT_METHOD[account.group] if account else None,
+            base_currency=user.base_currency,
+        )
     return WhoAmI(
         kind="api_key",
         key_name=key.name,
         role=key.role,
         scopes=list(key.scopes),
         expires_at=key.expires_at,
+        defaults=defaults,
     )

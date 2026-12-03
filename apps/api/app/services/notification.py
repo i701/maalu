@@ -6,8 +6,8 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.enums import SplitTaskStatus, SubscriptionStatus
-from app.models import Notification, SalarySplitTask, Subscription, Transaction, User
+from app.enums import ApprovalStatus, SplitTaskStatus, SubscriptionStatus
+from app.models import Approval, Notification, SalarySplitTask, Subscription, Transaction, User
 from app.services.account import AccountService
 from app.services.available import AvailableService
 from app.services.budget import BudgetService
@@ -37,6 +37,10 @@ class NotificationNotFoundError(Exception):
 
 def _money(amount, currency: str) -> str:
     return f"{currency} {amount:,.2f}"
+
+
+def _approval_key(approval_id: uuid.UUID) -> str:
+    return f"approval:{approval_id}"
 
 
 def _when(days: int) -> str:
@@ -253,6 +257,46 @@ class NotificationService:
             )
         return made
 
+    async def _approval_waiting(self, user: User, known: set[str]) -> int:
+        """A change asked for with an API key, waiting on the Pending screen. Always told: it is
+        a safeguard, so it has no switch."""
+        stmt = select(Approval).where(
+            Approval.user_id == user.id, Approval.status == ApprovalStatus.PENDING
+        )
+        waiting = (await self.db.scalars(stmt)).all()
+        # a notice for one no longer waiting goes: a look running while it was decided can have
+        # made it again after the decision took it away (the decision, once committed, makes the
+        # next look run)
+        await self.db.execute(
+            delete(Notification).where(
+                Notification.user_id == user.id,
+                Notification.kind == "approval_waiting",
+                Notification.dedupe_key.not_in([_approval_key(a.id) for a in waiting]),
+            )
+        )
+        made = 0
+        for approval in waiting:
+            made += await self._add(
+                user.id,
+                known,
+                kind="approval_waiting",
+                title=f"{approval.key.name} is waiting for your approval",
+                body=f"{approval.title}. Nothing changes until you approve it.",
+                link="/pending",
+                dedupe_key=_approval_key(approval.id),
+            )
+        return made
+
+    async def drop_approval_notices(self, user_id: uuid.UUID, approval_ids) -> None:
+        """An approval no longer waiting is not news: its notice goes, so it is neither shown nor
+        emailed. If it waits again (approving failed), the next look makes it again."""
+        keys = [_approval_key(i) for i in approval_ids]
+        await self.db.execute(
+            delete(Notification).where(
+                Notification.user_id == user_id, Notification.dedupe_key.in_(keys)
+            )
+        )
+
     async def _candidates(self, user: User, known: set[str]) -> int:
         """A charge that repeats clearly (regular, alike, still going), not a subscription yet.
         Only the sure ones are told, one notification per vendor, so a loose guess never nags."""
@@ -285,7 +329,7 @@ class NotificationService:
             ).all()
         )
         today = date.today()
-        made = 0
+        made = await self._approval_waiting(user, known)
         if user.notify_payments:
             made += await self._payments(user, known, today)
             made += await self._installments(user, known)

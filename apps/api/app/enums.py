@@ -15,6 +15,14 @@ class SplitTaskStatus(StrEnum):
     DISMISSED = "dismissed"  # the user chose not to split it (it can still be split by hand)
 
 
+class ApprovalStatus(StrEnum):
+    """Where a change asked for with an API key stands: it waits until a person decides."""
+
+    PENDING = "pending"  # held, nothing changed yet
+    APPROVED = "approved"  # made, as the person who approved it
+    REJECTED = "rejected"  # dropped
+
+
 class SalaryRuleMode(StrEnum):
     """How much of a salary a rule sends on: a share of it, or a fixed amount."""
 
@@ -72,6 +80,21 @@ class AccountGroup(StrEnum):
     INSURANCE = "insurance"
     OTHERS = "others"
 
+
+# The payment method a new transaction in an account of this group starts with (the web's
+# SUGGESTED_PAYMENT_METHOD in lib/accounts.ts: keep the two alike). It only saves a step.
+SUGGESTED_PAYMENT_METHOD: dict[AccountGroup, PaymentMethod] = {
+    AccountGroup.CASH: PaymentMethod.CASH,
+    AccountGroup.ACCOUNTS: PaymentMethod.BANK_TRANSFER,
+    AccountGroup.CARD: PaymentMethod.CREDIT_CARD,
+    AccountGroup.SAVINGS: PaymentMethod.BANK_TRANSFER,
+    AccountGroup.PREPAID: PaymentMethod.OTHER,
+    AccountGroup.INVESTMENTS: PaymentMethod.OTHER,
+    AccountGroup.OVERDRAFTS: PaymentMethod.BANK_TRANSFER,
+    AccountGroup.LOAN: PaymentMethod.OTHER,
+    AccountGroup.INSURANCE: PaymentMethod.OTHER,
+    AccountGroup.OTHERS: PaymentMethod.OTHER,
+}
 
 # Balances in these groups are money you owe; everything else is an asset.
 LIABILITY_GROUPS = frozenset({AccountGroup.CARD, AccountGroup.OVERDRAFTS, AccountGroup.LOAN})

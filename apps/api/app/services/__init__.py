@@ -10,6 +10,14 @@ from app.services.account import (
     AccountStatementError,
 )
 from app.services.api_key import ApiKeyNotFoundError, ApiKeyRuleError, ApiKeyService
+from app.services.approval import (
+    ApprovalDecidedError,
+    ApprovalNotFoundError,
+    ApprovalService,
+    ChangeWatch,
+    HeldForApproval,
+    TriedOut,
+)
 from app.services.attachment import (
     AttachmentNotFoundError,
     AttachmentRuleError,
@@ -102,6 +110,9 @@ __all__ = [
     "ApiKeyNotFoundError",
     "ApiKeyRuleError",
     "ApiKeyService",
+    "ApprovalDecidedError",
+    "ApprovalNotFoundError",
+    "ApprovalService",
     "AttachmentNotFoundError",
     "AttachmentRuleError",
     "AttachmentService",
@@ -124,6 +135,7 @@ __all__ = [
     "CategoryParentError",
     "CategoryProtectedError",
     "CategoryService",
+    "ChangeWatch",
     "DashboardService",
     "EmailAlreadyRegisteredError",
     "ExchangeRateRequiredError",
@@ -135,6 +147,7 @@ __all__ = [
     "GroupNotFoundError",
     "GroupRuleError",
     "GroupService",
+    "HeldForApproval",
     "ImportNotFoundError",
     "ImportService",
     "InvalidPasswordError",
@@ -170,6 +183,7 @@ __all__ = [
     "TransactionService",
     "TransferLinkNotFoundError",
     "TransferLinkService",
+    "TriedOut",
     "TwoFactorCodeRequiredError",
     "TwoFactorLockedError",
     "TwoFactorStateError",
