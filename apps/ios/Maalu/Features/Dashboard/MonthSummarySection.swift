@@ -15,7 +15,7 @@ struct MonthSummarySection: View {
                         .foregroundStyle(.secondary)
                     MoneyText(totals.kept, currency: totals.currency)
                         .font(.app(.largeTitle))
-                        .foregroundStyle(totals.kept < 0 ? Color.red : Color.primary)
+                        .foregroundStyle(totals.kept < 0 ? Color.red : Color.ink)
                 }
                 if let change = SpendingChange(current: totals.expenseValue, previous: previous?.expenseValue, against: against) {
                     DeltaChip(text: change.text, systemImage: change.symbol, tone: change.tone)

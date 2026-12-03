@@ -46,7 +46,7 @@ struct CategoryTube: View {
             Text(ISODate.date(period.id + "-01") ?? period.span.start, format: .dateTime.month(.narrow))
                 .font(.app(.caption))
                 .bold(isSelected)
-                .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+                .foregroundStyle(isSelected ? Color.ink : Color.secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .frame(width: Self.width, height: Self.width)

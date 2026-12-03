@@ -26,7 +26,7 @@ struct PlanSummarySection: View {
             } amount: {
                 MoneyText(available.magnitude, currency: available.currency)
                     .bold()
-                    .foregroundStyle(available.isShort ? Color.red : Color.primary)
+                    .foregroundStyle(available.isShort ? Color.red : Color.ink)
             }
         } footer: {
             verdict

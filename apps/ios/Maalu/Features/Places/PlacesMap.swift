@@ -17,7 +17,7 @@ struct PlacesMap: View {
                         let isSelected = place.id == model.selectedID
                         Circle()
                             .fill(Color.red.opacity(isSelected ? 0.7 : 0.35))
-                            .stroke(isSelected ? Color.primary : Color.red, lineWidth: isSelected ? 2 : 1)
+                            .stroke(isSelected ? Color.ink : Color.red, lineWidth: isSelected ? 2 : 1)
                             .frame(width: model.diameter(of: place), height: model.diameter(of: place))
                     }
                     .buttonStyle(.pressable)

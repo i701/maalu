@@ -8,22 +8,26 @@ enum AppFont {
     static let isSora = true
 
     private static let family = "Sora"
-    private static let file = "Sora-VariableFont_wght"
+    /// The variable font has no Medium instance, so without the static one `.medium` draws as semibold.
+    private static let files = ["Sora-VariableFont_wght", "Sora-Medium"]
 
-    /// Makes the bundled face available to SwiftUI. Called once, at launch.
+    /// Makes the bundled faces available to SwiftUI. Called once, at launch.
     static func register() {
-        guard let url = Bundle.main.url(forResource: file, withExtension: "ttf") else { return }
-        CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        for file in files {
+            guard let url = Bundle.main.url(forResource: file, withExtension: "ttf") else { continue }
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
     }
 
-    /// The one place the app touches UIKit: SwiftUI has no way to give a navigation title a typeface, so the bars' own title attributes take it (large titles bold at the system's size, the small title semibold), scaled with Dynamic Type. A title's subtitle stays the system's.
-    @MainActor static func styleNavigationBars() {
+    /// The one place the app touches UIKit, for what SwiftUI cannot reach: segmented controls take the ink instead of the system's pure black, and navigation titles take the typeface (large titles bold at the system's size, the small title semibold), scaled with Dynamic Type. A title's subtitle stays the system's.
+    @MainActor static func styleSystemBars() {
+        let ink = UIColor(named: "Ink") ?? .label
+        UISegmentedControl.appearance().setTitleTextAttributes([.foregroundColor: ink], for: .normal)
         guard isSora else { return }
         func face(_ style: UIFont.TextStyle, size: CGFloat, weight: UIFont.Weight) -> UIFont {
             let descriptor = UIFontDescriptor(fontAttributes: [.family: family, .traits: [UIFontDescriptor.TraitKey.weight: weight]])
             return UIFontMetrics(forTextStyle: style).scaledFont(for: UIFont(descriptor: descriptor, size: size))
         }
-        let ink = UIColor(named: "Ink") ?? .label
         // large type is tracked tighter, or Sora's wide letters drift apart
         UINavigationBar.appearance().largeTitleTextAttributes = [.font: face(.largeTitle, size: 34, weight: .bold), .foregroundColor: ink, .kern: -0.7]
         UINavigationBar.appearance().titleTextAttributes = [.font: face(.headline, size: 17, weight: .semibold), .foregroundColor: ink]

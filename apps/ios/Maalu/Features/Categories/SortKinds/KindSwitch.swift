@@ -19,7 +19,7 @@ struct KindSwitch: View {
                         .font(.app(.footnote))
                         .bold(isOwn)
                         .lineLimit(1)
-                        .foregroundStyle(isOwn ? Color.white : Color.primary)
+                        .foregroundStyle(isOwn ? Color.white : Color.ink)
                         .frame(minWidth: 52, minHeight: 30)
                         .background(isOwn ? color : effective == kind ? color.opacity(0.25) : .clear, in: .capsule)
                         .contentShape(.capsule)

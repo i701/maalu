@@ -60,7 +60,7 @@ struct TrendsTable: View {
         Text(text)
             .font(isHeader ? .footnote : .subheadline)
             .fontWeight(isBold ? .semibold : .regular)
-            .foregroundStyle(isHeader ? Color.secondary : Color.primary)
+            .foregroundStyle(isHeader ? Color.secondary : Color.ink)
             .lineLimit(1)
             .frame(maxWidth: .infinity, minHeight: TrendCell.height, alignment: .leading)
     }

@@ -26,7 +26,7 @@ struct LimitGaugeReading: View {
                     .numericFont()
                     .contentTransition(.numericText(value: NSDecimalNumber(decimal: shown).doubleValue))
             }
-            .foregroundStyle(isOver ? Color.red : Color.primary)
+            .foregroundStyle(isOver ? Color.red : Color.ink)
             Group {
                 if let held {
                     Text(held.name)

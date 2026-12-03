@@ -41,7 +41,7 @@ struct AccountRow: View {
                 VStack(alignment: .trailing, spacing: 2) {
                     MoneyText(account.balance, currency: account.currency)
                         .font(.app(.subheadline))
-                        .foregroundStyle(account.balance.hasPrefix("-") ? Color.red : Color.primary)
+                        .foregroundStyle(account.balance.hasPrefix("-") ? Color.red : Color.ink)
                     if isForeign, let baseCurrency {
                         HStack(spacing: 3) {
                             Text(verbatim: "≈")

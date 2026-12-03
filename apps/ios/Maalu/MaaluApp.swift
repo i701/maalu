@@ -6,7 +6,7 @@ struct MaaluApp: App {
 
     init() {
         AppFont.register()
-        AppFont.styleNavigationBars()
+        AppFont.styleSystemBars()
     }
 
     var body: some Scene {

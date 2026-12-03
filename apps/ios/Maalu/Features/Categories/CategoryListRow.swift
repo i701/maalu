@@ -30,7 +30,7 @@ struct CategoryListRow: View {
                             .fill(Color(accent: category.color))
                             .frame(width: 8, height: 8)
                         Text(category.name)
-                            .foregroundStyle(row.isChild ? Color.secondary : Color.primary)
+                            .foregroundStyle(row.isChild ? Color.secondary : Color.ink)
                             // one line beside the columns; at the largest sizes the name has the row to itself and may wrap
                             .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     }

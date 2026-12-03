@@ -32,16 +32,16 @@ struct DashboardView: View {
                 ToolbarItemGroup(placement: .primaryAction) {
                     if model.dates.range == nil {
                         PeriodSwitcher(canGoBack: model.canStepBack, canGoForward: model.canStepForward, previous: model.previousPeriod, next: model.nextPeriod)
-                            .tint(.primary)
+                            .tint(.ink)
                     } else {
                         Button("Back to Periods", systemImage: "xmark", action: clearRange)
-                            .tint(.primary)
+                            .tint(.ink)
                     }
                     Menu("More", systemImage: "ellipsis.circle") {
                         Button("Choose Dates", systemImage: "calendar") { isPickingDates = true }
                         Button("Arrange the dashboard", systemImage: "arrow.up.arrow.down") { isArranging = true }
                     }
-                    .tint(.primary)
+                    .tint(.ink)
                 }
             }
             .navigationDestination(for: DashboardRoute.self) { route in
