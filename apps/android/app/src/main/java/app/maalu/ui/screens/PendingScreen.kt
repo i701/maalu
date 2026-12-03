@@ -144,9 +144,10 @@ fun PendingScreen(api: Api, onChanged: () -> Unit) {
                             busyId = task.id
                             scope.launch {
                                 when (val r = api.postJson<SplitResult>("transactions/${task.plan.salaryId}/salary-split", splitRequest(approveLines(task.plan)).toString())) {
-                                    is ApiResult.Ok -> { say(splitMessage(r.data)); changed() }
+                                    is ApiResult.Ok -> say(splitMessage(r.data))
                                     is ApiResult.Failed -> say(r.message.lines().first())
                                 }
+                                changed() // also after a failure: the answer may be lost though it was made
                                 busyId = null
                             }
                         },
@@ -155,9 +156,10 @@ fun PendingScreen(api: Api, onChanged: () -> Unit) {
                             busyId = task.id
                             scope.launch {
                                 when (val r = api.post("salary-split-tasks/${task.id}/dismiss")) {
-                                    is ApiResult.Ok -> { say("Dismissed. You can still split it from the salary."); changed() }
+                                    is ApiResult.Ok -> say("Dismissed. You can still split it from the salary.")
                                     is ApiResult.Failed -> say(r.message.lines().first())
                                 }
+                                changed()
                                 busyId = null
                             }
                         },
