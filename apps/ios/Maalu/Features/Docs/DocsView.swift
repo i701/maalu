@@ -8,7 +8,7 @@ struct DocsView: View {
     private var hits: [DocHit] { DocSearch.search(docs, for: search) }
 
     var body: some View {
-        List(hits) { hit in
+        SurfaceList(hits) { hit in
             NavigationLink(value: DocRoute(slug: hit.doc.slug, sectionID: hit.sectionID)) {
                 VStack(alignment: .leading, spacing: 4) {
                     Label {

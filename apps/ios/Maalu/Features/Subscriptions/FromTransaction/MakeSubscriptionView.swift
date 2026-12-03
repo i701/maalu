@@ -14,7 +14,7 @@ struct MakeSubscriptionView: View {
     var body: some View {
         @Bindable var model = model
         NavigationStack {
-            Form {
+            SurfaceForm {
                 Section {
                     TextField("Name", text: $model.draft.name)
                     LabeledContent("Every") {

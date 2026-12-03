@@ -14,7 +14,7 @@ struct TransactionFiltersView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SurfaceForm {
                 Section {
                     Picker("Type", selection: $filter.type) {
                         Text("Any").tag(TransactionType?.none)

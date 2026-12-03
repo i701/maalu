@@ -8,7 +8,7 @@ struct TemplatePickerSheet: View {
 
     var body: some View {
         NavigationStack {
-            List(templates) { template in
+            SurfaceList(templates) { template in
                 Button {
                     onPick(template)
                     dismiss()

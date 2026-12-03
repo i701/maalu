@@ -13,7 +13,7 @@ struct TransferCandidatesView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            SurfaceList {
                 Section {
                     TransferSideRow(label: base.type == .expense ? "Out" : "In", transaction: base)
                 } footer: {

@@ -12,7 +12,7 @@ struct ChangePasswordView: View {
     }
 
     var body: some View {
-        Form {
+        SurfaceForm {
             Section {
                 SecureField("Current password", text: $draft.current).textContentType(.password)
                 SecureField("New password", text: $draft.new).textContentType(.newPassword)

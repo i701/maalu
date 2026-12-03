@@ -6,7 +6,7 @@ struct PlanView: View {
     @State private var dialog = MarkPaidDialogModel()
 
     var body: some View {
-        List {
+        SurfaceList {
             if let available = model.available, let plan = model.plan {
                 PlanSummarySection(available: available, overdueCount: model.overdueCount, firstShort: plan.firstShort)
                 if plan.days.isEmpty {

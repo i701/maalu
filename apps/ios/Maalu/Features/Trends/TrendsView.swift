@@ -6,7 +6,7 @@ struct TrendsView: View {
 
     var body: some View {
         @Bindable var model = model
-        List {
+        SurfaceList {
             Section {
                 Picker("Show", selection: $model.kind) {
                     ForEach(TrendsKind.allCases) { Text(String(localized: $0.title)).tag($0) }

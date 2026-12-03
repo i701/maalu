@@ -23,7 +23,7 @@ struct LocationPickerView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            SurfaceList {
                 Section {
                     LocationPickMap(model: model, position: $position, center: $center, isFullScreen: $isFullScreen)
                         .frame(height: 300)

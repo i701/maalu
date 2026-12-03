@@ -25,9 +25,9 @@ struct HeaderBackdrop: View {
     private var colors: [Color] {
         scheme == .dark
             ? [
-                Color(hex: 0x0B2150), Color(hex: 0x14367C), Color(hex: 0x0D2A63),
-                Color(hex: 0x0E2A5E), Color(hex: 0x17428A), Color(hex: 0x10306B),
-                Color(hex: 0x0A1A3C), Color(hex: 0x0C2147), Color(hex: 0x0A1A3C),
+                Color(hex: 0x061B3F), Color(hex: 0x0A2A5E), Color(hex: 0x07204A),
+                Color(hex: 0x051938), Color(hex: 0x08234F), Color(hex: 0x061D42),
+                Color(hex: 0x020D22), Color(hex: 0x031026), Color(hex: 0x020D22),
             ]
             : [
                 Color(hex: 0x72C3F2), Color(hex: 0x9DD8F7), Color(hex: 0x86B9F5),

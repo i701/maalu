@@ -13,7 +13,7 @@ struct GroupFormView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SurfaceForm {
                 Section {
                     TextField("Name", text: $model.name)
                     TextField("Note", text: $model.note, axis: .vertical)

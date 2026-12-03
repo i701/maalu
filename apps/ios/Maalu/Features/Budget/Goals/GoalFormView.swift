@@ -15,7 +15,7 @@ struct GoalFormView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SurfaceForm {
                 Section {
                     TextField("Name", text: $model.draft.name)
                     DecimalField("Target in \(currency)", value: $model.draft.target)

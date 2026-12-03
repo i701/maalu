@@ -8,7 +8,7 @@ struct PendingView: View {
     @State private var message: String?
 
     var body: some View {
-        List {
+        SurfaceList {
             if let error = model.errorMessage {
                 Text(error).foregroundStyle(.red)
             }

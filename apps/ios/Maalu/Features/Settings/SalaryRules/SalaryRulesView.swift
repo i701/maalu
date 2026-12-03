@@ -11,7 +11,7 @@ struct SalaryRulesView: View {
     @State private var errorMessage: String?
 
     var body: some View {
-        List {
+        SurfaceList {
             if let message = model.errorMessage {
                 Text(message).foregroundStyle(.red)
             }

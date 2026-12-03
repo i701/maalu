@@ -13,7 +13,7 @@ struct CardFormView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SurfaceForm {
                 Section {
                     TextField("Name", text: $model.name)
                     TextField("Last four digits", text: $model.lastDigits)

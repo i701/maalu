@@ -8,7 +8,7 @@ struct CardSection<Content: View, Header: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.inkSecondary)
                 .padding(.horizontal, Spacing.card)
             VStack(spacing: 0) {
                 Group(subviews: content) { rows in

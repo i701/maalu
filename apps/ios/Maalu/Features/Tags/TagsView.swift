@@ -13,7 +13,7 @@ struct TagsView: View {
 
     var body: some View {
         @Bindable var model = model
-        List {
+        SurfaceList {
             if let message = model.errorMessage {
                 Text(message).foregroundStyle(.red)
             }

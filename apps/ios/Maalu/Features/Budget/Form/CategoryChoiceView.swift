@@ -11,7 +11,7 @@ struct CategoryChoiceView: View {
     }
 
     var body: some View {
-        List {
+        SurfaceList {
             ForEach(shown) { category in
                 let takenBy = model.takenName(of: category)
                 Button { toggle(category.id) } label: {

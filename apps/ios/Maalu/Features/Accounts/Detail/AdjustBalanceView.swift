@@ -13,7 +13,7 @@ struct AdjustBalanceView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SurfaceForm {
                 Section {
                     Picker("How", selection: $draft.mode) {
                         ForEach(AdjustBalanceDraft.Mode.allCases) { mode in

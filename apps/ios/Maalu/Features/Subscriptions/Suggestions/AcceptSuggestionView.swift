@@ -13,7 +13,7 @@ struct AcceptSuggestionView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SurfaceForm {
                 Section {
                     TextField("Name", text: $model.draft.name)
                     LabeledContent("Amount in \(model.candidate.currency)") {

@@ -20,7 +20,7 @@ struct SalaryRuleFormView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SurfaceForm {
                 if draft.isNew {
                     Section {
                         Picker("Send it to", selection: $draft.target) {

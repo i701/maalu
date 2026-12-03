@@ -13,7 +13,7 @@ struct MergeIntoSheet: View {
 
     var body: some View {
         NavigationStack {
-            List(targets) { target in
+            SurfaceList(targets) { target in
                 Button {
                     confirming = target
                     isConfirming = true

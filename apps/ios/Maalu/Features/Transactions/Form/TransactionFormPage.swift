@@ -10,7 +10,7 @@ struct TransactionFormPage: View {
     @FocusState private var isAmountFocused: Bool
 
     var body: some View {
-        Form {
+        SurfaceForm {
             TransactionTypeSection(model: model, isAmountFocused: $isAmountFocused)
             TransactionAccountSection(model: model)
             if type != .transfer {

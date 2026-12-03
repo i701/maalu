@@ -6,10 +6,13 @@ struct EdgeBlur: View {
     let height: CGFloat
     /// How much of the band, from the edge, is at full strength before it starts to fade.
     var solidShare = 0.0
+    /// The blue washed over the blur, which alone is grey: the colour of what is behind the band.
+    var tint = Color.edgeTint
 
     var body: some View {
         Rectangle()
             .fill(.ultraThinMaterial)
+            .overlay(tint.opacity(0.78))
             .mask(
                 LinearGradient(
                     stops: [.init(color: .black, location: 0), .init(color: .black, location: solidShare), .init(color: .clear, location: 1)],

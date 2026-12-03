@@ -4,7 +4,7 @@ struct AvailableWorkingView: View {
     let available: AvailableToSpend
 
     var body: some View {
-        List {
+        SurfaceList {
             Section {
                 ForEach(available.accounts) { account in
                     WorkingRow(title: account.name, amount: account.balance, currency: available.currency)

@@ -13,7 +13,7 @@ struct BudgetSettingsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SurfaceForm {
                 Section {
                     Stepper("Month starts on day \(model.startDay)", value: $model.startDay, in: 1...BudgetSettingsModel.maxStartDay)
                 } footer: {

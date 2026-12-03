@@ -17,7 +17,7 @@ struct SalarySplitView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            SurfaceList {
                 if let plan = model.plan {
                     SalarySplitContent(model: model, plan: plan, isConfirmingUndo: $isConfirmingUndo)
                 } else if let message = model.errorMessage {

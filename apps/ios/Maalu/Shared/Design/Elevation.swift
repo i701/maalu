@@ -52,9 +52,9 @@ struct Elevation: ViewModifier {
         let i = min(max(Int(drawn), 0), Self.highlight.count - 1)
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         return ZStack {
-            shape.strokeBorder(.white.opacity(Self.insetRing[i]), lineWidth: 1)
+            shape.strokeBorder(Self.edge.opacity(Self.insetRing[i] * 3), lineWidth: 1)
             shape.strokeBorder(
-                LinearGradient(colors: [.white.opacity(Self.highlight[i]), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.12)),
+                LinearGradient(colors: [Self.edge.opacity(Self.highlight[i] * 3), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.12)),
                 lineWidth: 1.5
             )
         }
@@ -66,7 +66,10 @@ struct Elevation: ViewModifier {
     private static let insetRing: [Double] = [0.02, 0.04, 0.05, 0.06, 0.08, 0.10, 0.12]
 
     // lighter in light mode, where a faint edge and shadow are enough; dark mode keeps its own values
-    private var ring: Color { scheme == .dark ? .white.opacity(0.06) : .black.opacity(0.035) }
+    /// A blue edge for dark mode's cards, which sit on navy.
+    private static let edge = Color(red: 0x4D / 255, green: 0x82 / 255, blue: 0xE0 / 255)
+
+    private var ring: Color { scheme == .dark ? Self.edge.opacity(0.14) : .black.opacity(0.035) }
     private var drop: Color { scheme == .dark ? .black.opacity(0.18) : .black.opacity(0.04) }
 }
 

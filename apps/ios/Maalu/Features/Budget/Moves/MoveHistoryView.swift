@@ -7,7 +7,7 @@ struct MoveHistoryView: View {
     let currency: String
 
     var body: some View {
-        List {
+        SurfaceList {
             ForEach(model.periods) { period in
                 Section(period.header) {
                     ForEach(period.moves) { move in

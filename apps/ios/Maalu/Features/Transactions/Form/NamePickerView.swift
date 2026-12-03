@@ -19,7 +19,7 @@ struct NamePickerView: View {
     }
 
     var body: some View {
-        List {
+        SurfaceList {
             if isNewName {
                 Button("Use “\(typed)”") { choose(typed) }
             }

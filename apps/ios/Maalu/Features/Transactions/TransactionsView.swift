@@ -26,7 +26,7 @@ struct TransactionsView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            SurfaceList(keepsSections: true) {
                 TransactionSearchCard(
                     text: $model.filter.text,
                     type: $model.filter.type,

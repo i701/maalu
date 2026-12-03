@@ -27,7 +27,7 @@ struct TwoFactorConfirmView: View {
     private var canSubmit: Bool { !password.isEmpty && code.trimmingCharacters(in: .whitespaces).count >= 6 && !isBusy }
 
     var body: some View {
-        Form {
+        SurfaceForm {
             Section {
                 SecureField("Password", text: $password).textContentType(.password)
                 TextField("Code", text: $code)

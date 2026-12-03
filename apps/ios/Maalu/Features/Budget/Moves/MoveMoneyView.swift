@@ -19,7 +19,7 @@ struct MoveMoneyView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SurfaceForm {
                 Section {
                     Picker("From", selection: $model.draft.sourceID) {
                         Text("Nowhere: just add to this limit").tag(String?.none)

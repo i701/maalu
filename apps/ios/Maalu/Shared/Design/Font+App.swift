@@ -24,7 +24,8 @@ enum AppFont {
             return UIFontMetrics(forTextStyle: style).scaledFont(for: UIFont(descriptor: descriptor, size: size))
         }
         let ink = UIColor(named: "Ink") ?? .label
-        UINavigationBar.appearance().largeTitleTextAttributes = [.font: face(.largeTitle, size: 34, weight: .bold), .foregroundColor: ink]
+        // large type is tracked tighter, or Sora's wide letters drift apart
+        UINavigationBar.appearance().largeTitleTextAttributes = [.font: face(.largeTitle, size: 34, weight: .bold), .foregroundColor: ink, .kern: -0.7]
         UINavigationBar.appearance().titleTextAttributes = [.font: face(.headline, size: 17, weight: .semibold), .foregroundColor: ink]
     }
 

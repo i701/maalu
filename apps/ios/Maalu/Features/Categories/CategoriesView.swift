@@ -14,7 +14,7 @@ struct CategoriesView: View {
 
     var body: some View {
         @Bindable var model = model
-        List {
+        SurfaceList(keepsSections: true) {
             if let message = model.errorMessage {
                 Text(message).foregroundStyle(.red)
             }

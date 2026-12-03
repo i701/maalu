@@ -10,7 +10,7 @@ struct PlacesView: View {
 
     var body: some View {
         @Bindable var model = model
-        List {
+        SurfaceList {
             Section {
                 Picker("Range", selection: $model.range) {
                     ForEach(PlaceRange.allCases) { range in

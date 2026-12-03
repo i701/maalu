@@ -14,7 +14,7 @@ struct AccountDetailView: View {
 
     var body: some View {
         if let account = listModel.account(id: id) {
-            List {
+            SurfaceList {
                 Section {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(balanceTitle(for: account))

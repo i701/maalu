@@ -12,7 +12,7 @@ struct SubscriptionDetailView: View {
 
     var body: some View {
         if let subscription = listModel.subscription(id: id) {
-            List {
+            SurfaceList {
                 Section {
                     SubscriptionAmountText(amount: subscription.amount, currency: subscription.currency, varies: subscription.amountVaries)
                         .font(.app(.largeTitle))

@@ -21,7 +21,7 @@ struct TemplateNameSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SurfaceForm {
                 Section {
                     TextField("Name", text: $name)
                         .focused($isFocused)

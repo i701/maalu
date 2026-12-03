@@ -22,7 +22,7 @@ struct MergeSheet<Item: Identifiable & Sendable>: View {
 
     var body: some View {
         NavigationStack {
-            List(shown) { target in
+            SurfaceList(shown) { target in
                 Button {
                     confirming = target
                     isConfirming = true

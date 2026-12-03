@@ -13,7 +13,7 @@ struct AccountFormView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SurfaceForm {
                 AccountBasicsSection(model: model)
                 AccountMoneySection(model: model)
                 if model.draft.group == .card {

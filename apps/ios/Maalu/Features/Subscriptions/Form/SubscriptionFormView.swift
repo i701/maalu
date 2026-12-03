@@ -13,7 +13,7 @@ struct SubscriptionFormView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SurfaceForm {
                 SubscriptionBasicsSection(model: model)
                 SubscriptionDetailsSection(model: model)
                 SubscriptionScheduleSection(model: model)

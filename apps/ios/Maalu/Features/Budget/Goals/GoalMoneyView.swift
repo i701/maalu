@@ -15,7 +15,7 @@ struct GoalMoneyView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SurfaceForm {
                 Section {
                     Picker("Direction", selection: $model.draft.direction) {
                         ForEach(GoalMoneyDraft.Direction.allCases) { direction in

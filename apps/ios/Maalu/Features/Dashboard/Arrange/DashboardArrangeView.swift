@@ -24,7 +24,7 @@ struct DashboardArrangeView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            SurfaceList(keepsSections: true) {
                 Section {
                     ForEach(order) { section in
                         Toggle(isOn: isShown(section)) { Text(section.title) }

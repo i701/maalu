@@ -6,7 +6,7 @@ struct RecoveryCodesView: View {
     let codes: [String]
 
     var body: some View {
-        List {
+        SurfaceList {
             Section {
                 ForEach(codes, id: \.self) { Text($0).font(.app(.body).monospaced()).textSelection(.enabled) }
             } footer: {

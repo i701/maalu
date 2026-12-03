@@ -12,7 +12,7 @@ struct TransactionCategoryLabel: View {
                 .frame(width: 7, height: 7)
             Text(text)
                 .font(.app(.caption))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.inkSecondary)
                 .lineLimit(1)
         }
     }

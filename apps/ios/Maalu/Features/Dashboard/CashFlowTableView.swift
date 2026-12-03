@@ -6,7 +6,7 @@ struct CashFlowTableView: View {
     let currency: String
 
     var body: some View {
-        List(months.reversed()) { month in
+        SurfaceList(months.reversed()) { month in
             Section {
                 AmountRow { Text("Income") } amount: { MoneyText(month.point.incomeValue, currency: currency) }
                 AmountRow { Text("Expenses") } amount: { MoneyText(month.point.expenseValue, currency: currency) }

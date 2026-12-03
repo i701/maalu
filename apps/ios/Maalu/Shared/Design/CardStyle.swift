@@ -12,7 +12,9 @@ private struct CardStyle: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: radius, style: .continuous))
+            // here and not at the app's root: three levels there also repaint the layered symbols in the system bars, and they all but vanish
+            .foregroundStyle(Color.ink, Color.inkSecondary, Color.inkTertiary)
+            .background(Color.surface, in: .rect(cornerRadius: radius, style: .continuous))
             .elevation(elevation ?? screenElevation, cornerRadius: radius)
     }
 }

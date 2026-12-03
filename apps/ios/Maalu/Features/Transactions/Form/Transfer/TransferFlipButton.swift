@@ -14,7 +14,7 @@ struct TransferFlipButton: View {
             .rotationEffect(.degrees(Double(turns) * 180))
             .frame(width: 40, height: 40)
             .background(Color.primary.opacity(0.06), in: .circle)
-            .background(Color(.secondarySystemGroupedBackground), in: .circle)
+            .background(Color.surface, in: .circle)
             .scaleEffect(isHidden ? 0.5 : 1)
             .opacity(isHidden ? 0 : 1)
             .allowsHitTesting(!isHidden)

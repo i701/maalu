@@ -13,7 +13,7 @@ struct VendorFormView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SurfaceForm {
                 Section {
                     TextField("Name", text: $model.draft.name)
                     TextField("Address", text: $model.draft.address, axis: .vertical)

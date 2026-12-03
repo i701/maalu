@@ -26,7 +26,7 @@ struct TwoFactorView: View {
     }
 
     var body: some View {
-        List {
+        SurfaceList {
             Section {
                 LabeledContent("Status", value: enabled ? "On" : "Off")
             } footer: {

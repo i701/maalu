@@ -17,7 +17,7 @@ struct TagsPickerView: View {
     }
 
     var body: some View {
-        List {
+        SurfaceList {
             if isNewName {
                 Button("Add “\(typed)”", action: addTyped)
             }

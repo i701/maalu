@@ -13,7 +13,7 @@ struct BulkEditView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SurfaceForm {
                 Section {
                     NavigationLink(value: BulkEditRoute.category) {
                         LabeledContent("Set category", value: edit.category.isEmpty ? String(localized: "Leave as it is") : edit.category)

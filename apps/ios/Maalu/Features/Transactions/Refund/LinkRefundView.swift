@@ -15,7 +15,7 @@ struct LinkRefundView: View {
     var body: some View {
         @Bindable var model = model
         NavigationStack {
-            List {
+            SurfaceList {
                 Section {
                     Text("\(model.income.title) · \(MoneyFormat.string(model.income.amount, currency: model.income.currency)). Choose the purchase this money was for. It then counts as spending given back, not as income.")
                         .foregroundStyle(.secondary)

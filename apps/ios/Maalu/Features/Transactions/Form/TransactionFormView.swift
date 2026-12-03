@@ -55,7 +55,7 @@ struct TransactionFormView: View {
                             .padding(.bottom, bottomInset)
                     }
                 }
-                .background(Color(.systemGroupedBackground), in: Self.containerShape)
+                .background(Color.page, in: Self.containerShape)
                 .clipShape(Self.containerShape)
                 .task {
                     // shortcut: a short wait lets the pages lay out before scrolling to the draft's page; breaks if layout ever takes longer, when the form would open on the first type

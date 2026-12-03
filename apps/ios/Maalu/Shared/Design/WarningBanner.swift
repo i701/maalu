@@ -25,7 +25,7 @@ struct WarningBanner: View {
         .padding(14)
         .background(amber.opacity(scheme == .dark ? 0.16 : 0.15), in: .rect(cornerRadius: Radius.tile, style: .continuous))
         // a solid base under the amber, or it turns khaki over the blue header
-        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: Radius.tile, style: .continuous))
+        .background(Color.surface, in: .rect(cornerRadius: Radius.tile, style: .continuous))
         .accessibilityElement(children: .contain)
     }
 }

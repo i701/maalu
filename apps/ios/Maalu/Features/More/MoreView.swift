@@ -13,7 +13,7 @@ struct MoreView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(group.title)
                                 .font(.app(.subheadline))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.inkSecondary)
                                 .padding(.horizontal, 4)
                             LazyVGrid(columns: columns, spacing: 8) {
                                 ForEach(group.items) { item in

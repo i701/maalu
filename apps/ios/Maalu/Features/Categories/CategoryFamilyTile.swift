@@ -9,7 +9,7 @@ struct CategoryFamilyTile: View {
         let top = slot.startsTile ? tile.topLeading : 0
         let bottom = slot.endsTile ? tile.bottomLeading : 0
         UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: bottom, bottomTrailingRadius: bottom, topTrailingRadius: top, style: .continuous)
-            .fill(Color(.secondarySystemGroupedBackground))
+            .fill(Color.surface)
             .padding(.horizontal, Spacing.screen)
             // half the gap between two tiles on each side of it
             .padding(.top, slot.startsTile ? 2 : 0)

@@ -22,7 +22,7 @@ struct RangeTrack<Value: Hashable>: View {
                         .background {
                             if option == selection {
                                 Capsule()
-                                    .fill(Color(.secondarySystemGroupedBackground))
+                                    .fill(Color.surface)
                                     .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
                                     .matchedGeometryEffect(id: "thumb", in: thumb)
                             }

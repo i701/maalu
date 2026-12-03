@@ -45,7 +45,7 @@ struct TransactionReceiptCard: View {
         .background {
             // the paper is only the sheet behind the text, so the text itself is not roughened
             ReceiptShape()
-                .fill(Color(.secondarySystemGroupedBackground))
+                .fill(Color.surface)
                 .colorEffect(ShaderLibrary.paper(.float(scheme == .dark ? 0 : 1), .float(scheme == .dark ? 0.7 : 1)))
         }
         .shadow(color: .black.opacity(0.05), radius: 24, y: 12)

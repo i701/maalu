@@ -15,7 +15,7 @@ struct TransactionDaySection: View {
             // a row, not a section header: a header would pin itself over the rows, and the title already says the day
             Text(day.heading())
                 .font(.app(.subheadline))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.inkSecondary)
                 .accessibilityAddTraits(.isHeader)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 // before the list row modifiers: after them, it loses them
@@ -37,7 +37,7 @@ struct TransactionDaySection: View {
                 // the cards' fill, inset as a tile with a 2pt gap; a plain list's own would be pure black in dark mode
                 .listRowBackground(
                     UnevenRoundedRectangle.tile(isFirst: day.transactions.first?.id == transaction.id, isLast: day.transactions.last?.id == transaction.id)
-                        .fill(Color(.secondarySystemGroupedBackground))
+                        .fill(Color.surface)
                         .padding(.horizontal, Spacing.screen)
                         .padding(.vertical, 1)
                 )

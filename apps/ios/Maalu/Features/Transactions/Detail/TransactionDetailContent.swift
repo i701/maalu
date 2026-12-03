@@ -7,10 +7,10 @@ struct TransactionDetailContent<Quick: View, Actions: View>: View {
     @ViewBuilder let actions: Actions
 
     /// White cards on the light grey page.
-    private static var cardFill: Color { Color(.secondarySystemGroupedBackground) }
+    private static var cardFill: Color { Color.surface }
 
     var body: some View {
-        List {
+        SurfaceList(keepsSections: true) {
             Section {
                 TransactionReceiptCard(transaction: transaction)
                 // four pills (a planned one) do not fit on a line with their icons, so they wrap

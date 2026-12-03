@@ -5,7 +5,7 @@ struct FilterTagsView: View {
     @Binding var filter: TransactionFilter
 
     var body: some View {
-        List {
+        SurfaceList {
             ForEach(tags, id: \.id) { tag in
                 Button { toggle(tag.id) } label: {
                     HStack {

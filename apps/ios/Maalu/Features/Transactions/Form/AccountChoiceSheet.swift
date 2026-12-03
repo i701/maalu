@@ -8,7 +8,7 @@ struct AccountChoiceSheet: View {
 
     var body: some View {
         NavigationStack {
-            List(accounts) { account in
+            SurfaceList(accounts) { account in
                 Button { choose(account) } label: {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -36,7 +36,7 @@ struct AccountChoiceSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
-        .presentationBackground(Color(.systemGroupedBackground))
+        .presentationBackground(Color.page)
     }
 
     private func choose(_ account: Account) {

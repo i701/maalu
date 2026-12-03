@@ -17,7 +17,7 @@ private struct TopBarBlur: ViewModifier {
             .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 24 } action: { isScrolled = $1 }
             .overlay(alignment: .top) {
                 GeometryReader { proxy in
-                    EdgeBlur(edge: .top, height: proxy.safeAreaInsets.top + 32, solidShare: 0.6)
+                    EdgeBlur(edge: .top, height: proxy.safeAreaInsets.top + 32, solidShare: 0.6, tint: .headerTint)
                         .offset(y: -proxy.safeAreaInsets.top)
                 }
                 .opacity(isOn && isScrolled ? 1 : 0)

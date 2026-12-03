@@ -9,7 +9,7 @@ struct AccountTileGroup: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(verbatim: section.title)
                 .font(.app(.subheadline))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.inkSecondary)
                 .padding(.horizontal, 4)
                 .accessibilityAddTraits(.isHeader)
             VStack(spacing: 2) {
@@ -19,7 +19,8 @@ struct AccountTileGroup: View {
                         AccountRow(account: account, baseCurrency: model.summary?.currency, trend: model.trends[account.id], statement: model.statements[account.id])
                             .padding(.horizontal, 14)
                             .padding(.vertical, 12)
-                            .background(Color(.secondarySystemGroupedBackground), in: shape)
+                            .foregroundStyle(Color.ink, Color.inkSecondary, Color.inkTertiary)
+                            .background(Color.surface, in: shape)
                             .contentShape(shape)
                     }
                     .buttonStyle(.plain)
