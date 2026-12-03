@@ -1,8 +1,12 @@
 """An API key never changes anything by itself: its change is held until a person approves it."""
 
+import uuid
+
 import pytest
+from app.models import Approval, Notification
 from app.services import TransactionService
 from httpx import AsyncClient
+from sqlalchemy import select
 
 from tests.conftest import Signup
 
@@ -166,3 +170,45 @@ async def test_a_change_whose_route_crashes_on_approval_keeps_waiting(
         await client.post(f"/api/v1/approvals/{held['id']}/approve", headers=auth)
     assert [a["id"] for a in await pending(client, auth)] == [held["id"]]
     assert (await client.get("/api/v1/transactions", headers=auth)).json() == []
+
+
+async def test_lists_of_ids_are_shown_by_name(client: AsyncClient, auth):
+    key = await key_for(client, auth, role="editor")
+    ids = []
+    for name in ("Food", "Rent"):
+        made = await client.post("/api/v1/categories", json={"name": name}, headers=auth)
+        ids.append(made.json()["id"])
+    line = {"name": "Living", "category_ids": ids, "amount": "100"}
+    held = (await client.post("/api/v1/budget/lines", json=line, headers=key)).json()
+    assert {"label": "Category", "value": "Food, Rent"} in held["details"]
+
+    tx = (await client.post("/api/v1/transactions", json=TX, headers=auth)).json()
+    asked = await client.post(
+        "/api/v1/transactions/bulk/trash", json={"ids": [tx["id"]]}, headers=key
+    )
+    assert asked.status_code == 202, asked.text
+    assert asked.json()["details"] == [
+        {"label": "Transaction", "value": "Lunch, MVR 12.50 on 02 Jan 2026"}
+    ]
+
+
+async def test_a_notice_a_racing_look_made_after_the_decision_goes_at_the_next_look(
+    client: AsyncClient, auth
+):
+    key = await key_for(client, auth)
+    held = (await client.post("/api/v1/transactions", json=TX, headers=key)).json()
+    await client.post(f"/api/v1/approvals/{held['id']}/reject", headers=auth)
+    async with client.session_factory() as db:  # what a look that read it as pending would add
+        owner = await db.scalar(
+            select(Approval.user_id).where(Approval.id == uuid.UUID(held["id"]))
+        )
+        db.add(
+            Notification(
+                user_id=owner,
+                kind="approval_waiting",
+                title="x",
+                dedupe_key=f"approval:{held['id']}",
+            )
+        )
+        await db.commit()
+    assert not await told(client, auth)

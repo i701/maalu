@@ -263,8 +263,18 @@ class NotificationService:
         stmt = select(Approval).where(
             Approval.user_id == user.id, Approval.status == ApprovalStatus.PENDING
         )
+        waiting = (await self.db.scalars(stmt)).all()
+        # a notice for one no longer waiting goes: a look running while it was decided can have
+        # made it again after the decision took it away (the decision makes the next look run)
+        await self.db.execute(
+            delete(Notification).where(
+                Notification.user_id == user.id,
+                Notification.kind == "approval_waiting",
+                Notification.dedupe_key.not_in([_approval_key(a.id) for a in waiting]),
+            )
+        )
         made = 0
-        for approval in (await self.db.scalars(stmt)).all():
+        for approval in waiting:
             made += await self._add(
                 user.id,
                 known,

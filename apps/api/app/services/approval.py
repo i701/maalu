@@ -9,10 +9,12 @@ import json
 import uuid
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlsplit
 
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import api_scopes
 from app.enums import ApprovalStatus
 from app.models import (
     Account,
@@ -57,6 +59,17 @@ _NAMED: dict[str, type] = {
 }
 
 
+# a bare `ids` list, by the area of the route it was sent to (a bulk change, sorting categories)
+_IDS_BY_AREA = {"transactions": "transaction_id", "categories": "category_id"}
+
+
+def _named_as(field: str, area: str | None) -> str:
+    """The `_NAMED` field a field reads as: a list of ids (`category_ids`, `ids`) as one of them."""
+    if field == "ids":
+        return _IDS_BY_AREA.get(area or "", field)
+    return field.removesuffix("s") if field.endswith("_ids") else field
+
+
 def _label(field: str) -> str:
     return field.removesuffix("_id").replace("_", " ").capitalize()
 
@@ -94,7 +107,7 @@ class ApprovalService:
         return row.name
 
     async def _details(
-        self, user_id: uuid.UUID, path_params: dict[str, str], body: bytes | None
+        self, user_id: uuid.UUID, area: str | None, path_params: dict[str, str], body: bytes | None
     ) -> list[dict[str, str]]:
         fields: list[tuple[str, Any]] = list(path_params.items())
         try:
@@ -107,9 +120,13 @@ class ApprovalService:
             fields.append(("data", sent))
         lines = []
         for field, value in fields:
-            named = field in _NAMED and value is not None
-            shown = await self._name(user_id, field, value) if named else _plain(value)
-            lines.append({"label": _label(field), "value": shown})
+            named = _named_as(field, area)
+            if named in _NAMED and value is not None:
+                values = value if isinstance(value, list) else [value]
+                shown = ", ".join([await self._name(user_id, named, v) for v in values])
+            else:
+                shown = _plain(value)
+            lines.append({"label": _label(named), "value": shown})
         return lines
 
     async def hold(
@@ -130,7 +147,12 @@ class ApprovalService:
             method=method,
             path=path,
             title=title,
-            details=await self._details(user_id, path_params, body),
+            details=await self._details(
+                user_id,
+                api_scopes.area_of(api_scopes.strip_prefix(urlsplit(path).path)) or None,
+                path_params,
+                body,
+            ),
             content_type=content_type,
             body=body or None,
         )
@@ -171,6 +193,7 @@ class ApprovalService:
         if moved.rowcount == 0:
             raise ApprovalDecidedError
         await NotificationService(self.db).drop_approval_notices(user_id, [approval_id])
+        data_changed(user_id)
         return approval
 
     async def claim(self, user_id: uuid.UUID, approval_id: uuid.UUID) -> Approval:
