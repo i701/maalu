@@ -62,9 +62,10 @@ user in a form of its own, that date filled in. Otherwise ask once: "Use your de
 account, card or payment method, add it without asking.
 Nothing you add or change happens yet: Maalu holds it, and the answer is the waiting request
 (`status: pending`), not the change. Tell the user it is waiting for their approval on Maalu's
-Pending screen (web or phone; `approve_at` links to it). You cannot approve it. To know what
-became of what you asked (waiting, approved or rejected), use `list_my_requests`; do not guess
-from the transactions."""
+Pending screen (web or phone; `approve_at` links to it). You cannot approve or reject it, but while
+it waits you can change it: use `change_my_request` with its id and only what changes, never a
+second request. To know what became of what you asked (waiting, approved, rejected, or replaced by
+a change), use `list_my_requests`; do not guess from the transactions."""
 
 PaymentMethod = Literal["cash", "bank_transfer", "debit_card", "credit_card", "other"]
 METHOD_NAMES = {
@@ -542,13 +543,14 @@ def build_server(
     # ── What this key asked for ──────────────────────────
 
     async def list_my_requests(
-        status: Literal["pending", "approved", "rejected"] | None = None,
+        status: Literal["pending", "approved", "rejected", "replaced"] | None = None,
         limit: int = 25,
         offset: int = 0,
     ) -> Any:
         """The changes you asked for with this key, newest first, a page at a time: each one's
-        `status` (pending: waiting for the user; approved: made; rejected: dropped), what it does
-        (`title`, `details`, `preview`) and when it was decided. Only this key's own."""
+        `status` (pending: waiting for the user; approved: made; rejected: dropped; replaced: you
+        changed it, and a new request took its place), what it does (`title`, `details`,
+        `preview`) and when it was decided. Only this key's own."""
         return await page("/approvals/mine", limit, offset, status=status)
 
     # a key that can only read never asks for anything, so it is not offered the list
@@ -556,6 +558,52 @@ def build_server(
         server.add_tool(
             list_my_requests,
             annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
+        )
+
+    @tool("transactions:write")
+    async def change_my_request(
+        request_id: uuid.UUID,
+        amount: Decimal | None = None,
+        transaction_date: date | None = None,
+        transaction_time: time | None = None,
+        category: str | None = None,
+        payment_method: PaymentMethod | None = None,
+        description: str | None = None,
+        vendor_name: str | None = None,
+        account_id: uuid.UUID | None = None,
+        card_id: uuid.UUID | None = None,
+        to_account_id: uuid.UUID | None = None,
+        to_amount: Decimal | None = None,
+        currency: str | None = None,
+        exchange_rate: Decimal | None = None,
+        base_amount: Decimal | None = None,
+        tags: list[str] | None = None,
+        planned: bool | None = None,
+    ) -> Any:
+        """Changes a transaction request you made that still waits (its id from what a write
+        answered, or `list_my_requests`): only the fields given change, the rest stay as you sent
+        them, and only fields that request takes. It is asked again as a new request, a new id,
+        for the user to approve, and the old one is set aside (`replaced`), so the user approves
+        only a version they could see. Use it instead of asking a second time."""
+        return await send(
+            "PATCH",
+            f"/approvals/mine/{request_id}",
+            amount=amount,
+            transaction_date=transaction_date,
+            transaction_time=transaction_time,
+            category=category,
+            payment_method=payment_method,
+            description=description,
+            vendor_name=vendor_name,
+            account_id=account_id,
+            card_id=card_id,
+            to_account_id=to_account_id,
+            to_amount=to_amount,
+            currency=currency,
+            exchange_rate=exchange_rate,
+            base_amount=base_amount,
+            tags=tags,
+            planned=planned,
         )
 
     # ── Reports ──────────────────────────────────────────

@@ -387,6 +387,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/approvals/mine/{approval_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change Mine
+         * @description For an API key: changes a request it made that still waits. It is asked again with the
+         *     fields given in place of those it sent, so it is checked and held like any of the key's
+         *     changes (the answer is the new request), and the old one is set aside as `replaced`: the
+         *     person only ever approves a version they could see. Approving and rejecting stay theirs.
+         */
+        patch: operations["change_mine_api_v1_approvals_mine__approval_id__patch"];
+        trace?: never;
+    };
     "/api/v1/approvals/{approval_id}": {
         parameters: {
             query?: never;
@@ -3157,7 +3180,7 @@ export interface components {
          * @description Where a change asked for with an API key stands: it waits until a person decides.
          * @enum {string}
          */
-        ApprovalStatus: "pending" | "approved" | "rejected";
+        ApprovalStatus: "pending" | "approved" | "rejected" | "replaced";
         /** AreaInfo */
         AreaInfo: {
             /** Key */
@@ -7737,6 +7760,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApprovalResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_mine_api_v1_approvals_mine__approval_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approval_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResponse"];
                 };
             };
             /** @description Validation Error */
@@ -12932,7 +12992,7 @@ export const pathsApiV1TransactionsSummaryGetParametersQueryTag_matchValues: Rea
 export const accountGroupValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AccountGroup"]> = ["cash", "accounts", "card", "savings", "prepaid", "investments", "overdrafts", "loan", "insurance", "others"];
 export const apiKeyResponseStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiKeyResponse"]["status"]> = ["active", "expired"];
 export const approvalCreatesKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApprovalCreates"]["kind"]> = ["category", "vendor", "tag"];
-export const approvalStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApprovalStatus"]> = ["pending", "approved", "rejected"];
+export const approvalStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApprovalStatus"]> = ["pending", "approved", "rejected", "replaced"];
 export const budgetFixedLineStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BudgetFixedLine"]["state"]> = ["upcoming", "active", "ended"];
 export const budgetFixedLineStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BudgetFixedLine"]["status"]> = ["ok", "warning", "over"];
 export const budgetLineResponseStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BudgetLineResponse"]["status"]> = ["ok", "warning", "over"];

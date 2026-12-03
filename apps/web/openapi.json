@@ -1185,7 +1185,8 @@
         "enum": [
           "pending",
           "approved",
-          "rejected"
+          "rejected",
+          "replaced"
         ],
         "title": "ApprovalStatus",
         "type": "string"
@@ -11335,6 +11336,68 @@
           }
         ],
         "summary": "List My Approvals",
+        "tags": [
+          "approvals"
+        ]
+      }
+    },
+    "/api/v1/approvals/mine/{approval_id}": {
+      "patch": {
+        "description": "For an API key: changes a request it made that still waits. It is asked again with the\nfields given in place of those it sent, so it is checked and held like any of the key's\nchanges (the answer is the new request), and the old one is set aside as `replaced`: the\nperson only ever approves a version they could see. Approving and rejecting stay theirs.",
+        "operationId": "change_mine_api_v1_approvals_mine__approval_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "approval_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Approval Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "description": "Only what changes: these fields replace those it sent",
+                "title": "Data",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Change Mine",
         "tags": [
           "approvals"
         ]

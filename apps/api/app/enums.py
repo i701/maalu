@@ -21,6 +21,7 @@ class ApprovalStatus(StrEnum):
     PENDING = "pending"  # held, nothing changed yet
     APPROVED = "approved"  # made, as the person who approved it
     REJECTED = "rejected"  # dropped
+    REPLACED = "replaced"  # changed by the key that asked: a new request took its place
 
 
 class SalaryRuleMode(StrEnum):

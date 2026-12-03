@@ -311,6 +311,24 @@ class ApprovalService:
             raise ApprovalNotFoundError
         return approval
 
+    async def own(self, key_id: uuid.UUID, approval_id: uuid.UUID) -> Approval:
+        """One request this key made (a key never reaches another's)."""
+        approval = await self.db.scalar(
+            select(Approval)
+            .where(Approval.id == approval_id, Approval.api_key_id == key_id)
+            .execution_options(populate_existing=True)
+        )
+        if approval is None:
+            raise ApprovalNotFoundError
+        return approval
+
+    async def set_aside(self, user_id: uuid.UUID, approval_id: uuid.UUID) -> Approval:
+        """Marks a waiting request replaced, committed before it is asked again, so it can no
+        longer be approved meanwhile (and is refused if it just was)."""
+        approval = await self._decide(user_id, approval_id, ApprovalStatus.REPLACED)
+        await self._commit(user_id)
+        return approval
+
     async def _commit(self, user_id: uuid.UUID) -> None:
         """Commits, then tells the notifications the data changed. Told before the commit, a look
         starting in between would read the old data and note itself done for minutes."""

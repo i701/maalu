@@ -78,6 +78,58 @@ async def list_my_approvals(
     return await service.list_for_key(key_id, status=state, limit=page.limit, offset=page.offset)
 
 
+@router.patch(
+    "/approvals/mine/{approval_id}",
+    response_model=ApprovalResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def change_mine(
+    approval_id: uuid.UUID,
+    data: Annotated[
+        dict[str, Any], Body(description="Only what changes: these fields replace those it sent")
+    ],
+    request: Request,
+    principal: PrincipalDep,
+    service: ApprovalServiceDep,
+):
+    """For an API key: changes a request it made that still waits. It is asked again with the
+    fields given in place of those it sent, so it is checked and held like any of the key's
+    changes (the answer is the new request), and the old one is set aside as `replaced`: the
+    person only ever approves a version they could see. Approving and rejecting stay theirs."""
+    if principal.key is None:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "This is for an API key: a person edits with /approvals/{id}"
+        )
+    try:
+        old = await service.own(principal.key.id, approval_id)
+    except ApprovalNotFoundError:
+        raise _404 from None
+    try:
+        sent = json.loads(old.body) if old.body else None
+    except ValueError:
+        sent = None
+    if not isinstance(sent, dict):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Only a request that sent JSON fields can be changed: ask again instead",
+        )
+    try:
+        await service.set_aside(principal.user.id, approval_id)
+    except ApprovalDecidedError:
+        raise _409 from None
+    body = json.dumps({**sent, **data}).encode()
+    try:
+        asked = await _send(request, old.method, old.path, body, "application/json")
+    except Exception:
+        await service.reopen(old)  # the route crashed: the request waits as it was
+        raise
+    if asked.status_code != status.HTTP_202_ACCEPTED:  # refused: it waits as it was
+        await service.reopen(old)
+        failed = asked.status_code if not asked.is_success else 500  # a key's change is always held
+        raise HTTPException(failed, _reason(asked))
+    return await service.get(principal.user.id, uuid.UUID(asked.json()["id"]))
+
+
 @router.get("/approvals/count", response_model=ApprovalCount)
 async def count_approvals(user_id: CurrentUserId, service: ApprovalServiceDep):
     """How many are waiting (for the badge in the sidebar)."""
