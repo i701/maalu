@@ -30,6 +30,7 @@ ARGS = {
     "exchange_rate": "15.42",
     "base_amount": "154.20",
     "tags": ["x"],
+    "splits": [{"name": "Eggs", "category": "Food", "amount": "12.50"}],
     "planned": True,
     "q": "x",
     "on": "2026-01-01",
@@ -456,6 +457,55 @@ async def test_a_change_to_another_account_takes_its_currency():
     async with Client(server_with(["transactions:write", "accounts:read"], handler)) as client:
         assert not (await client.call_tool("change_my_request", change)).is_error
     assert json.loads(seen[-1].content)["currency"] == "USD"
+
+
+async def test_a_receipt_with_items_is_sent_as_its_lines():
+    seen: list[httpx.Request] = []
+
+    def handler(request):
+        if request.url.path.endswith("/whoami"):
+            return httpx.Response(200, json={"defaults": {}})
+        seen.append(request)
+        return httpx.Response(202, json={"id": ID, "status": "pending"})
+
+    items = [
+        {"name": "Eggs", "amount": "10", "category": "Food"},
+        {"name": "Headphones", "amount": "40", "category": "Gadgets", "quantity": "1"},
+    ]
+    receipt = {
+        "transaction_type": "expense",
+        "amount": "50",
+        "transaction_date": "2026-01-02",
+        "payment_method": "cash",
+        "splits": items,
+    }
+    async with Client(server_with(["transactions:write"], handler)) as client:
+        assert not (await client.call_tool("add_transaction", receipt)).is_error
+    sent = json.loads(seen[0].content)
+    assert sent["splits"] == items  # money as strings, nothing that was not given
+    assert "category" not in sent  # the biggest item's
+    TransactionCreate.model_validate_json(seen[0].content)  # what the API itself will accept
+
+
+async def test_the_form_names_the_items_of_a_receipt():
+    asked = []
+
+    async def user(context, params):
+        asked.append(params.message)
+        return ElicitResult(action="decline")
+
+    receipt = {
+        **NEW,
+        "category": None,
+        "splits": [
+            {"name": "Eggs", "amount": "60", "category": "Food"},
+            {"name": "Tea", "amount": "60", "category": "Drinks"},
+        ],
+    }
+    server = server_with(["transactions:write", "accounts:read"], asking_api([]))
+    async with Client(server, mode="legacy", elicitation_callback=user) as client:
+        await client.call_tool("add_transaction", receipt)
+    assert asked == ["Add this expense to Maalu? MVR 120, 2 items at Cafe."]
 
 
 async def test_a_page_is_capped_and_carries_the_total():
