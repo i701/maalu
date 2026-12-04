@@ -69,7 +69,7 @@ ios-project:
 
 # iOS: build and run the unit tests on a simulator
 test-ios: ios-project
-    cd apps/ios && xcodebuild test -project Maalu.xcodeproj -scheme Maalu -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -derivedDataPath build -quiet
+    cd apps/ios && xcodebuild test -project Maalu.xcodeproj -scheme Maalu -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath build -quiet
 
 # Android: build the debug APK and install it into the running Waydroid session (`waydroid app launch app.maalu` alone runs the old build)
 android-install:

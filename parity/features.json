@@ -2592,6 +2592,24 @@
       "api": [
         "/health"
       ]
+    },
+    {
+      "id": "siri",
+      "area": "settings",
+      "name": "Siri",
+      "summary": "Ask Siri in your own words to add an expense, or what is available to spend, was spent (in all or on a category), and how the budget and savings goals stand.",
+      "web": {
+        "status": "na",
+        "note": "iOS only."
+      },
+      "android": {
+        "status": "na",
+        "note": "iOS only."
+      },
+      "ios": {
+        "status": "planned",
+        "note": "Waits for a stable iOS 27.3, to build with App Intents tool intents (ToolIntent) and an app skill."
+      }
     }
   ]
 }

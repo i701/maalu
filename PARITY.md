@@ -12,7 +12,8 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 | ✅ done | 80 | 75 | 72 |
 | 🟡 partial | 0 | 0 | 1 |
 | ❌ missing | 2 | 4 | 4 |
-| ➖ n/a | 3 | 6 | 8 |
+| ➖ n/a | 4 | 7 | 8 |
+| 🗓 planned | 0 | 0 | 1 |
 
 ## Still to build on Web (2)
 
@@ -26,9 +27,10 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 - ❌ **Push notifications** (Notifications). Needs a push channel in the API first.
 - ❌ **Backup and restore** (Settings and the rest).
 
-## Still to build on iOS (5)
+## Still to build on iOS (6)
 
 - 🟡 **Your name** (Sign in and security). Shows the name in the Dashboard greeting; it is set on the web, as the app has no sign-up and no profile edit yet.
+- 🗓 **Siri** (Settings and the rest). Waits for a stable iOS 27.3, to build with App Intents tool intents (ToolIntent) and an app skill.
 - ❌ **Export to Excel** (Transactions).
 - ❌ **Notifications** (Notifications).
 - ❌ **Push notifications** (Notifications). Needs a push channel in the API first.
@@ -184,6 +186,7 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 | **Install the app**<br>Add to home screen (web), or the app itself. | ✅ done | ➖ n/a | ➖ n/a |
 | **Offline page and cached app files**<br>A service worker keeps only static files; data is never cached. | ✅ done | ➖ n/a | ➖ n/a |
 | **Health check**<br>An unauthenticated endpoint for monitoring. | ✅ done | ✅ done | ➖ n/a |
+| **Siri**<br>Ask Siri in your own words to add an expense, or what is available to spend, was spent (in all or on a category), and how the budget and savings goals stand. | ➖ n/a | ➖ n/a | 🗓 planned |
 
 - **Header backdrop** (Web): The web opens every page with a plain header; its gradient banners were removed.
 - **Theme** (iOS): Deliberately follows the device's light or dark appearance; no switcher.
@@ -192,4 +195,7 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 - **Offline page and cached app files** (Android): Native app.
 - **Offline page and cached app files** (iOS): Native app.
 - **Health check** (iOS): The app does not probe /health: it checks a server address with GET /api/v1/server (ServerAddress.check), which says it is Maalu, and which also answers behind the web address.
+- **Siri** (Web): iOS only.
+- **Siri** (Android): iOS only.
+- **Siri** (iOS): Waits for a stable iOS 27.3, to build with App Intents tool intents (ToolIntent) and an app skill.
 
