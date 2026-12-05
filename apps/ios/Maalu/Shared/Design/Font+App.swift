@@ -19,7 +19,7 @@ enum AppFont {
         }
     }
 
-    /// The one place the app touches UIKit, for what SwiftUI cannot reach: segmented controls take the ink instead of the system's pure black, and navigation titles take the typeface (large titles bold at the system's size, the small title semibold), scaled with Dynamic Type. A title's subtitle stays the system's.
+    /// The one place the app touches UIKit, for what SwiftUI cannot reach: segmented controls take the ink instead of the system's pure black, and navigation titles take the typeface (large titles semibold at the system's size, the small title medium), scaled with Dynamic Type. A title's subtitle stays the system's.
     @MainActor static func styleSystemBars() {
         let ink = UIColor(named: "Ink") ?? .label
         UISegmentedControl.appearance().setTitleTextAttributes([.foregroundColor: ink], for: .normal)
@@ -29,8 +29,8 @@ enum AppFont {
             return UIFontMetrics(forTextStyle: style).scaledFont(for: UIFont(descriptor: descriptor, size: size))
         }
         // large type is tracked tighter, or Sora's wide letters drift apart
-        UINavigationBar.appearance().largeTitleTextAttributes = [.font: face(.largeTitle, size: 34, weight: .bold), .foregroundColor: ink, .kern: -0.7]
-        UINavigationBar.appearance().titleTextAttributes = [.font: face(.headline, size: 17, weight: .semibold), .foregroundColor: ink]
+        UINavigationBar.appearance().largeTitleTextAttributes = [.font: face(.largeTitle, size: 34, weight: .semibold), .foregroundColor: ink, .kern: -0.7]
+        UINavigationBar.appearance().titleTextAttributes = [.font: face(.headline, size: 17, weight: .medium), .foregroundColor: ink]
     }
 
     static func size(of style: Font.TextStyle) -> CGFloat {
@@ -50,7 +50,7 @@ enum AppFont {
     }
 }
 
-/// The weights that carry a role; titles are bold (`bold()`), section headings semibold (`SurfaceSections`, `SectionTitle`) and everything else regular.
+/// The weights that carry a role; large screen titles are semibold, section headings semibold (`SurfaceSections`, `SectionTitle`) and everything else regular.
 extension Font.Weight {
     /// The one headline figure of a screen or card, and a typed amount.
     static let figure = Font.Weight.bold
