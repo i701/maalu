@@ -10,27 +10,27 @@ struct MainTabs: View {
             Tab(value: MainTab.dashboard) {
                 DashboardView().tint(.brand)
             } label: {
-                Label("Dashboard", systemImage: "chart.bar").labelStyle(.iconOnly)
+                Label("Dashboard", image: "TabDashboard").labelStyle(.iconOnly)
             }
             Tab(value: MainTab.transactions) {
                 TransactionsView().tint(.brand)
             } label: {
-                Label("Transactions", systemImage: "receipt").labelStyle(.iconOnly)
+                Label("Transactions", image: "TabTransactions").labelStyle(.iconOnly)
             }
             Tab(value: MainTab.accounts) {
                 AccountsView().tint(.brand)
             } label: {
-                Label("Accounts", systemImage: "wallet.bifold").labelStyle(.iconOnly)
+                Label("Accounts", image: "TabAccounts").labelStyle(.iconOnly)
             }
             Tab(value: MainTab.budget) {
                 BudgetView().tint(.brand)
             } label: {
-                Label("Budget", systemImage: "tray.full").labelStyle(.iconOnly)
+                Label("Budget", image: "TabBudget").labelStyle(.iconOnly)
             }
             Tab(value: MainTab.more) {
                 MoreView().tint(.brand)
             } label: {
-                Label("More", systemImage: "ellipsis.circle").labelStyle(.iconOnly)
+                Label("More", image: "TabMore").labelStyle(.iconOnly)
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
