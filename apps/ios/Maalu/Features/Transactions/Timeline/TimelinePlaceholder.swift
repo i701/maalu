@@ -7,7 +7,7 @@ struct TimelinePlaceholder: View {
     let clearFilters: () -> Void
 
     var body: some View {
-        if model.showsLoadedDay {
+        if model.hasLoadedShownDay {
             if model.filter.isActive {
                 ContentUnavailableView {
                     Label("No matching transactions", systemImage: "line.3.horizontal.decrease")

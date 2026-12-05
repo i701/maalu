@@ -30,7 +30,7 @@ struct TimelineSection: View {
             }
             TimelineRuler(
                 transactions: model.timeline,
-                isToday: model.loadedDay == ISODate.string(.now),
+                isToday: Calendar.current.isDateInToday(model.selectedDay),
                 selection: selection,
                 onTap: onTap,
                 onHold: onHold

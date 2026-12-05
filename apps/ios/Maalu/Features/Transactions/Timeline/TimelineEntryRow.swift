@@ -26,7 +26,8 @@ struct TimelineEntryRow: View {
                 }
             }
             .padding(12)
-            .card(radius: Radius.tile, elevation: 1)
+            // just the hairline: a higher level casts its shadow from white shapes, which show through while the row fades in
+            .card(radius: Radius.tile, elevation: 0)
             .padding(.vertical, 5)
         }
     }
