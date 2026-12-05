@@ -20,7 +20,7 @@ struct TimelineEntryRow: View {
                     if let time = transaction.transactionTime.flatMap({ ClockTime.date($0) }) {
                         Text(time, format: .dateTime.hour().minute())
                             .font(.app(.caption2).weight(.semibold))
-                            .foregroundStyle(transaction.tint)
+                            .foregroundStyle(Color.inkSecondary)
                     }
                     TransactionRow(transaction: transaction)
                 }

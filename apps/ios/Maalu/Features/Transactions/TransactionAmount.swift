@@ -11,16 +11,10 @@ struct TransactionAmount: View {
                 MoneyText(value, currency: transaction.currency)
             } else {
                 MoneyText(value, currency: transaction.currency, sign: .always())
-                    .foregroundStyle(color)
+                    .foregroundStyle(transaction.type.moneyColor(scheme))
             }
         } else {
             Text(transaction.amount)
         }
-    }
-
-    private var color: Color {
-        let isLight = scheme == .light
-        if transaction.type == .income { return isLight ? .success : .green }
-        return isLight ? Color(red: 0.75, green: 0.09, blue: 0.12) : .red
     }
 }

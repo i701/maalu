@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A place on the thread, joined to its neighbours: a transaction's shows which way the money went, in its category's colour; an empty hour's is a dot.
+/// A place on the thread, joined to its neighbours: a transaction's shows which way the money went, an arrow in green, red or blue on a disc of the thread's own colour; an empty hour's is a dot.
 struct TimelineNode: View {
     let transaction: Transaction?
     let joinsAbove: Bool
@@ -8,19 +8,23 @@ struct TimelineNode: View {
 
     static let size: CGFloat = 32
 
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
-        VStack(spacing: 4) {
+        // no spacing, so the thread runs straight into what sits on it
+        VStack(spacing: 0) {
             thread.opacity(joinsAbove ? 1 : 0)
             if let transaction {
+                let color = transaction.type.moneyColor(scheme)
                 Image(systemName: systemImage(transaction.type))
                     .font(.footnote.bold())
-                    .foregroundStyle(transaction.tint)
-                    .shadow(color: transaction.tint.opacity(0.9), radius: 4)
+                    .foregroundStyle(color)
+                    .shadow(color: color.opacity(0.9), radius: 4)
                     .frame(width: Self.size, height: Self.size)
-                    .background { Circle().fill(transaction.tint.opacity(0.22)).blur(radius: 2) }
+                    .background(threadColor, in: .circle)
             } else {
                 Circle()
-                    .fill(Color.brand.opacity(0.5))
+                    .fill(threadColor)
                     .frame(width: 6, height: 6)
             }
             thread.opacity(joinsBelow ? 1 : 0)
@@ -29,10 +33,12 @@ struct TimelineNode: View {
         .accessibilityHidden(true)
     }
 
+    private var threadColor: Color { .brand.opacity(0.35) }
+
     private var thread: some View {
         // square ends, so one row's thread runs into the next's
         Rectangle()
-            .fill(Color.brand.opacity(0.35))
+            .fill(threadColor)
             .frame(width: 2)
     }
 
