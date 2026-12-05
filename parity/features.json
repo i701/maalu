@@ -693,6 +693,27 @@
       ]
     },
     {
+      "id": "tx-timeline",
+      "area": "transactions",
+      "name": "Day timeline",
+      "summary": "A second look for the list, chosen in Settings: one day picked from a strip, its spending and income, and its transactions in order of time.",
+      "web": {
+        "status": "missing"
+      },
+      "android": {
+        "status": "missing"
+      },
+      "ios": {
+        "status": "done",
+        "evidence": [
+          "apps/ios/Maalu/Features/Transactions/Timeline/TimelineSection.swift",
+          "apps/ios/Maalu/Features/Settings/TransactionsLayoutSection.swift"
+        ]
+      },
+      "routes": [],
+      "api": []
+    },
+    {
       "id": "tx-filters",
       "area": "transactions",
       "name": "Filters",

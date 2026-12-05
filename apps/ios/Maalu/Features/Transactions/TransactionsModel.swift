@@ -9,6 +9,9 @@ final class TransactionsModel {
     /// The day whose rows last passed under the top bar.
     var topDayID: TransactionDay.ID?
     var isAtTop = true
+    var isTimeline = false
+    var selectedDay = Calendar.current.startOfDay(for: .now)
+    private(set) var loadedDay: String?
     private(set) var totals: TransactionTotals?
     /// The base currency the totals are in, learnt once, so the totals can show zeros the moment a filter is on instead of waiting for the server.
     private var totalsCurrency = ""
@@ -33,9 +36,38 @@ final class TransactionsModel {
 
     var isEmpty: Bool { transactions.isEmpty }
 
-    /// The line under the title: the day scrolled to, else the dates filtered to, else today.
+    /// The day on the timeline. Nil in the list, and while a search or filtered dates look across days.
+    var shownDay: Date? {
+        guard isTimeline, filter.text.trimmingCharacters(in: .whitespaces).isEmpty, filter.dateFrom == nil, filter.dateTo == nil else { return nil }
+        return selectedDay
+    }
+
+    /// What is asked of the server: the filter, held to the timeline's day.
+    var effectiveFilter: TransactionFilter {
+        var narrowed = filter
+        if let shownDay {
+            narrowed.dateFrom = shownDay
+            narrowed.dateTo = shownDay
+        }
+        return narrowed
+    }
+
+    /// Only the chosen day's rows, so the day just left never shows under the new one.
+    var timeline: [Transaction] {
+        guard let shownDay else { return [] }
+        let day = ISODate.string(shownDay)
+        return TimelineDay.ordered(transactions.filter { $0.transactionDate == day })
+    }
+
+    var hasLoadedShownDay: Bool { shownDay.map(ISODate.string) == loadedDay }
+
+    /// The chosen day's totals; planned rows are not counted in totals.
+    var dayTotals: TransactionTotals? { hasLoadedShownDay && !filter.planned ? totals : nil }
+
+    /// The line under the title: the timeline's day, else the day scrolled to, else the dates filtered to, else today.
     var titleDates: String {
-        (isAtTop ? nil : days.first { $0.id == topDayID }?.heading()) ?? filter.titleDates()
+        if let shownDay { return TransactionDay(date: ISODate.string(shownDay), transactions: []).heading() }
+        return (isAtTop ? nil : days.first { $0.id == topDayID }?.heading()) ?? filter.titleDates()
     }
 
     /// The totals line is for a narrowed list; planned rows are not counted in totals.
@@ -59,10 +91,12 @@ final class TransactionsModel {
             guard !Task.isCancelled else { return }
         }
         isLoading = true
+        let asked = effectiveFilter
+        let askedDay = shownDay.map(ISODate.string)
         async let pageResult: ApiResult<[Transaction]> = api.get("transactions", query: query(offset: 0))
-        async let totalsResult: ApiResult<TransactionTotals>? = showsTotals ? api.get("transactions/summary", query: filter.queryItems) : nil
+        async let totalsResult: ApiResult<TransactionTotals>? = showsTotals || askedDay != nil ? api.get("transactions/summary", query: asked.queryItems) : nil
         async let profileResult: ApiResult<Profile>? = totalsCurrency.isEmpty ? api.get("users/me") : nil
-        async let suggestionsResult: ApiResult<[TransferSuggestion]>? = filter.isActive ? nil : api.get("transactions/transfer-suggestions")
+        async let suggestionsResult: ApiResult<[TransferSuggestion]>? = asked.isActive ? nil : api.get("transactions/transfer-suggestions")
         let (result, totals, suggestions, profile) = await (pageResult, totalsResult, suggestionsResult, profileResult)
         guard !Task.isCancelled else { return }
         // one animated transaction for everything the reload changes: the figures roll, the rows fade and slide instead of jumping
@@ -75,6 +109,7 @@ final class TransactionsModel {
             if case .ok(let page, let total) = result {
                 transactions = page
                 self.total = total ?? page.count
+                loadedDay = askedDay
             }
             finish(result)
         }
@@ -112,9 +147,11 @@ final class TransactionsModel {
     }
 
     private func query(offset: Int) -> [URLQueryItem] {
-        [
+        // a single day comes whole: it is ordered by time here, which pages would break
+        let page = shownDay != nil ? [] : [
             URLQueryItem(name: "limit", value: String(Self.pageSize)),
             URLQueryItem(name: "offset", value: String(offset)),
-        ] + filter.queryItems
+        ]
+        return page + effectiveFilter.queryItems
     }
 }

@@ -16,6 +16,7 @@ struct TransactionsView: View {
     @State private var isConfirmingDelete = false
     @FocusState private var isSearchFocused: Bool
     @State private var listTop: CGFloat = 0
+    @AppStorage(TransactionsLayout.key) private var layout = TransactionsLayout.list
     /// How far the list scrolls before the title takes a day's name: about the search card.
     private static let topSlack: CGFloat = 60
 
@@ -41,7 +42,9 @@ struct TransactionsView: View {
                 .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 12, trailing: 16))
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
-                if model.isEmpty {
+                if model.shownDay != nil {
+                    TimelineSection(model: model, selection: selection, onTap: tap, onHold: hold, retry: reloadNow, clearFilters: clearFilters)
+                } else if model.isEmpty {
                     // a row under the card, not an overlay on the whole list: a centred overlay lands on the card when the keyboard leaves little room
                     TransactionsPlaceholder(model: model, retry: reloadNow, clearFilters: clearFilters)
                         .frame(maxWidth: .infinity)
@@ -52,10 +55,10 @@ struct TransactionsView: View {
                 if !model.transferSuggestions.isEmpty {
                     TransferSuggestionsSection(suggestions: model.transferSuggestions, onChanged: changed, onFailed: { notice = $0 })
                 }
-                ForEach(model.days) { day in
+                ForEach(model.shownDay == nil ? model.days : []) { day in
                     TransactionDaySection(day: day, topBarLine: listTop, onReachTop: { model.topDayID = day.id }, selection: selection, onTap: tap, onHold: hold)
                 }
-                if model.hasMore {
+                if model.shownDay == nil && model.hasMore {
                     if model.errorMessage == nil {
                         ProgressView()
                             .frame(maxWidth: .infinity)
@@ -95,6 +98,9 @@ struct TransactionsView: View {
                     }
                 } else {
                     ToolbarItemGroup {
+                        if let day = model.shownDay, !Calendar.current.isDateInToday(day) {
+                            Button("Go to Today", systemImage: "arrow.uturn.backward", action: showToday)
+                        }
                         Button("Select", systemImage: "checkmark.circle", action: selection.start)
                     }
                     ToolbarItem(placement: .primaryAction) {
@@ -127,8 +133,10 @@ struct TransactionsView: View {
             } message: {
                 Text("They move to the trash.")
             }
-            .onChange(of: model.filter) { selection.clearPicks() }
-            .task(id: model.filter) { await reload(debounced: !model.filter.text.isEmpty) }
+            // a filtered list shown over another screen stays a list
+            .onChange(of: layout, initial: true) { model.isTimeline = layout == .timeline && !isSheet }
+            .onChange(of: model.effectiveFilter) { selection.clearPicks() }
+            .task(id: model.effectiveFilter) { await reload(debounced: !model.filter.text.isEmpty) }
             .task(id: isFiltering) { await loadOptions() }
         }
     }
@@ -185,7 +193,7 @@ struct TransactionsView: View {
     private func selectAll() {
         Task {
             guard let api = session.api else { return }
-            if let message = await selection.selectAll(loaded: model.loadedIDs, matching: model.matchCount, filter: model.filter, using: api) {
+            if let message = await selection.selectAll(loaded: model.loadedIDs, matching: model.matchCount, filter: model.effectiveFilter, using: api) {
                 notice = message
             }
         }
@@ -202,6 +210,10 @@ struct TransactionsView: View {
     private func bulkDone(_ message: String) {
         selection.finish()
         changed(message)
+    }
+
+    private func showToday() {
+        model.selectedDay = Calendar.current.startOfDay(for: .now)
     }
 
     private func clearFilters() {

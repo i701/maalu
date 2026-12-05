@@ -16,6 +16,7 @@ struct SettingsView: View {
                     LabeledContent("Email", value: settings.email)
                 }
                 ShortNumbersSection()
+                TransactionsLayoutSection()
                 if let budget = model.budget {
                     YourMonthSection(startDay: budget.periodStartDay) { isChangingPeriod = true }
                 }
