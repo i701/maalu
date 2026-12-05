@@ -1,44 +1,40 @@
 import SwiftUI
 
-/// The header's colour: a slow mesh gradient in the logo's sky blue (light) or midnight blue (dark) with film grain over it. It holds still with Reduce Motion.
+/// The header's colour: slowly drifting pools of periwinkle sky (light) or royal navy (dark), each its own size and angle (`GlowPool`), with film grain over them. It holds
+/// still with Reduce Motion.
 struct HeaderBackdrop: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { timeline in
-            MeshGradient(width: 3, height: 3, points: points(at: timeline.date.timeIntervalSinceReferenceDate), colors: colors)
+            Canvas { context, size in
+                draw(scheme == .dark ? GlowPool.dark : GlowPool.light, in: context, size: size, at: timeline.date.timeIntervalSinceReferenceDate)
+            }
         }
         .colorEffect(ShaderLibrary.grain(.float(scheme == .dark ? 0.05 : 0.04)))
     }
 
-    /// The corners stay put; the edge middles slide along their edge and the centre wanders, each on its own period.
-    private func points(at time: TimeInterval) -> [SIMD2<Float>] {
-        func drift(_ period: Double, _ phase: Double) -> Float { Float(sin(time / period + phase)) * 0.08 }
-        return [
-            [0, 0], [0.5 + drift(7, 0), 0], [1, 0],
-            [0, 0.5 + drift(9, 1)], [0.5 + drift(8, 2), 0.5 + drift(6, 3)], [1, 0.5 + drift(10, 4)],
-            [0, 1], [0.5 + drift(11, 5), 1], [1, 1],
-        ]
-    }
-
-    private var colors: [Color] {
-        scheme == .dark
-            ? [
-                Color(hex: 0x061B3F), Color(hex: 0x0A2A5E), Color(hex: 0x07204A),
-                Color(hex: 0x051938), Color(hex: 0x08234F), Color(hex: 0x061D42),
-                Color(hex: 0x020D22), Color(hex: 0x031026), Color(hex: 0x020D22),
-            ]
-            : [
-                Color(hex: 0x72C3F2), Color(hex: 0x9DD8F7), Color(hex: 0x86B9F5),
-                Color(hex: 0xA9DDF8), Color(hex: 0x8FCDF6), Color(hex: 0xB9E3FA),
-                Color(hex: 0xDDF1FB), Color(hex: 0xE6F4FC), Color(hex: 0xDEEBFB),
-            ]
-    }
-}
-
-private extension Color {
-    init(hex: UInt32) {
-        self.init(red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+    private func draw(_ pools: [GlowPool], in context: GraphicsContext, size: CGSize, at time: TimeInterval) {
+        for (index, pool) in pools.enumerated() {
+            var layer = context
+            // each pool wanders and leans a little on its own period, so the pattern never repeats as a whole
+            let phase = Double(index) * 1.7
+            let period = 6 + Double(index) * 1.5
+            layer.translateBy(
+                x: size.width * (pool.center.x + 0.06 * sin(time / period + phase)),
+                y: size.height * (pool.center.y + 0.05 * cos(time / (period + 2) + phase))
+            )
+            layer.rotate(by: pool.tilt + .degrees(6 * sin(time / (period + 4) + phase)))
+            // a circle stretched into the pool's ellipse, so the fade follows its shape
+            layer.scaleBy(x: size.width * pool.width / 2, y: size.height * pool.height / 2)
+            let fade = Gradient(stops: [
+                .init(color: pool.color, location: 0),
+                .init(color: pool.color.opacity(0.75), location: 0.35),
+                .init(color: pool.color.opacity(0.25), location: 0.7),
+                .init(color: pool.color.opacity(0), location: 1),
+            ])
+            layer.fill(Path(ellipseIn: CGRect(x: -1, y: -1, width: 2, height: 2)), with: .radialGradient(fade, center: .zero, startRadius: 0, endRadius: 1))
+        }
     }
 }

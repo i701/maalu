@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The top of the transactions list: a white pill with a layered shadow on the page with the search field and the Filters button; the active filters show as chips you can
+/// The top of the transactions list: a Liquid Glass pill, which answers a touch, with the search field and the Filters button; the active filters show as chips you can
 /// drop one at a time, and, once the list is narrowed, what the matching rows add up to.
 struct TransactionSearchCard: View {
     @Binding var text: String
@@ -46,6 +46,8 @@ struct TransactionSearchCard: View {
             .frame(height: rowHeight)
             .padding(.horizontal, Spacing.card)
             .padding(.vertical, 15)
+            .contentShape(.rect)
+            .onTapGesture(perform: focus)
             if !chips.isEmpty {
                 TransactionFilterChips(chips: chips, onRemove: onRemove)
                     .padding(.bottom, 14)
@@ -58,10 +60,15 @@ struct TransactionSearchCard: View {
         }
         .animation(.smooth(duration: 0.25), value: totals != nil)
         .animation(.smooth(duration: 0.25), value: chips.map(\.id))
-        .card(radius: Self.pillRadius, elevation: 3)
+        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: pillRadius, style: .circular))
     }
 
-    private static let pillRadius: CGFloat = 20
+    private func focus() {
+        isFocused.wrappedValue = true
+    }
+
+    /// Half the field row's height, so the bar is a pill and stays that round when chips and totals grow it.
+    private var pillRadius: CGFloat { (rowHeight + 30) / 2 }
 
     /// Chips and totals fade in and settle down from the top, or only fade when motion is reduced.
     private var reveal: AnyTransition {
