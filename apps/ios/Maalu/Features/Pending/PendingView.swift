@@ -11,8 +11,10 @@ struct PendingView: View {
     var body: some View {
         // the requests set their own row look, which `SurfaceSections` would drop, so only the salaries go through it
         SurfaceList(keepsSections: true) {
-            if let error = model.errorMessage {
-                Text(error).foregroundStyle(.red)
+            SurfaceSections {
+                if let error = model.errorMessage {
+                    Text(error).foregroundStyle(.red)
+                }
             }
             if !model.approvals.isEmpty {
                 PendingApprovalSection(

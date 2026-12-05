@@ -67,7 +67,7 @@ struct Elevation: ViewModifier {
 
     // lighter in light mode, where a faint edge and shadow are enough; dark mode keeps its own values
     /// A blue edge for dark mode's cards, which sit on navy.
-    private static let edge = Color(red: 0x4D / 255, green: 0x82 / 255, blue: 0xE0 / 255)
+    static let edge = Color(red: 0x4D / 255, green: 0x82 / 255, blue: 0xE0 / 255)
 
     private var ring: Color { scheme == .dark ? Self.edge.opacity(0.07) :.black.opacity(0.035) }
     private var drop: Color { scheme == .dark ? .black.opacity(0.18) : .black.opacity(0.04) }

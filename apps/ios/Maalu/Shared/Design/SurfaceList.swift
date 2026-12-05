@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A `List` in the app's colours: its rows are `Color.surface` with the blue ink levels, on `Color.page`. A row that names its own `listRowBackground` keeps it.
-/// Section headings and footnotes are set apart (`SurfaceSections`) unless `keepsSections` asks for the sections as written.
+/// A `List` in the app's colours: the blue ink levels on `Color.page`, with its rows filled and its section headings and footnotes set apart by `SurfaceSections`.
+/// `keepsSections` asks for the sections as written: each row there names its own `listRowBackground`, or sits in a `SurfaceSections` of its own.
 struct SurfaceList<Content: View>: View {
     private let keepsSections: Bool
     private let content: Content
@@ -21,7 +21,6 @@ struct SurfaceList<Content: View>: View {
                 }
             }
             .foregroundStyle(Color.ink, Color.inkSecondary, Color.inkTertiary)
-            .listRowBackground(Color.surface)
             // a sheet opened from a row must paint its own page
             .environment(\.hasPageBackdrop, false)
         }

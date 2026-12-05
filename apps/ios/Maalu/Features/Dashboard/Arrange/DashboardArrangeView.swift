@@ -28,6 +28,7 @@ struct DashboardArrangeView: View {
                 Section {
                     ForEach(order) { section in
                         Toggle(isOn: isShown(section)) { Text(section.title) }
+                            .listRowBackground(SurfaceFill.row(isFirst: section == order.first, isLast: section == order.last))
                     }
                     .onMove { order.move(fromOffsets: $0, toOffset: $1) }
                 } footer: {
@@ -37,6 +38,7 @@ struct DashboardArrangeView: View {
                 Section {
                     Button("Reset order and show every card", role: .destructive, action: reset)
                         .disabled(order == defaults && hidden.isEmpty)
+                        .listRowBackground(SurfaceFill.row(isFirst: true, isLast: true))
                 }
             }
             .environment(\.editMode, .constant(.active))

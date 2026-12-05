@@ -8,8 +8,8 @@ struct CategoryFamilyTile: View {
         let tile = UnevenRoundedRectangle.tile(isFirst: slot.isFirst, isLast: slot.isLast).cornerRadii
         let top = slot.startsTile ? tile.topLeading : 0
         let bottom = slot.endsTile ? tile.bottomLeading : 0
-        UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: bottom, bottomTrailingRadius: bottom, topTrailingRadius: top, style: .continuous)
-            .fill(Color.surface)
+        let shape = UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: bottom, bottomTrailingRadius: bottom, topTrailingRadius: top, style: .continuous)
+        SurfaceFill(shape: shape, runsUp: !slot.startsTile, runsDown: !slot.endsTile)
             .padding(.horizontal, Spacing.screen)
             // half the gap between two tiles on each side of it
             .padding(.top, slot.startsTile ? 2 : 0)

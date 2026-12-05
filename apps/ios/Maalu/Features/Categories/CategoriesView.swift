@@ -15,8 +15,10 @@ struct CategoriesView: View {
     var body: some View {
         @Bindable var model = model
         SurfaceList(keepsSections: true) {
-            if let message = model.errorMessage {
-                Text(message).foregroundStyle(.red)
+            SurfaceSections {
+                if let message = model.errorMessage {
+                    Text(message).foregroundStyle(.red)
+                }
             }
             CategoriesSummary(model: model, retry: reloadNow, onAddLimit: { isAddingLimit = true })
                 .listRowBackground(Color.clear)

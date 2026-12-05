@@ -20,7 +20,7 @@ struct AccountTileGroup: View {
                             .padding(.horizontal, 14)
                             .padding(.vertical, 12)
                             .foregroundStyle(Color.ink, Color.inkSecondary, Color.inkTertiary)
-                            .background(Color.surface, in: shape)
+                            .background { SurfaceFill(shape: shape) }
                             .contentShape(shape)
                     }
                     .buttonStyle(.pressable)

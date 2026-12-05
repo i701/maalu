@@ -15,7 +15,7 @@ struct TransactionAccountSection: View {
                     .listRowBackground(Color.clear)
             }
         } else {
-            fields
+            SurfaceSections { fields }
         }
     }
 

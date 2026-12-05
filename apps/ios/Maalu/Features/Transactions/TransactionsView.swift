@@ -53,7 +53,9 @@ struct TransactionsView: View {
                         .listRowSeparator(.hidden)
                 }
                 if !model.transferSuggestions.isEmpty {
-                    TransferSuggestionsSection(suggestions: model.transferSuggestions, onChanged: changed, onFailed: { notice = $0 })
+                    SurfaceSections {
+                        TransferSuggestionsSection(suggestions: model.transferSuggestions, onChanged: changed, onFailed: { notice = $0 })
+                    }
                 }
                 ForEach(model.shownDay == nil ? model.days : []) { day in
                     TransactionDaySection(day: day, topBarLine: listTop, onReachTop: { model.topDayID = day.id }, selection: selection, onTap: tap, onHold: hold)
@@ -62,9 +64,11 @@ struct TransactionsView: View {
                     if model.errorMessage == nil {
                         ProgressView()
                             .frame(maxWidth: .infinity)
+                            .listRowBackground(Color.clear)
                             .task { await loadMore() }
                     } else {
                         Button("Try again", action: retryMore)
+                            .listRowBackground(Color.clear)
                     }
                 }
             }

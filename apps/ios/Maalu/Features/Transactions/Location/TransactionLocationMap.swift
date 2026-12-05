@@ -9,7 +9,7 @@ struct TransactionLocationMap: View {
         Section {
             LocationPreviewMap(location: location, isInteractive: false, isFullScreen: $isFullScreen)
                 .frame(height: 180)
-                .listRowInsets(EdgeInsets())
+                .containerValue(\.sectionRowInsets, EdgeInsets())
                 // on the Section a List repeats the cover for every row, and presenting it closes the sheet
                 .fullScreenCover(isPresented: $isFullScreen) {
                     LocationPreviewMap(location: location, isInteractive: true, isFullScreen: $isFullScreen)

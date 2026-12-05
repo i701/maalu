@@ -44,9 +44,9 @@ struct TransactionFilesSection: View {
             Text("Receipts and links").sectionHeading()
         } footer: {
             if let message = model.errorMessage {
-                Text(message).foregroundStyle(.red).sectionFootnote()
+                Text(message).foregroundStyle(.red)
             } else if model.attachments.isEmpty && model.links.isEmpty {
-                Text(canAdd ? "Photos or PDFs, up to 10 MB each, and web links." : "None.").sectionFootnote()
+                Text(canAdd ? "Photos or PDFs, up to 10 MB each, and web links." : "None.")
             }
         }
         .disabled(model.isBusy)

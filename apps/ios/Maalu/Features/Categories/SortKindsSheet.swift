@@ -33,7 +33,7 @@ struct SortKindsSheet: View {
                             }
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
-                            .background(Color.surface, in: shape)
+                            .background { SurfaceFill(shape: shape) }
                         }
                     }
                     Text("A need is something you cannot go without; a want is everything else.")

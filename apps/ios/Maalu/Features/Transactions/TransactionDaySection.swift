@@ -36,8 +36,7 @@ struct TransactionDaySection: View {
                 .listRowSeparator(.hidden)
                 // the cards' fill, inset as a tile with a 2pt gap; a plain list's own would be pure black in dark mode
                 .listRowBackground(
-                    UnevenRoundedRectangle.tile(isFirst: day.transactions.first?.id == transaction.id, isLast: day.transactions.last?.id == transaction.id)
-                        .fill(Color.surface)
+                    SurfaceFill(shape: .tile(isFirst: day.transactions.first?.id == transaction.id, isLast: day.transactions.last?.id == transaction.id))
                         .padding(.horizontal, Spacing.screen)
                         .padding(.vertical, 1)
                 )

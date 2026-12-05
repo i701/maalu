@@ -35,12 +35,12 @@ struct TransferSuggestionsSection: View {
                         .font(.app(.subheadline))
                         .foregroundStyle(.secondary)
                 }
+                .confirmationDialog("Make one transfer", isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }), titleVisibility: .visible, presenting: confirming) { pair in
+                    Button("Make transfer") { link(pair) }
+                } message: { pair in
+                    Text(TransferLinkRules.sentence(expense: pair.expense, income: pair.income))
+                }
             }
-        }
-        .confirmationDialog("Make one transfer", isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }), titleVisibility: .visible, presenting: confirming) { pair in
-            Button("Make transfer") { link(pair) }
-        } message: { pair in
-            Text(TransferLinkRules.sentence(expense: pair.expense, income: pair.income))
         }
     }
 

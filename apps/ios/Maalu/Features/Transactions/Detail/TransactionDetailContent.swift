@@ -6,9 +6,6 @@ struct TransactionDetailContent<Quick: View, Actions: View>: View {
     @ViewBuilder let quickActions: Quick
     @ViewBuilder let actions: Actions
 
-    /// White cards on the light grey page.
-    private static var cardFill: Color { Color.surface }
-
     var body: some View {
         SurfaceList(keepsSections: true) {
             Section {
@@ -25,18 +22,16 @@ struct TransactionDetailContent<Quick: View, Actions: View>: View {
             .listSectionMargins(.horizontal, 0)
             .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20))
             .listRowSeparator(.hidden)
-            if !transaction.splits.isEmpty {
-                TransactionItemsList(items: transaction.splits, currency: transaction.currency)
-                    .listRowBackground(Self.cardFill)
+            SurfaceSections {
+                if !transaction.splits.isEmpty {
+                    TransactionItemsList(items: transaction.splits, currency: transaction.currency)
+                }
+                if let location = transaction.location {
+                    TransactionLocationMap(location: location)
+                }
+                TransactionFilesSection(model: files, canAdd: transaction.deletedAt == nil)
+                actions
             }
-            if let location = transaction.location {
-                TransactionLocationMap(location: location)
-                    .listRowBackground(Self.cardFill)
-            }
-            TransactionFilesSection(model: files, canAdd: transaction.deletedAt == nil)
-                .listRowBackground(Self.cardFill)
-            actions
-                .listRowBackground(Self.cardFill)
         }
         // room for the sheet's grabber
         .contentMargins(.top, 24, for: .scrollContent)

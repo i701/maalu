@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension ContainerValues {
-    /// The insets of a section's rows, for a section inside `SurfaceSections`, which loses a `listRowInsets` set on the row itself: `EdgeInsets()` for a map that fills its card.
+    /// The insets of a section's rows, or of one row, for a section inside `SurfaceSections`, which loses a `listRowInsets` set on the row itself: `EdgeInsets()` for a map that fills its card.
     @Entry var sectionRowInsets: EdgeInsets?
     /// Rows with no card behind them, for the same reason a section's value and not a `listRowBackground` on the row.
     @Entry var hasBareRows: Bool = false
@@ -23,21 +23,25 @@ extension View {
     }
 }
 
-/// The sections of a list or form with their type set apart from the rows: a heading is a small semibold, a footnote a smaller regular, both muted. The app's body font, set at its root, otherwise draws all three alike.
-/// It rebuilds each `Section`, which loses what rows set for their own look (`listRowBackground`, `listRowInsets`: name them as the section's `sectionRowInsets` and `hasBareRows` instead), editing modifiers on a `ForEach` (`onMove`) and section-wide ones (`listSectionMargins`); content that needs those stays outside it.
+/// The sections of a list or form with their rows filled (`SurfaceFill`) and their type set apart: a heading is a small semibold, a footnote a smaller regular, both muted. The app's body font, set at its root, otherwise draws all three alike.
+/// It rebuilds each `Section`, which loses editing modifiers on a `ForEach` (`onMove`) and section-wide ones (`listSectionMargins`); content that needs those stays outside it.
+/// The row fill goes on here and never round this view: one set outside reaches the rows first and wins.
 struct SurfaceSections<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
         ForEach(sections: content) { section in
             Section {
-                if section.containerValues.hasBareRows {
-                    section.content
-                        .listRowInsets(section.containerValues.sectionRowInsets)
-                        .listRowBackground(Color.clear)
-                } else {
-                    section.content
-                        .listRowInsets(section.containerValues.sectionRowInsets)
+                ForEach(section.content) { row in
+                    row
+                        .listRowInsets(row.containerValues.sectionRowInsets ?? section.containerValues.sectionRowInsets)
+                        .listRowBackground(Group {
+                            if section.containerValues.hasBareRows {
+                                Color.clear
+                            } else {
+                                SurfaceFill.row(isFirst: row.id == section.content.first?.id, isLast: row.id == section.content.last?.id)
+                            }
+                        })
                 }
             } header: {
                 if !section.header.isEmpty {
