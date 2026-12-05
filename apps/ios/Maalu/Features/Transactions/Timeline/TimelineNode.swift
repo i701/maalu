@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A place on the thread, joined to its neighbours: a transaction's shows which way the money went, an arrow in green, red or blue on a disc of the thread's own colour; an empty hour's is a dot.
+/// A place on the thread, joined to its neighbours: a transaction's shows which way the money went, an arrow in green, red or blue on a soft-edged disc of the same colour; an empty hour's is a dot.
 struct TimelineNode: View {
     let transaction: Transaction?
     let joinsAbove: Bool
@@ -11,7 +11,7 @@ struct TimelineNode: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        // no spacing, so the thread runs straight into what sits on it
+        // no spacing, so the thread runs straight into an empty hour's dot
         VStack(spacing: 0) {
             thread.opacity(joinsAbove ? 1 : 0)
             if let transaction {
@@ -19,9 +19,10 @@ struct TimelineNode: View {
                 Image(systemName: systemImage(transaction.type))
                     .font(.footnote.bold())
                     .foregroundStyle(color)
-                    .shadow(color: color.opacity(0.9), radius: 4)
+                    .shadow(color: color.opacity(scheme == .light ? 0 : 0.9), radius: 4)
                     .frame(width: Self.size, height: Self.size)
-                    .background(threadColor, in: .circle)
+                    .background { Circle().fill(color.opacity(0.22)).blur(radius: 2) }
+                    .padding(.vertical, 4)
             } else {
                 Circle()
                     .fill(threadColor)
@@ -33,7 +34,7 @@ struct TimelineNode: View {
         .accessibilityHidden(true)
     }
 
-    private var threadColor: Color { .brand.opacity(0.35) }
+    private var threadColor: Color { scheme == .light ? .gray.opacity(0.25) : .brand.opacity(0.35) }
 
     private var thread: some View {
         // square ends, so one row's thread runs into the next's
