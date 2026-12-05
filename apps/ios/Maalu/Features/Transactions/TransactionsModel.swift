@@ -52,17 +52,19 @@ final class TransactionsModel {
         return narrowed
     }
 
-    /// Only the chosen day's rows, so the day just left never shows under the new one.
-    var timeline: [Transaction] {
-        guard let shownDay else { return [] }
-        let day = ISODate.string(shownDay)
-        return TimelineDay.ordered(transactions.filter { $0.transactionDate == day })
+    /// The day just left stays up until the chosen one arrives, so nothing blinks out in between; not once the new one has failed to load.
+    var showsLoadedDay: Bool {
+        guard let shownDay, let loadedDay else { return false }
+        return errorMessage == nil || ISODate.string(shownDay) == loadedDay
     }
 
-    var hasLoadedShownDay: Bool { shownDay.map(ISODate.string) == loadedDay }
+    var timeline: [Transaction] {
+        guard showsLoadedDay else { return [] }
+        return TimelineDay.ordered(transactions.filter { $0.transactionDate == loadedDay })
+    }
 
     /// The chosen day's totals; planned rows are not counted in totals.
-    var dayTotals: TransactionTotals? { hasLoadedShownDay && !filter.planned ? totals : nil }
+    var dayTotals: TransactionTotals? { showsLoadedDay && !filter.planned ? totals : nil }
 
     /// The line under the title: the timeline's day, else the day scrolled to, else the dates filtered to, else today.
     var titleDates: String {
@@ -100,7 +102,8 @@ final class TransactionsModel {
         let (result, totals, suggestions, profile) = await (pageResult, totalsResult, suggestionsResult, profileResult)
         guard !Task.isCancelled else { return }
         // one animated transaction for everything the reload changes: the figures roll, the rows fade and slide instead of jumping
-        withAnimation(.smooth(duration: 0.25)) {
+        // another day on the timeline is swapped in whole: animating its rows in makes the cards flash
+        withAnimation(askedDay == loadedDay ? .smooth(duration: 0.25) : nil) {
             isLoading = false
             if case .ok(let value, _) = totals { self.totals = value } else { self.totals = nil }
             if case .ok(let me, _)? = profile { totalsCurrency = me.baseCurrency }
