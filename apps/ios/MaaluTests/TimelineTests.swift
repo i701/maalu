@@ -15,10 +15,10 @@ struct TimelineTests {
         """#.utf8))
     }
 
-    @Test func aDayReadsEarliestFirstWithTheUntimedLast() throws {
+    @Test func aDayReadsLatestFirstWithTheUntimedLast() throws {
         // the order the API sends: newest first
         let sent = [try transaction(id: "late", time: "18:30:00"), try transaction(id: "none", time: nil), try transaction(id: "early", time: "08:05:00")]
-        #expect(TimelineDay.ordered(sent).map(\.id) == ["early", "late", "none"])
+        #expect(TimelineDay.ordered(sent).map(\.id) == ["late", "early", "none"])
     }
 
     @Test func theRulerRunsHourByHourAroundTheTimedOnes() throws {
@@ -27,13 +27,13 @@ struct TimelineTests {
             try transaction(id: "second", time: "09:45:00"), try transaction(id: "first", time: "09:05:00"),
         ]
         let ruler = TimelineHour.ruler(TimelineDay.ordered(sent))
-        #expect(ruler.map(\.hour) == [8, 9, 10, 11, 12, 13])
-        #expect(ruler.map { $0.transactions.map(\.id) } == [[], ["first", "second"], [], [], ["noon"], []])
+        #expect(ruler.map(\.hour) == [13, 12, 11, 10, 9, 8])
+        #expect(ruler.map { $0.transactions.map(\.id) } == [[], ["noon"], [], [], ["second", "first"], []])
     }
 
     @Test func theRulerStaysInsideTheDayAndNeedsATime() throws {
         let edges = [try transaction(id: "a", time: "00:10:00"), try transaction(id: "b", time: "23:50:00")]
-        #expect(TimelineHour.ruler(edges).map(\.hour) == Array(0...23))
+        #expect(TimelineHour.ruler(edges).map(\.hour) == Array((0...23).reversed()))
         #expect(TimelineHour.ruler([try transaction(id: "none", time: nil)]).isEmpty)
     }
 

@@ -12,8 +12,8 @@ struct TimelineDay: Identifiable {
         return (-365...60).compactMap { calendar.date(byAdding: .day, value: $0, to: start).map(TimelineDay.init) }
     }
 
-    /// Earliest first; those without a time go last, in the order they were entered (the API sends newest first).
+    /// Night to morning; those without a time go last. Ties keep the API's order, newest first.
     static func ordered(_ transactions: [Transaction]) -> [Transaction] {
-        transactions.reversed().sorted { ($0.transactionTime ?? "~") < ($1.transactionTime ?? "~") }
+        transactions.sorted { ($0.transactionTime ?? "") > ($1.transactionTime ?? "") }
     }
 }
