@@ -1,18 +1,8 @@
 {
   "images": [
     {
-      "filename": "bill-2-light.svg",
+      "filename": "bill-2.svg",
       "idiom": "universal"
-    },
-    {
-      "filename": "bill-2-dark.svg",
-      "idiom": "universal",
-      "appearances": [
-        {
-          "appearance": "luminosity",
-          "value": "dark"
-        }
-      ]
     }
   ],
   "info": {
@@ -21,6 +11,6 @@
   },
   "properties": {
     "preserves-vector-representation": true,
-    "template-rendering-intent": "original"
+    "template-rendering-intent": "template"
   }
 }

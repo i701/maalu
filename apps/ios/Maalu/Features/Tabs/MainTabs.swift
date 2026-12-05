@@ -10,27 +10,27 @@ struct MainTabs: View {
             Tab(value: MainTab.dashboard) {
                 DashboardView().tint(.brand)
             } label: {
-                Label("Dashboard", image: selection == .dashboard ? "TabDashboardSelected" : "TabDashboard").labelStyle(.iconOnly)
+                Label("Dashboard", image: "TabDashboard").labelStyle(.iconOnly)
             }
             Tab(value: MainTab.transactions) {
                 TransactionsView().tint(.brand)
             } label: {
-                Label("Transactions", image: selection == .transactions ? "TabTransactionsSelected" : "TabTransactions").labelStyle(.iconOnly)
+                Label("Transactions", image: "TabTransactions").labelStyle(.iconOnly)
             }
             Tab(value: MainTab.accounts) {
                 AccountsView().tint(.brand)
             } label: {
-                Label("Accounts", image: selection == .accounts ? "TabAccountsSelected" : "TabAccounts").labelStyle(.iconOnly)
+                Label("Accounts", image: "TabAccounts").labelStyle(.iconOnly)
             }
             Tab(value: MainTab.budget) {
                 BudgetView().tint(.brand)
             } label: {
-                Label("Budget", image: selection == .budget ? "TabBudgetSelected" : "TabBudget").labelStyle(.iconOnly)
+                Label("Budget", image: "TabBudget").labelStyle(.iconOnly)
             }
             Tab(value: MainTab.more) {
                 MoreView().tint(.brand)
             } label: {
-                Label("More", image: selection == .more ? "TabMoreSelected" : "TabMore").labelStyle(.iconOnly)
+                Label("More", image: "TabMore").labelStyle(.iconOnly)
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)

@@ -1,18 +1,8 @@
 {
   "images": [
     {
-      "filename": "menu-dots-square-light.svg",
+      "filename": "menu-dots-square.svg",
       "idiom": "universal"
-    },
-    {
-      "filename": "menu-dots-square-dark.svg",
-      "idiom": "universal",
-      "appearances": [
-        {
-          "appearance": "luminosity",
-          "value": "dark"
-        }
-      ]
     }
   ],
   "info": {
@@ -21,6 +11,6 @@
   },
   "properties": {
     "preserves-vector-representation": true,
-    "template-rendering-intent": "original"
+    "template-rendering-intent": "template"
   }
 }

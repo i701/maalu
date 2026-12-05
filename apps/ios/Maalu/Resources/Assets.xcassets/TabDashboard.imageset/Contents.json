@@ -1,18 +1,8 @@
 {
   "images": [
     {
-      "filename": "home-smile-angle-light.svg",
+      "filename": "home-smile-angle.svg",
       "idiom": "universal"
-    },
-    {
-      "filename": "home-smile-angle-dark.svg",
-      "idiom": "universal",
-      "appearances": [
-        {
-          "appearance": "luminosity",
-          "value": "dark"
-        }
-      ]
     }
   ],
   "info": {
@@ -21,6 +11,6 @@
   },
   "properties": {
     "preserves-vector-representation": true,
-    "template-rendering-intent": "original"
+    "template-rendering-intent": "template"
   }
 }
