@@ -364,7 +364,8 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
             else scope.launch { snackbar.showSnackbar("Pick at most $MAX_RANGE_DAYS days") }
         },
     )
-    if (moreOpen) androidx.compose.material3.ModalBottomSheet(onDismissRequest = { moreOpen = false }) {
+    // the page's own tone, so the white (in dark, green-charcoal) tiles stand off the drawer
+    if (moreOpen) androidx.compose.material3.ModalBottomSheet(onDismissRequest = { moreOpen = false }, containerColor = MaterialTheme.colorScheme.surface) {
         Column {
             Row(Modifier.padding(start = 20.dp, end = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("More", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
