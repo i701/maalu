@@ -6,44 +6,30 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.dp
-import app.maalu.R
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asImageBitmap
+
+/** Fine grey noise, made once and tiled: the redesign's grain. */
+private val Grain: ShaderBrush by lazy {
+    val side = 128
+    val random = java.util.Random(7)
+    val pixels = IntArray(side * side) { val v = random.nextInt(256); android.graphics.Color.rgb(v, v, v) }
+    val bitmap = android.graphics.Bitmap.createBitmap(pixels, side, side, android.graphics.Bitmap.Config.ARGB_8888)
+    ShaderBrush(ImageShader(bitmap.asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
+}
 
 /**
- * The iOS app's backdrop (the same two images): a grainy sky blue, or midnight blue in dark mode, at the top of the page and
- * fading into the page's colour. [dark] is the theme in use, which can differ from the phone's.
+ * The page behind every screen: a fine grain over the solid, neutral page colour. Green belongs to the cards in the redesign and
+ * never reaches the page, not even as a glow. [dark] is the theme in use, which can differ from the phone's.
  */
 @Composable
 fun HeaderWash(dark: Boolean) {
-    Image(
-        painterResource(if (dark) R.drawable.header_midnight else R.drawable.header_sky),
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        alignment = Alignment.TopCenter,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(560.dp)
-            // mirrored in light mode so the dark side sits on the right, away from the titles; offscreen for the fade's blend
-            .graphicsLayer { scaleX = if (dark) 1f else -1f; compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                drawRect(Brush.verticalGradient(0f to Color.Black, 0.4f to Color.Black.copy(alpha = 0.55f), 1f to Color.Transparent), blendMode = BlendMode.DstIn)
-            },
-    )
+    Box(Modifier.fillMaxSize().drawBehind { drawRect(Grain, alpha = if (dark) 0.04f else 0.03f) })
 }
 
 /** A full-screen page of its own (a form's window) on the same backdrop as the app's pages. Its Scaffold's container is transparent. */

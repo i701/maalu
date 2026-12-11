@@ -180,7 +180,7 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 
 | Feature | Web | Android | iOS |
 |---|:---:|:---:|:---:|
-| **Header backdrop**<br>A grainy sky blue (midnight blue in dark mode) at the top of the app's pages, fading into the page. | ➖ n/a | ✅ done | ✅ done |
+| **Page backdrop**<br>A fine grain over the app's solid, neutral page colour; green stays on the cards and never tints the page. | ➖ n/a | ✅ done | ✅ done |
 | **Theme**<br>Follow the system's light or dark appearance, or pick one. | ✅ done | ✅ done | ➖ n/a |
 | **Settings**<br>Account details, numbers display, templates switch, default account and the notification and security cards. | ✅ done | ✅ done | ✅ done |
 | **Short numbers**<br>Show large amounts as 1.23K with the exact amount a tap away. | ✅ done | ✅ done | ✅ done |
@@ -191,7 +191,8 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 | **Health check**<br>An unauthenticated endpoint for monitoring. | ✅ done | ✅ done | ➖ n/a |
 | **Siri**<br>Ask Siri in your own words to add an expense, or what is available to spend, was spent (in all or on a category), and how the budget and savings goals stand. | ➖ n/a | ➖ n/a | 🗓 planned |
 
-- **Header backdrop** (Web): The web opens every page with a plain header; its gradient banners were removed.
+- **Page backdrop** (Web): The web opens every page with a plain header; its gradient banners were removed.
+- **Page backdrop** (iOS): Still the grainy sky blue (midnight blue in dark mode) of the old look; the redesign's plain neutral page is to follow.
 - **Theme** (iOS): Deliberately follows the device's light or dark appearance; no switcher.
 - **Install the app** (Android): This is the app.
 - **Install the app** (iOS): This is the app.

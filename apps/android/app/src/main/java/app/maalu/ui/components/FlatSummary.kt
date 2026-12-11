@@ -1,6 +1,5 @@
 package app.maalu.ui.components
 
-import app.maalu.ui.theme.DeepBlue
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
@@ -49,8 +48,8 @@ import kotlin.math.roundToInt
 
 // The summaries drawn flat on the page, as on iOS: no card, only text and drawing in the summary's own hue.
 
-/** The summaries' hue: the app's blue. */
-val SummaryBlue = DeepBlue
+/** The summaries' hue: the accent's hue deepened, which [summaryInk] lightens in dark mode and deepens to a readable olive in light. */
+val SummaryHue = Color(0xFFA6B22A)
 private const val Faint = 0.28f
 
 /** [hue] deepened for light mode and lightened for dark, so text in it reads on the page. */

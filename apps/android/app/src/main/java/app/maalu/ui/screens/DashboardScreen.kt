@@ -16,7 +16,7 @@ import androidx.compose.foundation.lazy.items
 import java.math.BigDecimal
 import app.maalu.ui.components.SummaryPill
 import app.maalu.ui.components.SummaryDonut
-import app.maalu.ui.components.SummaryBlue
+import app.maalu.ui.components.SummaryHue
 import app.maalu.ui.components.MiniBar
 import app.maalu.ui.components.FlatSummary
 import app.maalu.ui.components.DonutPart
@@ -304,7 +304,7 @@ fun DashboardScreen(api: Api, month: String, range: Span? = null, onOpenPlan: ()
 private fun AvailableSummary(a: AvailableToSpend, onOpenPlan: () -> Unit) {
     val short = a.available.startsWith("-")
     var open by rememberSaveable { mutableStateOf(false) }
-    FlatSummary(if (short) MaterialTheme.colorScheme.error else SummaryBlue) {
+    FlatSummary(if (short) MaterialTheme.colorScheme.error else SummaryHue) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (short) "Short by" else "Available to spend", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
             SummaryPill("until ${shortDate(a.periodEnd)}")
@@ -365,7 +365,7 @@ private fun KeptSummary(now: Totals, before: Totals, months: List<MonthlyPoint>,
     val saved = kept(now.income, now.expense)
     val income = now.income.toBigDecimalOrNull() ?: BigDecimal.ZERO
     val spent = now.expense.toBigDecimalOrNull() ?: BigDecimal.ZERO
-    FlatSummary(SummaryBlue) {
+    FlatSummary(SummaryHue) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Kept", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
             spendingChangeText(now.expense, before.expense, against)?.let { SummaryPill(it) }

@@ -2387,8 +2387,8 @@
     {
       "id": "app-backdrop",
       "area": "settings",
-      "name": "Header backdrop",
-      "summary": "A grainy sky blue (midnight blue in dark mode) at the top of the app's pages, fading into the page.",
+      "name": "Page backdrop",
+      "summary": "A fine grain over the app's solid, neutral page colour; green stays on the cards and never tints the page.",
       "web": {
         "status": "na",
         "note": "The web opens every page with a plain header; its gradient banners were removed."
@@ -2402,6 +2402,7 @@
       },
       "ios": {
         "status": "done",
+        "note": "Still the grainy sky blue (midnight blue in dark mode) of the old look; the redesign's plain neutral page is to follow.",
         "evidence": [
           "apps/ios/Maalu/Shared/Design/GradientHeader.swift"
         ]

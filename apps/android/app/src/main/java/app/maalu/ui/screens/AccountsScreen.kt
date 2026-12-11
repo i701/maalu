@@ -10,7 +10,7 @@ import app.maalu.ui.theme.incomeInk
 import app.maalu.ui.components.elevation
 import java.math.BigDecimal
 import app.maalu.ui.components.SummaryDonut
-import app.maalu.ui.components.SummaryBlue
+import app.maalu.ui.components.SummaryHue
 import app.maalu.ui.components.MiniBar
 import app.maalu.ui.components.FlatSummary
 import app.maalu.ui.components.DonutPart
@@ -236,7 +236,7 @@ fun AccountsScreen(api: Api, onOpen: (Account) -> Unit) {
 private fun NetWorthSummary(s: AccountSummary, accounts: List<Account>) {
     val assets = (s.assets.toBigDecimalOrNull() ?: BigDecimal.ZERO).abs()
     val liabilities = (s.liabilities.toBigDecimalOrNull() ?: BigDecimal.ZERO).abs()
-    FlatSummary(SummaryBlue) {
+    FlatSummary(SummaryHue) {
         Text("Net worth", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
         MoneyText(s.total, s.currency, style = MaterialTheme.typography.displaySmall)
         shareOf(liabilities, assets + liabilities)?.let { owed ->

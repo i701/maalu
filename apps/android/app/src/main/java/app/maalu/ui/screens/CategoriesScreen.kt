@@ -108,7 +108,7 @@ import app.maalu.data.limitFor
 import app.maalu.data.spendByCategory
 import app.maalu.data.totalSpent
 import app.maalu.ui.components.SummaryPill
-import app.maalu.ui.components.SummaryBlue
+import app.maalu.ui.components.SummaryHue
 import app.maalu.ui.components.summaryInk
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
@@ -177,9 +177,9 @@ fun CategoriesScreen(api: Api, month: String, onOpenTransactions: (TxFilters) ->
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             SearchPill(query, { query = it.take(100) }, Modifier.padding(horizontal = 16.dp, vertical = 6.dp), placeholder = "Search categories")
-            // the blue of the Dashboard's pills: a grey tint looks muddy over the sky
-            val blue = summaryInk(SummaryBlue)
-            CompositionLocalProvider(LocalContentColor provides blue) {
+            // the hue of the Dashboard's summaries, so the page reads as one
+            val ink = summaryInk(SummaryHue)
+            CompositionLocalProvider(LocalContentColor provides ink) {
                 // sort them all at once; says how many are still unsorted
                 if (all.any { !it.isSalary }) SecondaryButton(onClick = { sorting = true }, modifier = Modifier.padding(horizontal = 16.dp)) {
                     Text(sortKindsButtonLabel(unsortedCount(all)))

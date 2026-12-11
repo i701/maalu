@@ -51,7 +51,7 @@ import app.maalu.data.isAmount
 import app.maalu.data.kept
 import app.maalu.data.rangeLabel
 import app.maalu.ui.components.MoneyText
-import app.maalu.ui.components.SummaryBlue
+import app.maalu.ui.components.SummaryHue
 import app.maalu.ui.components.searchCardColor
 import app.maalu.ui.theme.ChartColors
 
@@ -103,7 +103,7 @@ fun TransactionSearchCard(
                 if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }, Modifier.size(32.dp)) { Icon(Icons.Outlined.Clear, "Clear search", Modifier.size(18.dp)) }
                 val count = filters.detailCount()
                 IconButton(onClick = { focus.clearFocus(); onOpenFilters() }) {
-                    Icon(Icons.Outlined.Tune, if (count > 0) "Filters, $count on" else "Filters", tint = if (count > 0) SummaryBlue else quiet)
+                    Icon(Icons.Outlined.Tune, if (count > 0) "Filters, $count on" else "Filters", tint = if (count > 0) SummaryHue else quiet)
                 }
             }
             ActiveFilters(filters, onChange = onFilters)
