@@ -25,8 +25,6 @@ import app.maalu.data.shareOf
 import app.maalu.data.netRows
 import app.maalu.data.monthShort
 import app.maalu.data.dashboardSections
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.foundation.lazy.itemsIndexed
 import app.maalu.data.CategoryMonths
 import kotlinx.coroutines.launch
 import app.maalu.data.orderSections
@@ -50,7 +48,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -95,6 +92,8 @@ import app.maalu.data.AvailableToSpend
 import app.maalu.data.CategoryTotal
 import app.maalu.data.CategoryTotals
 import app.maalu.data.Totals
+import app.maalu.data.dueWords
+import app.maalu.data.spentWords
 import app.maalu.data.Budget
 import app.maalu.data.Goal
 import app.maalu.data.Monthly
@@ -113,7 +112,7 @@ import kotlinx.coroutines.coroutineScope
 import java.time.LocalDate
 
 /** The figures for the dates shown. */
-private data class Figures(
+internal data class Figures(
     val totals: Totals,
     val before: Totals,
     val categories: List<CategoryTotal>,
@@ -121,7 +120,7 @@ private data class Figures(
     val against: String,
 )
 
-private data class DashboardData(
+internal data class DashboardData(
     /** Null when the budget period could not be had, so there are no dates to ask about. */
     val figures: Figures?,
     val available: AvailableToSpend?,
@@ -167,6 +166,12 @@ fun DashboardScreen(api: Api, month: String, range: Span? = null, greeting: Stri
     val layout by store.layout.collectAsState(initial = null)
     var arranging by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    // what a day picked on Available's day wheel holds: what was spent on it, or what is due on it; null when it could not be had
+    val dayNote: suspend (LocalDate) -> String? = { d ->
+        val day = mapOf("date_from" to "$d", "date_to" to "$d")
+        if (d > LocalDate.now()) (api.get<List<Transaction>>("transactions", day + ("planned" to "true")) as? ApiResult.Ok)?.data?.let(::dueWords)
+        else (api.get<Totals>("transactions/summary", day) as? ApiResult.Ok)?.data?.let { spentWords(it.expense.toBigDecimalOrNull() ?: BigDecimal.ZERO, it.currency) }
+    }
 
     val state by produceState<State>(State.Loading, month, range, attempt) {
         if (!refreshing) value = State.Loading
@@ -227,55 +232,54 @@ fun DashboardScreen(api: Api, month: String, range: Span? = null, greeting: Stri
                 onRefresh = { refreshing = true; attempt++ },
                 modifier = Modifier.fillMaxSize(),
             ) {
-                val listState = rememberLazyListState()
-                LazyColumn(
-                Modifier.fillMaxSize().fadingEdges(listState),
-                state = listState,
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                // the greeting, which the frame's top bar used to carry (the period's dates are in the stage's header)
-                if (greeting != null) item(key = "head") {
-                    Text(greeting, Modifier.padding(horizontal = 4.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-                }
+                // the parts follow the arranged order, so nothing is drawn until it is read
+                val (order, off) = layout ?: return@PullToRefreshBox
                 // available to spend is for the current budget period only, so it is hidden for other dates
                 val available = s.data.available?.takeIf { s.data.isCurrent }
-                val (order, off) = layout ?: return@LazyColumn
-                val defaults = dashboardSections(hasAvailable = available != null)
-                val figures = s.data.figures
-                // the cards about the chosen dates wait until those can be had
-                val onShow = orderSections(order, defaults).filter { it.id !in off && (figures != null || it !in DatedSections) }
-                if (s.data.partial) item(key = "partial") {
-                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Part of the dashboard couldn't load.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                        TextButton(onClick = { refreshing = true; attempt++ }, shapes = ButtonDefaults.shapes()) { Text("Try again") }
+                val sections = orderSections(order, dashboardSections(hasAvailable = available != null)).filter { it.id !in off }
+                HomeDeck(s.data, greeting, sections, onOpenPlan = onOpenPlan, onOpen = { picked = it }, onSeeAll = onOpenTransactions, onArrange = { arranging = true }, dayNote = dayNote) { covered ->
+                    // the deck's calm last page: only the cards with no part of their own
+                    val figures = s.data.figures
+                    val onShow = sections.filter { it !in covered && !it.isSummary && (figures != null || it !in DatedSections) }
+                    val listState = rememberLazyListState()
+                    LazyColumn(
+                        Modifier.fillMaxSize().fadingEdges(listState),
+                        state = listState,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 26.dp, end = 22.dp, top = 6.dp, bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        item(key = "end") {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("That's everything.", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+                                Text(
+                                    "Hold any part, or the dots beside it, to choose what Home shows and in what order.",
+                                    style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        if (s.data.partial) item(key = "partial") {
+                            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("Part of the dashboard couldn't load.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                                TextButton(onClick = { refreshing = true; attempt++ }, shapes = ButtonDefaults.shapes()) { Text("Try again") }
+                            }
+                        }
+                        items(onShow, key = { it.id }) { section ->
+                            when (section) {
+                                // the deck's parts say these, and net worth is on Accounts, as on iOS
+                                DashboardSection.Available, DashboardSection.Metrics, DashboardSection.Balance -> Unit
+                                DashboardSection.Spending -> figures?.let { SpendingCard(it.categories, it.totals.currency) }
+                                DashboardSection.Monthly -> figures?.let { CashFlowCard(s.data.monthly, it.totals.currency) }
+                                DashboardSection.Budget -> BudgetGoalsCard(s.data.budget, s.data.goals)
+                                DashboardSection.SpendingTrend -> s.data.categoryMonths?.let { SpendingTrendCard(it, s.data.monthly) }
+                                DashboardSection.NeedsWants -> figures?.let { NeedsWantsCard(kindShares(it.categories), it.totals.currency, incomeRule(it.categories)) }
+                                DashboardSection.MoneyFlow -> figures?.let { MoneyFlowCard(it.categories, it.totals.currency) }
+                                DashboardSection.Credit -> CreditUsageCard(s.data.accounts)
+                                DashboardSection.Upcoming -> TransactionsCard("Coming up", s.data.upcoming, "Nothing planned.", onOpen = { picked = it })
+                                DashboardSection.Latest -> TransactionsCard("Latest transactions", s.data.latest, "No transactions yet.", onOpen = { picked = it }, onSeeAll = onOpenTransactions)
+                            }
+                        }
                     }
                 }
-                itemsIndexed(onShow, key = { _, it -> it.id }) { i, section ->
-                    // neighbouring summaries share the page, parted by a hairline
-                    if (section.isSummary && onShow.getOrNull(i - 1)?.isSummary == true) HorizontalDivider(Modifier.padding(bottom = 12.dp))
-                    when (section) {
-                        DashboardSection.Available -> available?.let { AvailableSummary(it, onOpenPlan) }
-                        DashboardSection.Metrics -> figures?.let { KeptSummary(it.totals, it.before, s.data.monthly, it.against) }
-                        DashboardSection.Spending -> figures?.let { SpendingCard(it.categories, it.totals.currency) }
-                        // net worth is on Accounts, as on iOS; the id stays because a saved order may have it
-                        DashboardSection.Balance -> Unit
-                        DashboardSection.Monthly -> figures?.let { CashFlowCard(s.data.monthly, it.totals.currency) }
-                        DashboardSection.Budget -> BudgetGoalsCard(s.data.budget, s.data.goals)
-                        DashboardSection.SpendingTrend -> s.data.categoryMonths?.let { SpendingTrendCard(it, s.data.monthly) }
-                        DashboardSection.NeedsWants -> figures?.let { NeedsWantsCard(kindShares(it.categories), it.totals.currency, incomeRule(it.categories)) }
-                        DashboardSection.MoneyFlow -> figures?.let { MoneyFlowCard(it.categories, it.totals.currency) }
-                        DashboardSection.Credit -> CreditUsageCard(s.data.accounts)
-                        DashboardSection.Upcoming -> TransactionsCard("Coming up", s.data.upcoming, "Nothing planned.", onOpen = { picked = it })
-                        DashboardSection.Latest -> TransactionsCard("Latest transactions", s.data.latest, "No transactions yet.", onOpen = { picked = it }, onSeeAll = onOpenTransactions)
-                    }
-                }
-                item(key = "arrange") {
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        TextButton(onClick = { arranging = true }, shapes = ButtonDefaults.shapes()) { Text("Arrange the dashboard") }
-                    }
-                }
-            }
                 if (arranging) {
                     val available = s.data.available?.takeIf { s.data.isCurrent }
                     val defaults = dashboardSections(hasAvailable = available != null)
@@ -304,30 +308,10 @@ fun DashboardScreen(api: Api, month: String, range: Span? = null, greeting: Stri
     }
 }
 
-@Composable
-private fun AvailableSummary(a: AvailableToSpend, onOpenPlan: () -> Unit) {
-    val short = a.available.startsWith("-")
-    // the stage behind turns to fire while the money is short
-    val report = app.maalu.ui.components.LocalStageShort.current
-    androidx.compose.runtime.LaunchedEffect(short) { report(short) }
-    var open by rememberSaveable { mutableStateOf(false) }
-    FlatSummary(if (short) MaterialTheme.colorScheme.error else SummaryHue) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (short) "Short by" else "Available to spend", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
-            SummaryPill("until ${shortDate(a.periodEnd)}")
-        }
-        MoneyText(a.available.removePrefix("-"), a.currency, style = MaterialTheme.typography.displaySmall)
-        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SummaryPill(if (open) "Hide the working" else "Show the working", Modifier.semantics { stateDescription = if (open) "Expanded" else "Collapsed" }) { open = !open }
-            SummaryPill("Month plan", onClick = onOpenPlan)
-        }
-        Disclosure(open) { Working(a) }
-    }
-}
 
 /** Every figure behind the number: what each account holds, each bill, card payment and goal. */
 @Composable
-private fun Working(a: AvailableToSpend) {
+internal fun Working(a: AvailableToSpend) {
     @Composable
     fun line(label: String, amount: String, note: String? = null, bad: Boolean = false) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
@@ -367,29 +351,6 @@ private fun Working(a: AvailableToSpend) {
 }
 
 /** What was kept, how spending moved, and the income split into kept and spent with the last six months' bars. */
-@Composable
-private fun KeptSummary(now: Totals, before: Totals, months: List<MonthlyPoint>, against: String) {
-    val saved = kept(now.income, now.expense)
-    val income = now.income.toBigDecimalOrNull() ?: BigDecimal.ZERO
-    val spent = now.expense.toBigDecimalOrNull() ?: BigDecimal.ZERO
-    FlatSummary(SummaryHue) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Kept", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
-            spendingChangeText(now.expense, before.expense, against)?.let { SummaryPill(it) }
-        }
-        MoneyText(saved, now.currency, style = MaterialTheme.typography.headlineMedium)
-        // with no income there is nothing to divide
-        shareOf(spent, income)?.let { share ->
-            Text("of ${formatMoney(now.income, now.currency)} income", style = MaterialTheme.typography.bodySmall)
-            val rows = netRows(months.takeLast(6))
-            SummaryDonut(
-                DonutPart("Kept", 1f - share, formatMoney((income - spent).max(BigDecimal.ZERO).toPlainString(), now.currency)),
-                DonutPart("Spent", share, formatMoney(now.expense, now.currency)),
-                rows.mapIndexed { i, r -> MiniBar(monthShort(r.month).take(1), r.kept.toFloat(), i == rows.lastIndex) },
-            )
-        }
-    }
-}
 /** Ranked bars: the six biggest categories and the rest as Other. */
 @Composable
 private fun SpendingCard(categories: List<CategoryTotal>, currency: String) {

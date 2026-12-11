@@ -1,5 +1,8 @@
 package app.maalu.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.outlined.Notifications
@@ -90,35 +93,24 @@ import app.maalu.ui.theme.Olive
 /** The stage's own corners; the page around it stays neutral. */
 private val StageShape = RoundedCornerShape(40.dp)
 
-/** What a stage's lights say: the money's mood on Home, a calmer light on the other sections. */
-enum class StageMood { Home, Short, Activity, Budget, Quiet }
-
-/** Three soft lights rising from the bottom of a stage (centre, left, right) over its [base]. */
-data class StageGlow(val centre: Color, val left: Color, val right: Color, val base: Color)
-
-/**
- * The lights for [mood], all from the accent's one family so the theme holds together: brightest when Home is on track, dimmed to
- * olive when it is short, a spark on Transactions, half strength on Budget, faint elsewhere; paler on a white stage.
- */
-fun stageGlow(mood: StageMood, dark: Boolean): StageGlow = if (dark) when (mood) {
-    StageMood.Home -> StageGlow(Lime.copy(alpha = 0.78f), Olive, Color(0xCC9DAA12), StageInk)
-    StageMood.Short -> StageGlow(Olive.copy(alpha = 0.9f), Color(0xFF3A4200), Lime.copy(alpha = 0.22f), StageInk)
-    StageMood.Activity -> StageGlow(Olive.copy(alpha = 0.45f), Color(0xFF1A1C12), Lime.copy(alpha = 0.35f), StageInk)
-    StageMood.Budget -> StageGlow(Lime.copy(alpha = 0.5f), Olive.copy(alpha = 0.8f), Color(0x669DAA12), StageInk)
-    StageMood.Quiet -> StageGlow(Olive.copy(alpha = 0.35f), Color(0xFF1A1C12), Olive.copy(alpha = 0.25f), StageInk)
-} else when (mood) {
-    StageMood.Home -> StageGlow(Lime, Color(0xFFF6FFA8), Color(0xFFE2EE5C), Color.White)
-    StageMood.Short -> StageGlow(Color(0xFFE6EDB0), Color(0xFFF2F5DA), Lime.copy(alpha = 0.4f), Color.White)
-    StageMood.Activity -> StageGlow(Lime.copy(alpha = 0.35f), Color(0xFFF7F9EC), Lime.copy(alpha = 0.55f), Color.White)
-    StageMood.Budget -> StageGlow(Lime.copy(alpha = 0.7f), Color(0xFFF1F7C4), Color(0xB3E2EE5C), Color.White)
-    StageMood.Quiet -> StageGlow(Lime.copy(alpha = 0.25f), Color(0xFFF7F8F2), Lime.copy(alpha = 0.2f), Color.White)
+/** A gradient family from the palette: one hue and its shades, pale to night (the "00 · Design system" board). */
+enum class GlowFamily(val pale: Color, val main: Color, val deep: Color, val dim: Color, val night: Color) {
+    Lime(Color(0xFFF4FDB8), Color(0xFFEDFE56), Color(0xFF9DAA12), Color(0xFF5A6400), Color(0xFF1A1D08)),
+    Amber(Color(0xFFFFE6B0), Color(0xFFFFC65C), Color(0xFFF0A23B), Color(0xFF8A5600), Color(0xFF2A1A04)),
+    Coral(Color(0xFFFFD9CC), Color(0xFFFF7A66), Color(0xFFE0533E), Color(0xFFB4402F), Color(0xFF2A0D08)),
 }
 
-/** The dark stage's own ground, a step off the page's near-black. */
-private val StageInk = Color(0xFF0E0F0C)
+/** How a gradient fills the stage: rising from the bottom, filling most of it (the top third stays clear), or a low quiet light. */
+enum class GlowShape { Rising, Full, Quiet }
 
-/** How a screen on the stage tells it Home's money is short, so the lights can dim. A no-op off the stage. */
-val LocalStageShort = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
+/** A stage gradient: one family and its shades, never two families together, in one shape. */
+data class Glow(val family: GlowFamily, val shape: GlowShape)
+
+/** The dark stage's own ground, a clear step up from the page's near-black so the two read apart. */
+private val StageInk = Color(0xFF121410)
+
+/** How Home tells the stage which gradient the part on screen wants (null: the section's own). A no-op off the stage. */
+val LocalStageGlow = staticCompositionLocalOf<(Glow?) -> Unit> { {} }
 
 /** The page's own thing for the bar's "+" to offer first, and how to open its form. */
 class PageAdd(val label: String, val note: String, val open: () -> Unit)
@@ -153,46 +145,89 @@ fun StageAdd(label: String, open: () -> Unit) {
 val LocalOnStage = staticCompositionLocalOf { false }
 
 /**
- * The rounded container a section is shown in: its lights, then a fine grain, under [content]. The lights cross-fade when the mood
- * changes. In light mode a hairline ring and a layered shadow set it apart from the grey page.
+ * The rounded container a section is shown in: its gradient, then a fine grain, under [content]. A new gradient cross-fades in.
+ * In light mode a hairline ring and a layered shadow set it apart from the grey page.
  */
 @Composable
-fun Stage(glow: StageGlow, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
-    val spec = MaterialTheme.motionScheme.slowEffectsSpec<Color>()
-    val centre by animateColorAsState(glow.centre, spec, label = "stage centre")
-    val left by animateColorAsState(glow.left, spec, label = "stage left")
-    val right by animateColorAsState(glow.right, spec, label = "stage right")
-    val base by animateColorAsState(glow.base, spec, label = "stage base")
+fun Stage(glow: Glow, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     Box(
         modifier
-            .then(if (dark) Modifier else Modifier.elevation(3, StageShape))
+            // set apart from the page: a hairline in dark mode, a ring and a layered shadow in light
+            .then(if (dark) Modifier.border(1.dp, Color.White.copy(alpha = 0.06f), StageShape) else Modifier.elevation(3, StageShape))
             .clip(StageShape)
-            .drawBehind {
-                drawRect(base)
-                light(centre, Offset(size.width * 0.5f, size.height * 1.04f), size.width * 1.15f)
-                light(left, Offset(size.width * 0.1f, size.height * 0.98f), size.width * 0.75f)
-                light(right, Offset(size.width * 0.92f, size.height * 1.02f), size.width * 0.68f)
-                // the grain is only a texture: the blurred light should carry the look
-                drawRect(Grain, alpha = if (dark) 0.025f else 0.015f)
-            },
+            .background(if (dark) StageInk else Color.White),
     ) {
+        Crossfade(glow, Modifier.matchParentSize(), animationSpec = MaterialTheme.motionScheme.slowEffectsSpec(), label = "stage glow") { g ->
+            Box(Modifier.fillMaxSize().drawBehind { drawGlow(g, dark) })
+        }
+        // the grain is only a texture: the gradient should carry the look
+        Box(Modifier.matchParentSize().drawBehind { drawRect(Grain, alpha = if (dark) 0.025f else 0.015f) })
         // a top inset to match the content's 16dp sides, so the first rounded thing on a page sits evenly inside the stage's curve
         Box(Modifier.fillMaxSize().padding(top = 10.dp)) { CompositionLocalProvider(LocalOnStage provides true) { content() } }
     }
 }
 
-/** One soft light: full at [centre], easing out the way a deep blur does, gone at [radius]. */
-private fun DrawScope.light(color: Color, centre: Offset, radius: Float) = drawRect(
-    Brush.radialGradient(
-        0f to color,
-        0.35f to color.copy(alpha = color.alpha * 0.62f),
-        0.7f to color.copy(alpha = color.alpha * 0.18f),
-        1f to color.copy(alpha = 0f),
-        center = centre,
-        radius = radius,
-    ),
-)
+/**
+ * The design system's recipes, drawn from the back: in dark the gradient climbs from night through the family's deep and main shades to
+ * its pale core, like light rising under the content; in light it runs the other way, from the deep shade at the bottom through main and
+ * pale to white, so it keeps a dark-to-light range on a white stage. Every shade fades out into a clear copy of itself, never into clear
+ * black, which would darken it on the way and draw a rim; and the light spreads wider than the stage, so it reads as a wash, not a dome.
+ */
+// the wide light under each recipe reaches about twice the stage's width: on a tall stage anything narrower is near round in pixels
+// and reads as a dome, where this keeps the fade's height and spreads it evenly across
+private fun DrawScope.drawGlow(g: Glow, dark: Boolean) {
+    val f = g.family
+    when (g.shape) {
+        GlowShape.Rising -> if (dark) {
+            drawRect(Brush.verticalGradient(0.35f to f.night.copy(alpha = 0f), 1f to f.night))
+            ellipse(0.12f, 1.04f, 0.40f, 0.34f, 0f to f.main.copy(alpha = 0.5f), 0.5f to f.main.copy(alpha = 0.16f), 1f to f.main.copy(alpha = 0f))
+            ellipse(0.88f, 1.04f, 0.40f, 0.34f, 0f to f.main.copy(alpha = 0.5f), 0.5f to f.main.copy(alpha = 0.16f), 1f to f.main.copy(alpha = 0f))
+            ellipse(
+                0.5f, 1.14f, 2.0f, 0.58f,
+                0f to f.pale, 0.14f to f.main, 0.32f to f.deep, 0.5f to f.dim.copy(alpha = 0.8f), 0.7f to f.dim.copy(alpha = 0.32f), 1f to f.dim.copy(alpha = 0f),
+            )
+        } else {
+            drawRect(Brush.verticalGradient(0.42f to f.pale.copy(alpha = 0f), 1f to f.pale))
+            ellipse(0.12f, 1.06f, 0.42f, 0.36f, 0f to f.main.copy(alpha = 0.7f), 0.55f to f.main.copy(alpha = 0.22f), 1f to f.main.copy(alpha = 0f))
+            ellipse(0.88f, 1.06f, 0.42f, 0.36f, 0f to f.main.copy(alpha = 0.7f), 0.55f to f.main.copy(alpha = 0.22f), 1f to f.main.copy(alpha = 0f))
+            ellipse(
+                0.5f, 1.16f, 2.1f, 0.62f,
+                0f to f.deep, 0.18f to f.main, 0.42f to f.pale, 0.7f to f.pale.copy(alpha = 0.4f), 1f to f.pale.copy(alpha = 0f),
+            )
+        }
+        GlowShape.Full -> if (dark) {
+            drawRect(f.night)
+            ellipse(0.5f, 1.12f, 2.0f, 0.6f, 0f to f.pale, 0.26f to f.main, 0.6f to f.main.copy(alpha = 0.35f), 1f to f.main.copy(alpha = 0f))
+            ellipse(0.76f, 0.80f, 0.55f, 0.38f, 0f to f.main.copy(alpha = 0.75f), 0.5f to f.main.copy(alpha = 0.22f), 1f to f.main.copy(alpha = 0f))
+            ellipse(0.30f, 0.74f, 0.6f, 0.42f, 0f to f.deep, 0.55f to f.deep.copy(alpha = 0.28f), 1f to f.deep.copy(alpha = 0f))
+            drawRect(Brush.verticalGradient(0f to StageInk, 0.26f to StageInk, 0.6f to StageInk.copy(alpha = 0f)))
+        } else {
+            drawRect(Brush.verticalGradient(0.32f to f.pale.copy(alpha = 0f), 1f to f.pale))
+            ellipse(0.5f, 1.14f, 2.1f, 0.62f, 0f to f.deep, 0.22f to f.main, 0.5f to f.pale, 1f to f.pale.copy(alpha = 0f))
+            ellipse(0.76f, 0.82f, 0.52f, 0.36f, 0f to f.main.copy(alpha = 0.7f), 0.55f to f.main.copy(alpha = 0.2f), 1f to f.main.copy(alpha = 0f))
+            ellipse(0.30f, 0.78f, 0.58f, 0.4f, 0f to f.main.copy(alpha = 0.7f), 0.55f to f.main.copy(alpha = 0.2f), 1f to f.main.copy(alpha = 0f))
+        }
+        GlowShape.Quiet -> if (dark) {
+            drawRect(Brush.verticalGradient(0.5f to f.night.copy(alpha = 0f), 1f to f.night))
+            ellipse(0.5f, 1.16f, 1.9f, 0.44f, 0f to f.deep.copy(alpha = 0.75f), 0.45f to f.dim.copy(alpha = 0.4f), 1f to f.dim.copy(alpha = 0f))
+        } else {
+            ellipse(0.5f, 1.16f, 1.9f, 0.46f, 0f to f.main.copy(alpha = 0.7f), 0.45f to f.pale.copy(alpha = 0.55f), 1f to f.pale.copy(alpha = 0f))
+        }
+    }
+}
+
+/**
+ * A radial gradient stretched into an ellipse, centred at ([cx], [cy]) and reaching [rx] of the width and [ry] of the height, as CSS
+ * draws `radial-gradient(rx ry at cx cy, …)`: a circle of radius rx squashed to ry about its centre.
+ */
+private fun DrawScope.ellipse(cx: Float, cy: Float, rx: Float, ry: Float, vararg stops: Pair<Float, Color>) {
+    val centre = Offset(size.width * cx, size.height * cy)
+    val radius = size.width * rx
+    withTransform({ scale(1f, size.height * ry / radius, pivot = centre) }) {
+        drawCircle(Brush.radialGradient(*stops, center = centre, radius = radius), radius = radius, center = centre)
+    }
+}
 
 /**
  * The section names as a dial: the one at [at] sits in the middle, larger and in full ink, the others slide aside and fade out at the

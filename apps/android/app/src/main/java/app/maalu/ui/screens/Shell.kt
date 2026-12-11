@@ -20,12 +20,13 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.draw.alpha
 import kotlinx.coroutines.flow.drop
-import app.maalu.ui.components.LocalStageShort
+import app.maalu.ui.components.LocalStageGlow
+import app.maalu.ui.components.Glow
+import app.maalu.ui.components.GlowFamily
+import app.maalu.ui.components.GlowShape
 import app.maalu.ui.components.SectionDial
 import app.maalu.ui.components.Stage
 import app.maalu.ui.components.StageBar
-import app.maalu.ui.components.StageMood
-import app.maalu.ui.components.stageGlow
 import java.time.ZoneOffset
 import java.time.Instant
 import androidx.compose.material3.TextButton
@@ -161,8 +162,8 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
     // whether there is any account yet (null until known): without one, "+" suggests adding it first
     var hasAccounts by remember { mutableStateOf<Boolean?>(null) }
     var firstAccount by remember { mutableStateOf(false) }
-    // Home's money is short, which dims the stage's lights
-    var homeShort by remember { mutableStateOf(false) }
+    // the gradient Home's part on screen asks for (null until it says), in place of the section's own
+    var homeGlow by remember { mutableStateOf<Glow?>(null) }
     // the person's own: the short-numbers setting, and the name (changed in Settings) that the Dashboard greets them with
     var name by rememberSaveable { mutableStateOf<String?>(null) }
     androidx.compose.runtime.LaunchedEffect(route, selected, added) {
@@ -268,16 +269,16 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                 }
             },
         ) { padding ->
-            val mood = when {
-                !onTab || selected !in Sections -> StageMood.Quiet
-                selected == DASHBOARD -> if (homeShort) StageMood.Short else StageMood.Home
-                selected == TRANSACTIONS -> StageMood.Activity
-                selected == BUDGET -> StageMood.Budget
-                else -> StageMood.Quiet
+            // each section's gradient, from the design system's recipes: one family each
+            val glow = when {
+                !onTab || selected !in Sections -> Glow(GlowFamily.Lime, GlowShape.Quiet)
+                selected == DASHBOARD -> homeGlow ?: Glow(GlowFamily.Lime, GlowShape.Rising)
+                selected == BUDGET -> Glow(GlowFamily.Amber, GlowShape.Rising)
+                else -> Glow(GlowFamily.Lime, GlowShape.Quiet)
             }
-            androidx.compose.runtime.CompositionLocalProvider(LocalStageShort provides { homeShort = it }) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalStageGlow provides { homeGlow = it }) {
             Stage(
-                stageGlow(mood, dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f),
+                glow,
                 Modifier.fillMaxSize().padding(padding).padding(start = 10.dp, end = 10.dp, bottom = 4.dp),
             ) {
                 Column(Modifier.fillMaxSize()) {

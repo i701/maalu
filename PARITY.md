@@ -162,6 +162,7 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 | **Places map**<br>Where spending went, as circles on a map sized by spend. | ✅ done | ✅ done | ✅ done |
 | **Search places**<br>Narrow the Places list and map by a place's name. | ❌ missing | ✅ done | ✅ done |
 
+- **Dashboard summaries** (Android): An experiment: Home is a deck of full-stage parts (Available, Kept, Where it went, Budget, Goals, Six months, Spending by month, Needs and wants, Credit used, Coming up, Latest) in the arranged order, that fade into one another on a vertical swipe, each on its own gradient; a calm last page holds the cards with no part yet (Money flow). Holding a part or the dots beside them opens Arrange the dashboard. Available's day wheel picks a day of the period to show what was spent on it or is due on it. A part that sums up a fuller report opens it in a sheet (every limit and goal, twelve months of spending, the 50/30/20 split).
 - **Hide dashboard cards, kept on the server** (Web): Decided: which cards are hidden stays on each device (localStorage), per app, and is not kept on the server. The hiding itself is done: see "Hide dashboard cards".
 - **Hide dashboard cards, kept on the server** (Android): Decided: hidden cards stay on the device; see the web note.
 - **Hide dashboard cards, kept on the server** (iOS): Decided: hidden cards stay on the device; see the web note.
