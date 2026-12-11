@@ -154,7 +154,7 @@ private sealed interface State {
 /** Home: available to spend, the period's (or the chosen dates') income, spending and what was kept, and where it went. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DashboardScreen(api: Api, month: String, range: Span? = null, onOpenPlan: () -> Unit = {}, onOpenTransactions: () -> Unit = {}) {
+fun DashboardScreen(api: Api, month: String, range: Span? = null, greeting: String? = null, onOpenPlan: () -> Unit = {}, onOpenTransactions: () -> Unit = {}) {
     // the transaction whose sheet is open
     var picked by remember { mutableStateOf<Transaction?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
@@ -234,6 +234,10 @@ fun DashboardScreen(api: Api, month: String, range: Span? = null, onOpenPlan: ()
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                // the greeting, which the frame's top bar used to carry (the period's dates are in the stage's header)
+                if (greeting != null) item(key = "head") {
+                    Text(greeting, Modifier.padding(horizontal = 4.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+                }
                 // available to spend is for the current budget period only, so it is hidden for other dates
                 val available = s.data.available?.takeIf { s.data.isCurrent }
                 val (order, off) = layout ?: return@LazyColumn
@@ -303,6 +307,9 @@ fun DashboardScreen(api: Api, month: String, range: Span? = null, onOpenPlan: ()
 @Composable
 private fun AvailableSummary(a: AvailableToSpend, onOpenPlan: () -> Unit) {
     val short = a.available.startsWith("-")
+    // the stage behind turns to fire while the money is short
+    val report = app.maalu.ui.components.LocalStageShort.current
+    androidx.compose.runtime.LaunchedEffect(short) { report(short) }
     var open by rememberSaveable { mutableStateOf(false) }
     FlatSummary(if (short) MaterialTheme.colorScheme.error else SummaryHue) {
         Row(verticalAlignment = Alignment.CenterVertically) {

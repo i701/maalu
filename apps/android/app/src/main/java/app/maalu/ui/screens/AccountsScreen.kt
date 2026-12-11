@@ -2,6 +2,7 @@
 
 package app.maalu.ui.screens
 
+import app.maalu.ui.components.StageAdd
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -203,12 +204,8 @@ fun AccountsScreen(api: Api, onOpen: (Account) -> Unit) {
                 }
             }
         }
-        val expanded by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
-        ExtendedFloatingActionButton(
-            onClick = { adding = true }, expanded = expanded,
-            icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("Add account") },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-        )
+        // the bar's "+" offers it first while this page is showing
+        StageAdd("Account") { adding = true }
     }
 
     deletingArchived?.let { a ->

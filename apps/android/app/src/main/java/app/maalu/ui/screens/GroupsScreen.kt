@@ -2,6 +2,7 @@
 
 package app.maalu.ui.screens
 
+import app.maalu.ui.components.StageAdd
 import app.maalu.ui.components.SecondaryButton
 import app.maalu.ui.theme.incomeInk
 import app.maalu.ui.components.elevation
@@ -166,11 +167,8 @@ fun GroupsScreen(api: Api) {
                 }
             }
         }
-        ExtendedFloatingActionButton(
-            onClick = { creating = true },
-            icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("New group") },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-        )
+        // the bar's "+" offers it first while this page is showing
+        StageAdd("Group") { creating = true }
     }
 
     if (creating) NewGroupDialog(api, onClose = { creating = false }, onCreated = { msg -> creating = false; reload++; say(msg) })

@@ -2,6 +2,7 @@
 
 package app.maalu.ui.screens
 
+import app.maalu.ui.components.StageAdd
 import app.maalu.data.periodOf
 import app.maalu.data.label
 import app.maalu.data.Span
@@ -209,11 +210,8 @@ fun CategoriesScreen(api: Api, month: String, onOpenTransactions: (TxFilters) ->
                 }
             }
         }
-        val expanded by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
-        ExtendedFloatingActionButton(
-            onClick = { adding = true }, expanded = expanded, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("Add category") },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-        )
+        // the bar's "+" offers it first while this page is showing
+        StageAdd("Category") { adding = true }
     }
 
     selected?.let { c ->

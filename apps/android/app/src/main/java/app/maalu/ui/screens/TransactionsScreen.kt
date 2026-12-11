@@ -121,7 +121,7 @@ import kotlinx.coroutines.launch
 private const val PAGE = 30
 /**
  * The list: search and filters in a card at the top, the newest first grouped by day in quiet rows, more loading as you reach the end,
- * and a sheet with every detail of the one you tap. Read-only for now; adding and editing come later.
+ * and a sheet with every detail of the one you tap. New transactions come from the bar's "+".
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -131,7 +131,6 @@ fun TransactionsScreen(api: Api, initial: TxFilters? = null, onInitialUsed: () -
     var filters by rememberSaveable(stateSaver = FiltersSaver) { mutableStateOf(initial ?: TxFilters()) }
     LaunchedEffect(Unit) { onInitialUsed() }
     var showFilters by remember { mutableStateOf(false) }
-    var adding by remember { mutableStateOf(false) }
     val snackbar = LocalSnackbar.current
     var reload by remember { mutableIntStateOf(0) }
     var refreshing by remember { mutableStateOf(false) }
@@ -289,7 +288,6 @@ fun TransactionsScreen(api: Api, initial: TxFilters? = null, onInitialUsed: () -
             }
         }
     }
-    val expanded by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
     // the bar fades out as itself: while it leaves, `picked` is already empty, so the count is the last one
     var lastCount by remember { mutableIntStateOf(0) }
     LaunchedEffect(picked.size) { if (picked.isNotEmpty()) lastCount = picked.size }
@@ -316,24 +314,11 @@ fun TransactionsScreen(api: Api, initial: TxFilters? = null, onInitialUsed: () -
         },
         onClear = { picked = emptySet(); wide = false },
     ) }
-    if (picked.isEmpty()) ExtendedFloatingActionButton(
-        onClick = { adding = true },
-        expanded = expanded,
-        icon = { Icon(Icons.Outlined.Add, null) },
-        text = { Text("Add") },
-        modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-    )
     }
 
     selected?.let { t ->
         TransactionDetailHost(api, t, scope, onClose = { selected = null }, onChanged = { reload++ })
     }
-    if (adding) AddTransactionScreen(
-        api,
-        onClose = { adding = false },
-        onSaved = { adding = false; reload++; scope.launch { snackbar?.showSnackbar("Transaction added") } },
-        onAdded = { reload++ },
-    )
     if (editing) BulkEditSheet(
         api, picked.size, onClose = { editing = false },
         onApply = { change ->

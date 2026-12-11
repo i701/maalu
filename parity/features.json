@@ -1756,6 +1756,7 @@
         "evidence": [
           "apps/android/app/src/main/java/app/maalu/data/PeriodLogic.kt",
           "apps/android/app/src/main/java/app/maalu/ui/screens/Shell.kt",
+          "apps/android/app/src/main/java/app/maalu/ui/components/PeriodPill.kt",
           "apps/android/app/src/main/java/app/maalu/ui/screens/SettingsScreen.kt"
         ]
       },
@@ -1790,10 +1791,11 @@
       },
       "android": {
         "status": "done",
-        "note": "Greets in the Dashboard's title and sets or clears the name in Settings. The app has no sign-up (see Create the first account), so it is never asked there.",
+        "note": "Greets at the top of Home, under the period pill, and sets or clears the name in Settings. The app has no sign-up (see Create the first account), so it is never asked there.",
         "evidence": [
           "apps/android/app/src/main/java/app/maalu/ui/screens/SettingsScreen.kt",
-          "apps/android/app/src/main/java/app/maalu/ui/screens/Shell.kt"
+          "apps/android/app/src/main/java/app/maalu/ui/screens/Shell.kt",
+          "apps/android/app/src/main/java/app/maalu/ui/screens/DashboardScreen.kt"
         ]
       },
       "ios": {

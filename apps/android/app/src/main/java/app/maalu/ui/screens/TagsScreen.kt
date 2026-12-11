@@ -2,6 +2,7 @@
 
 package app.maalu.ui.screens
 
+import app.maalu.ui.components.StageAdd
 import app.maalu.ui.components.SecondaryButton
 import app.maalu.ui.components.DangerButton
 import app.maalu.ui.components.fadingEdges
@@ -127,11 +128,8 @@ fun TagsScreen(api: Api) {
                 }
             }
         }
-        val expanded by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
-        ExtendedFloatingActionButton(
-            onClick = { adding = true }, expanded = expanded, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("Add tag") },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-        )
+        // the bar's "+" offers it first while this page is showing
+        StageAdd("Tag") { adding = true }
     }
 
     selected?.let { t -> TagSheet(t, onEdit = { editing = t; selected = null }, onMerge = { merging = t; selected = null }, onDelete = { deleting = t; selected = null }, onClose = { selected = null }) }

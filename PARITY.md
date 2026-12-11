@@ -58,7 +58,7 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 - **API keys** (Android): Web only, by choice: API keys are managed on the web.
 - **API keys** (iOS): Web only, by choice: API keys are managed on the web.
 - **Approving what an API key asks to change** (Web): Edit (the transaction form on a waiting new transaction) is on the web and iOS.
-- **Your name** (Android): Greets in the Dashboard's title and sets or clears the name in Settings. The app has no sign-up (see Create the first account), so it is never asked there.
+- **Your name** (Android): Greets at the top of Home, under the period pill, and sets or clears the name in Settings. The app has no sign-up (see Create the first account), so it is never asked there.
 - **Your name** (iOS): Shows the name in the Dashboard greeting; it is set on the web, as the app has no sign-up and no profile edit yet.
 
 ## Accounts and cards
