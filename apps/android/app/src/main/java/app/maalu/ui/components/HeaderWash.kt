@@ -15,7 +15,7 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
 
 /** Fine grey noise, made once and tiled: the redesign's grain. */
-private val Grain: ShaderBrush by lazy {
+internal val Grain: ShaderBrush by lazy {
     val side = 128
     val random = java.util.Random(7)
     val pixels = IntArray(side * side) { val v = random.nextInt(256); android.graphics.Color.rgb(v, v, v) }
@@ -29,7 +29,7 @@ private val Grain: ShaderBrush by lazy {
  */
 @Composable
 fun HeaderWash(dark: Boolean) {
-    Box(Modifier.fillMaxSize().drawBehind { drawRect(Grain, alpha = if (dark) 0.04f else 0.03f) })
+    Box(Modifier.fillMaxSize().drawBehind { drawRect(Grain, alpha = if (dark) 0.02f else 0.015f) })
 }
 
 /** A full-screen page of its own (a form's window) on the same backdrop as the app's pages. Its Scaffold's container is transparent. */

@@ -22,10 +22,11 @@ import androidx.compose.ui.unit.dp
 /**
  * A soft edge on a scroll container: what is scrolled out of sight fades into whatever is behind, instead of being cut off.
  * An edge fades only while there is more beyond it. Not for a list with sticky
- * headers, which would be faded with the top edge.
+ * headers, which would be faded with the top edge. None on the stage, whose rounded edge cuts the rows cleanly.
  */
 @Composable
 fun Modifier.fadingEdges(state: ScrollableState): Modifier {
+    if (LocalOnStage.current) return this
     val spec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val above by animateFloatAsState(if (state.canScrollBackward) 1f else 0f, spec, label = "fade above")
     val below by animateFloatAsState(if (state.canScrollForward) 1f else 0f, spec, label = "fade below")

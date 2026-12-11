@@ -2,6 +2,8 @@
 
 package app.maalu.ui.screens
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
@@ -122,7 +124,8 @@ private fun MoreTile(d: Destination, waiting: Int, modifier: Modifier, onClick: 
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Icon(d.icon, null, tint = MaterialTheme.colorScheme.primary)
-            Text(d.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // one line, shrinking a little rather than breaking a long word ("Subscriptions") in a narrow tile
+            Text(d.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 16.sp))
             if (waiting > 0) Badge { Text(badgeText(waiting)) }
         }
     }
