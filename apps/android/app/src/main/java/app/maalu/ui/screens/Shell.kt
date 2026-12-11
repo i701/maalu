@@ -62,6 +62,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -157,6 +159,8 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
     androidx.activity.compose.BackHandler(enabled = adderOpen) { adderOpen = false }
     // the kind of transaction being added from the bar, or null
     var adding by remember { mutableStateOf<String?>(null) }
+    // the type the form on the stage is set to now, which the stage's gradient follows
+    var addingType by remember { mutableStateOf<String?>(null) }
     // bumped after the bar adds something, so the sections load again
     var added by remember { mutableIntStateOf(0) }
     // what each page on the stage offers first under "+"
@@ -277,6 +281,12 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
         ) { padding ->
             // each section's gradient, from the design system's recipes: one family each
             val glow = when {
+                // a new transaction takes its type's colour: spending coral, income lime, a transfer quietly in amber
+                adding != null -> when (addingType ?: adding) {
+                    "income" -> Glow(GlowFamily.Lime, GlowShape.Rising)
+                    "transfer" -> Glow(GlowFamily.Amber, GlowShape.Quiet)
+                    else -> Glow(GlowFamily.Coral, GlowShape.Rising)
+                }
                 !onTab || selected !in Sections -> Glow(GlowFamily.Lime, GlowShape.Quiet)
                 selected == DASHBOARD -> homeGlow ?: Glow(GlowFamily.Lime, GlowShape.Rising)
                 selected == BUDGET -> Glow(GlowFamily.Amber, GlowShape.Rising)
@@ -292,6 +302,9 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                 StageHeader(period = monthly && task == null, home = onDashboard, unread = unread, onBell = { route = "notifications" }, bell = task == null)
                 Box(Modifier.weight(1f).padding(top = 6.dp)) {
                 val motion = MaterialTheme.motionScheme
+                // the form being added from the bar lies over the page, which stays as it was underneath for when it is cancelled
+                val hidden by androidx.compose.animation.core.animateFloatAsState(if (adding != null) 0f else 1f, motion.defaultEffectsSpec(), label = "page under the form")
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = hidden }.then(if (adding != null) Modifier.clearAndSetSemantics {} else Modifier)) {
                 // the key is what is on screen: the outgoing screen keeps its own, so it fades out as itself
                 AnimatedContent(
                     // the sections are one screen, swiped across; a page from Settings, or More, replaces it
@@ -337,6 +350,24 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                     else MoreScreen(themeMode, onThemeMode, onOpen = { route = it.id }, onSignOut = onSignOut, badges = mapOf("pending" to pending))
                 }
                 }
+                AnimatedContent(
+                    adding,
+                    transitionSpec = {
+                        (fadeIn(motion.defaultEffectsSpec<Float>()) + slideInVertically(motion.defaultSpatialSpec<IntOffset>()) { it / 24 }) togetherWith
+                            fadeOut(motion.fastEffectsSpec<Float>())
+                    },
+                    label = "adding",
+                ) { type ->
+                    if (type != null) AddTransactionScreen(
+                        api, onClose = { adding = null }, initial = app.maalu.data.AddForm(type = type),
+                        onSaved = { adding = null; added++; scope.launch { snackbar.showSnackbar("Transaction added") } },
+                        onStage = true,
+                        onType = { addingType = it },
+                        // the outgoing form, fading after Cancel or Save, is no longer the one being added
+                        active = type == adding,
+                    )
+                }
+                }
                 }
             }
             }
@@ -362,7 +393,7 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
             modifier = Modifier.align(Alignment.BottomCenter),
             back = back,
             task = task,
-        ) { AddPanel(lead, onLead = { adderOpen = false; lead?.open?.invoke() }, onPick = { type -> adderOpen = false; adding = type }) }
+        ) { AddPanel(lead, onLead = { adderOpen = false; lead?.open?.invoke() }, onPick = { type -> adderOpen = false; addingType = type; adding = type }) }
         }
         }
     if (pickingRange) RangeDialog(
@@ -385,12 +416,6 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
             }
             MoreScreen(themeMode, onThemeMode, onOpen = { moreOpen = false; route = it.id }, onSignOut = onSignOut, badges = mapOf("pending" to pending))
         }
-    }
-    adding?.let { type ->
-        AddTransactionScreen(
-            api, onClose = { adding = null }, initial = app.maalu.data.AddForm(type = type),
-            onSaved = { adding = null; added++; scope.launch { snackbar.showSnackbar("Transaction added") } },
-        )
     }
     if (firstAccount) AccountFormScreen(api, emptyList(), null, onClose = { firstAccount = false }, onSaved = {
         firstAccount = false; added++; scope.launch { snackbar.showSnackbar("Account added") }
