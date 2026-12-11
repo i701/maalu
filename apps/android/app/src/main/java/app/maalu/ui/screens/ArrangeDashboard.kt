@@ -10,7 +10,11 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -24,7 +28,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -47,17 +50,19 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import app.maalu.data.DashboardSection
-import app.maalu.ui.components.FormDialog
+import app.maalu.ui.components.StageTask
 import kotlin.math.roundToInt
 
 /**
  * Put the cards in your own order, by dragging a handle or from each card's move menu, and switch off the ones you do not want.
- * Saved once, on Done.
+ * Drawn on the stage in place of Home, with Cancel and Done on the bar; saved once, on Done.
  */
 @Composable
 fun ArrangeDashboard(
     sections: List<DashboardSection>, defaults: List<DashboardSection>, hidden: Set<String>,
     onSave: (List<DashboardSection>, Set<String>) -> Unit, onClose: () -> Unit,
+    // false while it fades out after Done or Cancel, so it no longer holds the bar
+    active: Boolean = true,
 ) {
     var order by remember { mutableStateOf(sections) }
     var off by remember { mutableStateOf(hidden) }
@@ -75,11 +80,15 @@ fun ArrangeDashboard(
         return true
     }
 
-    FormDialog(
-        "Arrange the dashboard", "Done", false, null, remember { SnackbarHostState() }, onClose,
-        onSave = { onSave(order, off); onClose() },
+    StageTask("Arrange", onDone = { onSave(order, off); onClose() }, onCancel = onClose, active = active)
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 22.dp, end = 18.dp, top = 6.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("The order and which cards are off are kept on this device.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.padding(start = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Drag Home's parts into your order, and switch off what you don't need.", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            Text("Kept on this device.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             order.forEachIndexed { i, section ->
                 // keyed, so a row keeps its drag gesture as it changes places

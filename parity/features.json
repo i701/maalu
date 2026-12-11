@@ -1927,6 +1927,7 @@
       },
       "android": {
         "status": "done",
+        "note": "Opened by holding any part of Home's deck, or the dots beside them; the list takes Home's place on the stage, with Cancel and Done on the bar.",
         "evidence": [
           "apps/android/app/src/main/java/app/maalu/ui/screens/ArrangeDashboard.kt",
           "apps/android/app/src/main/java/app/maalu/data/DashboardOrderLogic.kt"

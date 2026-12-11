@@ -94,6 +94,12 @@ import app.maalu.data.CategoryTotals
 import app.maalu.data.Totals
 import app.maalu.data.dueWords
 import app.maalu.data.spentWords
+import app.maalu.ui.components.Glow
+import app.maalu.ui.components.GlowFamily
+import app.maalu.ui.components.GlowShape
+import app.maalu.ui.components.LocalStageGlow
+import androidx.compose.animation.Crossfade
+import androidx.compose.runtime.LaunchedEffect
 import app.maalu.data.Budget
 import app.maalu.data.Goal
 import app.maalu.data.Monthly
@@ -227,7 +233,30 @@ fun DashboardScreen(api: Api, month: String, range: Span? = null, greeting: Stri
         when (val s = state) {
             State.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             is State.Failed -> LoadFailed(s.message, onRetry = { attempt++ })
-            is State.Ready -> PullToRefreshBox(
+            is State.Ready -> Crossfade(arranging, Modifier.fillMaxSize(), MaterialTheme.motionScheme.defaultEffectsSpec(), label = "arranging") { arrangingNow ->
+            if (arrangingNow) {
+                // arranging takes Home's place on the stage, quietly lit, with Cancel and Done on the bar
+                val report = LocalStageGlow.current
+                LaunchedEffect(Unit) { report(Glow(GlowFamily.Lime, GlowShape.Quiet)) }
+                val available = s.data.available?.takeIf { s.data.isCurrent }
+                val defaults = dashboardSections(hasAvailable = available != null)
+                val saved = layout?.order.orEmpty()
+                val shown = orderSections(saved, defaults)
+                ArrangeDashboard(
+                    shown, defaults, layout?.hidden.orEmpty(),
+                    onSave = { arranged, off ->
+                        val next = when (arranged) {
+                            shown -> saved
+                            defaults -> emptyList()
+                            else -> mergeOrder(saved, arranged)
+                        }
+                        // outlives the arranging, which ends at once
+                        scope.launch { store.save(DashboardLayout(next, off)) }
+                    },
+                    onClose = { arranging = false },
+                    active = arranging,
+                )
+            } else PullToRefreshBox(
                 isRefreshing = refreshing,
                 onRefresh = { refreshing = true; attempt++ },
                 modifier = Modifier.fillMaxSize(),
@@ -280,25 +309,7 @@ fun DashboardScreen(api: Api, month: String, range: Span? = null, greeting: Stri
                         }
                     }
                 }
-                if (arranging) {
-                    val available = s.data.available?.takeIf { s.data.isCurrent }
-                    val defaults = dashboardSections(hasAvailable = available != null)
-                    val saved = layout?.order.orEmpty()
-                    val shown = orderSections(saved, defaults)
-                    ArrangeDashboard(
-                        shown, defaults, layout?.hidden.orEmpty(),
-                        onSave = { arranged, off ->
-                            val next = when (arranged) {
-                                shown -> saved
-                                defaults -> emptyList()
-                                else -> mergeOrder(saved, arranged)
-                            }
-                            // outlives the dialog, which closes at once
-                            scope.launch { store.save(DashboardLayout(next, off)) }
-                        },
-                        onClose = { arranging = false },
-                    )
-                }
+            }
             }
         }
     }

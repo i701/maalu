@@ -8,6 +8,8 @@ import app.maalu.ui.components.PageName
 import app.maalu.ui.components.PeriodControls
 import app.maalu.ui.components.LocalStageAdds
 import app.maalu.ui.components.LocalStagePage
+import app.maalu.ui.components.LocalStageTasks
+import app.maalu.ui.components.StageTasks
 import app.maalu.ui.components.PageAdd
 import app.maalu.ui.components.StageAdds
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -159,6 +161,9 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
     var added by remember { mutableIntStateOf(0) }
     // what each page on the stage offers first under "+"
     val adds = remember { StageAdds() }
+    // the task a page is in the middle of (arranging Home), which holds the bar while it lasts
+    val tasks = remember { StageTasks() }
+    val task = tasks.current
     // whether there is any account yet (null until known): without one, "+" suggests adding it first
     var hasAccounts by remember { mutableStateOf<Boolean?>(null) }
     var firstAccount by remember { mutableStateOf(false) }
@@ -236,6 +241,7 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
     )
     // with no top bar, a page that is not one of the dial's sections is named where the dial sits, and the bar's left button goes back
     val pageName: String? = when {
+        task != null -> task.title
         destination != null -> destination.label
         onAccountPage -> openAccountName
         selected == MORE -> "More"
@@ -248,7 +254,7 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
         selected == MORE -> ({ selected = DASHBOARD })
         else -> null
     }
-        androidx.compose.runtime.CompositionLocalProvider(LocalSnackbar provides snackbar, LocalStageAdds provides adds, LocalPeriod provides periodControls) { Box(Modifier.fillMaxSize()) { Scaffold(
+        androidx.compose.runtime.CompositionLocalProvider(LocalSnackbar provides snackbar, LocalStageAdds provides adds, LocalStageTasks provides tasks, LocalPeriod provides periodControls) { Box(Modifier.fillMaxSize()) { Scaffold(
             // clear, so the backdrop shows through the page and its top bar
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -282,7 +288,8 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                 Modifier.fillMaxSize().padding(padding).padding(start = 10.dp, end = 10.dp, bottom = 4.dp),
             ) {
                 Column(Modifier.fillMaxSize()) {
-                StageHeader(period = monthly, home = onDashboard, unread = unread, onBell = { route = "notifications" })
+                // a task keeps to its page: no period to step through under it
+                StageHeader(period = monthly && task == null, home = onDashboard, unread = unread, onBell = { route = "notifications" }, bell = task == null)
                 Box(Modifier.weight(1f).padding(top = 6.dp)) {
                 val motion = MaterialTheme.motionScheme
                 // the key is what is on screen: the outgoing screen keeps its own, so it fades out as itself
@@ -315,7 +322,7 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                         "plan" -> PlanScreen(api, onOpenAccount = { id, name -> openAccountId = id; openAccountName = name; selected = ACCOUNTS; route = null })
                     } }
                     else if (tab == null) androidx.compose.runtime.key(added) {
-                        HorizontalPager(pager, Modifier.fillMaxSize(), key = { Sections[it] }) { page ->
+                        HorizontalPager(pager, Modifier.fillMaxSize(), key = { Sections[it] }, userScrollEnabled = task == null) { page ->
                             androidx.compose.runtime.CompositionLocalProvider(LocalStagePage provides Sections[page]) { when (Sections[page]) {
                                 DASHBOARD -> DashboardScreen(api, on, custom, greeting = app.maalu.data.dashboardTitle(name), onOpenPlan = { route = "plan" }, onOpenTransactions = { selected = TRANSACTIONS })
                                 TRANSACTIONS -> TransactionsScreen(api, initial = txSeed?.let(::txFiltersFromJson), onInitialUsed = { txSeed = null })
@@ -354,6 +361,7 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
             waiting = pending,
             modifier = Modifier.align(Alignment.BottomCenter),
             back = back,
+            task = task,
         ) { AddPanel(lead, onLead = { adderOpen = false; lead?.open?.invoke() }, onPick = { type -> adderOpen = false; adding = type }) }
         }
         }

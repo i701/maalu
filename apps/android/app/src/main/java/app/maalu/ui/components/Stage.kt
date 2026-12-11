@@ -19,7 +19,16 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.only
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.max
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.maalu.ui.theme.OnLime
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -41,6 +50,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -139,6 +149,38 @@ fun StageAdd(label: String, open: () -> Unit) {
         adds.byPage[page] = mine
         onDispose { if (adds.byPage[page] === mine) adds.byPage.remove(page) }
     }
+}
+
+/** A task a page is in the middle of, holding the bar: its [title] on the dial, Cancel on the left, [done] on the right. */
+class BarTask(val title: String, val done: String, val onDone: () -> Unit, val onCancel: () -> Unit)
+
+/** Where a page on the stage puts the [BarTask] it is in the middle of, for the bar to show. */
+class StageTasks {
+    var current by mutableStateOf<BarTask?>(null)
+}
+
+val LocalStageTasks = staticCompositionLocalOf<StageTasks?> { null }
+
+/**
+ * While this is composed and [active], the bar belongs to a task on the stage (arranging, say): the page keeps the work and the bar
+ * keeps the way out, Cancel ([onCancel], also on back) on the left and [done] ([onDone]) on the right. Does nothing off the stage.
+ * A task that has been closed but is still fading out passes `active = false`, so it lets go of the bar at once and its Done can no
+ * longer save what was cancelled.
+ */
+@Composable
+fun StageTask(title: String, done: String = "Done", onDone: () -> Unit, onCancel: () -> Unit, active: Boolean = true) {
+    val tasks = LocalStageTasks.current ?: return
+    val finish by rememberUpdatedState(onDone)
+    val cancel by rememberUpdatedState(onCancel)
+    val live by rememberUpdatedState(active)
+    DisposableEffect(tasks, title, done, active) {
+        if (!active) return@DisposableEffect onDispose {}
+        // checked again on the tap, for a tap that lands between closing and the bar catching up
+        val mine = BarTask(title, done, { if (live) finish() }, { if (live) cancel() })
+        tasks.current = mine
+        onDispose { if (tasks.current === mine) tasks.current = null }
+    }
+    BackHandler(enabled = active) { cancel() }
 }
 
 /** True inside a [Stage], so lists there skip their fading edges. */
@@ -286,12 +328,13 @@ fun SectionDial(labels: List<String>, at: Int, lit: Boolean, onPick: (Int) -> Un
  * covers a page's search field.
  */
 @Composable
-fun StageHeader(period: Boolean, home: Boolean, unread: Int, onBell: () -> Unit, modifier: Modifier = Modifier) {
+fun StageHeader(period: Boolean, home: Boolean, unread: Int, onBell: () -> Unit, modifier: Modifier = Modifier, bell: Boolean = true) {
     Row(modifier.fillMaxWidth().padding(horizontal = 16.dp).height(40.dp), verticalAlignment = Alignment.CenterVertically) {
         AnimatedVisibility(period, enter = fadeIn(), exit = fadeOut()) { PeriodPill(home = home) }
         Spacer(Modifier.weight(1f))
         // the badge outside the circle, so the circle does not clip it, and pulled in so the stage's own corner does not either
-        BadgedBox(badge = { if (unread > 0) Badge(Modifier.offset(x = (-10).dp, y = 6.dp)) { Text(badgeText(unread)) } }) {
+        // hidden while a task holds the bar, so nothing leads away from it but Cancel and Done
+        AnimatedVisibility(bell, enter = fadeIn(), exit = fadeOut()) { BadgedBox(badge = { if (unread > 0) Badge(Modifier.offset(x = (-10).dp, y = 6.dp)) { Text(badgeText(unread)) } }) {
             Surface(
                 onClick = onBell,
                 modifier = Modifier.size(40.dp),
@@ -303,6 +346,7 @@ fun StageHeader(period: Boolean, home: Boolean, unread: Int, onBell: () -> Unit,
                     Icon(Icons.Outlined.Notifications, if (unread > 0) "Notifications, $unread unread" else "Notifications", Modifier.size(20.dp))
                 }
             }
+        }
         }
     }
 }
@@ -343,7 +387,7 @@ fun StageBarSpace() {
  * The bar anchored to the bottom edge, round only at its top corners and running on under the system's gesture area: More on the
  * left (with the count of things waiting), the Maalu mark for Home in the middle, Add on the right. While [adding] the bar grows
  * upward to show [addPanel], Add greys out and More turns into Cancel. On a page with somewhere to go back to ([back]), More turns
- * into Back, since the frame has no top bar.
+ * into Back, since the frame has no top bar. While a [task] holds it, the bar is the task's: Cancel on the left, its Done on the right.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -356,13 +400,15 @@ fun StageBar(
     waiting: Int,
     modifier: Modifier = Modifier,
     back: (() -> Unit)? = null,
+    task: BarTask? = null,
     addPanel: @Composable () -> Unit,
 ) {
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val motion = MaterialTheme.motionScheme
     val shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
     Surface(
-        modifier.fillMaxWidth().then(if (dark) Modifier else Modifier.elevation(2, shape)),
+        // a task's Done rides above the keyboard, so a form on the stage can be saved while typing
+        modifier.fillMaxWidth().then(if (task != null) Modifier.imePadding() else Modifier).then(if (dark) Modifier else Modifier.elevation(2, shape)),
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
@@ -377,8 +423,8 @@ fun StageBar(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val left = when { adding -> "cancel"; back != null -> "back"; else -> "more" }
-                IconButton(onClick = { when { adding -> onCancel(); back != null -> back(); else -> onMore() } }, modifier = Modifier.size(56.dp)) {
+                val left = when { task != null || adding -> "cancel"; back != null -> "back"; else -> "more" }
+                IconButton(onClick = { when { task != null -> task.onCancel(); adding -> onCancel(); back != null -> back(); else -> onMore() } }, modifier = Modifier.size(56.dp)) {
                     Crossfade(left, animationSpec = motion.fastEffectsSpec(), label = "left button") { which ->
                         when (which) {
                             "cancel" -> Icon(Icons.Rounded.Close, "Cancel", Modifier.size(28.dp))
@@ -389,11 +435,24 @@ fun StageBar(
                         }
                     }
                 }
-                IconButton(onClick = onHome, modifier = Modifier.size(width = 88.dp, height = 56.dp)) {
-                    Icon(painterResource(R.drawable.maalu_mark), "Home", Modifier.size(40.dp))
+                // a task hides Home, so the way out of it is Cancel or Done
+                AnimatedVisibility(task == null, enter = fadeIn(motion.fastEffectsSpec()), exit = fadeOut(motion.fastEffectsSpec())) {
+                    // off as soon as a task takes the bar, not when the fade ends, so it cannot change the page under the task
+                    IconButton(onClick = onHome, enabled = task == null, modifier = Modifier.size(width = 88.dp, height = 56.dp)) {
+                        Icon(painterResource(R.drawable.maalu_mark), "Home", Modifier.size(40.dp))
+                    }
                 }
-                IconButton(onClick = onAdd, enabled = !adding, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Rounded.Add, "Add", Modifier.size(30.dp))
+                AnimatedContent(task?.done, transitionSpec = { fadeIn(motion.fastEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()) }, label = "right button") { done ->
+                    if (done == null) IconButton(onClick = onAdd, enabled = !adding, modifier = Modifier.size(56.dp)) {
+                        Icon(Icons.Rounded.Add, "Add", Modifier.size(30.dp))
+                    }
+                    else Button(
+                        onClick = { task?.onDone?.invoke() },
+                        shapes = ButtonDefaults.shapes(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = OnLime),
+                        contentPadding = PaddingValues(horizontal = 32.dp),
+                        modifier = Modifier.height(52.dp),
+                    ) { Text(done, style = MaterialTheme.typography.titleMedium) }
                 }
             }
         }
