@@ -184,14 +184,11 @@ internal fun HomeDeck(
     }
     val covered = parts.map { it.section }.toSet()
     val pages = parts.size + 1
-    val deck = rememberPagerState { pages }
-    val scope = rememberCoroutineScope()
     // the part whose fuller report is open in a sheet: the working behind Available, or the card a part sums up
     var sheet by remember { mutableStateOf<DeckPart?>(null) }
 
     // the stage takes the gradient of the part on screen, worked out from the data shown, so a refresh that changes it changes the light
-    val report = LocalStageGlow.current
-    val glow = when (parts.getOrNull(deck.currentPage)) {
+    val glowOf: (Int) -> Glow? = { page -> when (parts.getOrNull(page)) {
         DeckPart.Available -> if (available?.available?.startsWith("-") == true) Glow(GlowFamily.Coral, GlowShape.Full) else Glow(GlowFamily.Lime, GlowShape.Rising)
         DeckPart.Kept -> if (figures != null && kept(figures.totals.income, figures.totals.expense).startsWith("-")) Glow(GlowFamily.Coral, GlowShape.Rising) else Glow(GlowFamily.Lime, GlowShape.Rising)
         DeckPart.Spent, DeckPart.Trend -> Glow(GlowFamily.Amber, GlowShape.Rising)
@@ -212,57 +209,24 @@ internal fun HomeDeck(
         }
         DeckPart.Upcoming -> Glow(GlowFamily.Coral, GlowShape.Rising)
         DeckPart.Latest, null -> Glow(GlowFamily.Lime, GlowShape.Quiet)
-    }
-    LaunchedEffect(glow) { report(glow) }
+    } }
 
-    val haptics = LocalHapticFeedback.current
-    val arrange = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onArrange() }
-    Box(Modifier.fillMaxSize()) {
-        VerticalPager(deck, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page ->
-            Box(
-                // the faded neighbours lie over this part, so the settled one is raised to take every touch; holding it anywhere its own
-                // buttons and rows are not opens "Arrange the dashboard"
-                Modifier.zIndex(if (page == deck.settledPage) 1f else 0f).fillMaxSize()
-                    .pointerInput(Unit) { detectTapGestures(onLongPress = { arrange() }) }.graphicsLayer {
-                    // most of the pager's slide is cancelled, so a part fades and drifts a little instead of sliding off
-                    val offset = (deck.currentPage - page) + deck.currentPageOffsetFraction
-                    alpha = (1f - abs(offset)).coerceIn(0f, 1f)
-                    translationY = offset * size.height * 0.94f
-                },
-            ) {
-                when (parts.getOrNull(page)) {
-                    DeckPart.Available -> available?.let { AvailablePart(it, greeting, today, dayNote, onOpenPlan) { sheet = DeckPart.Available } }
-                    DeckPart.Kept -> figures?.let { KeptPart(it.totals.income, it.totals.expense, currency) }
-                    DeckPart.Spent -> figures?.let { SpentPart(spendingRows(it.categories, top = 2), currency) { sheet = DeckPart.Spent } }
-                    DeckPart.Budget -> budget?.let { BudgetPart(it, today) { sheet = DeckPart.Budget } }
-                    DeckPart.Goals -> GoalsPart(data.goals) { sheet = DeckPart.Goals }
-                    DeckPart.Months -> MonthsPart(data.monthly) { sheet = DeckPart.Months }
-                    DeckPart.Trend -> trend?.let { TrendPart(it, data.categoryMonths?.currency ?: currency) { sheet = DeckPart.Trend } }
-                    // the 50/30/20 split needs income to measure against
-                    DeckPart.Needs -> shares?.let { NeedsPart(it, onMore = figures?.takeIf { f -> incomeRule(f.categories) != null }?.let { { sheet = DeckPart.Needs } }) }
-                    DeckPart.Credit -> CreditPart(credit)
-                    DeckPart.Upcoming -> UpcomingPart(upcoming, currency, today, onOpen)
-                    DeckPart.Latest -> LatestPart(latest, today, onOpen, onSeeAll)
-                    null -> rest(covered)
-                }
-            }
-        }
-        // where you are in the deck; a dot takes you to its part
-        Column(Modifier.align(Alignment.CenterStart).padding(start = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            repeat(pages) { i ->
-                val on = i == deck.currentPage
-                val tall by animateDpAsState(if (on) 22.dp else 6.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "deck mark")
-                Box(
-                    Modifier.width(14.dp).height(tall + 6.dp)
-                        .combinedClickable(
-                            onClickLabel = "Show part ${i + 1}", onLongClickLabel = "Arrange the dashboard", onLongClick = { arrange() },
-                        ) { scope.launch { deck.animateScrollToPage(i) } }
-                        .semantics { contentDescription = "Part ${i + 1} of $pages" + if (on) ", showing" else "" },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(Modifier.width(5.dp).height(tall).clip(RoundedCornerShape(3.dp)).background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant))
-                }
-            }
+    // holding a part anywhere its own buttons and rows are not, or a dot, opens "Arrange the dashboard"
+    PartDeck(pages, glowOf, onHold = onArrange, holdLabel = "Arrange the dashboard") { page ->
+        when (parts.getOrNull(page)) {
+            DeckPart.Available -> available?.let { AvailablePart(it, greeting, today, dayNote, onOpenPlan) { sheet = DeckPart.Available } }
+            DeckPart.Kept -> figures?.let { KeptPart(it.totals.income, it.totals.expense, currency) }
+            DeckPart.Spent -> figures?.let { SpentPart(spendingRows(it.categories, top = 2), currency) { sheet = DeckPart.Spent } }
+            DeckPart.Budget -> budget?.let { BudgetPart(it, today) { sheet = DeckPart.Budget } }
+            DeckPart.Goals -> GoalsPart(data.goals) { sheet = DeckPart.Goals }
+            DeckPart.Months -> MonthsPart(data.monthly) { sheet = DeckPart.Months }
+            DeckPart.Trend -> trend?.let { TrendPart(it, data.categoryMonths?.currency ?: currency) { sheet = DeckPart.Trend } }
+            // the 50/30/20 split needs income to measure against
+            DeckPart.Needs -> shares?.let { NeedsPart(it, onMore = figures?.takeIf { f -> incomeRule(f.categories) != null }?.let { { sheet = DeckPart.Needs } }) }
+            DeckPart.Credit -> CreditPart(credit)
+            DeckPart.Upcoming -> UpcomingPart(upcoming, currency, today, onOpen)
+            DeckPart.Latest -> LatestPart(latest, today, onOpen, onSeeAll)
+            null -> rest(covered)
         }
     }
     // the fuller report behind a part: what a part leaves out (every category, limit and goal, twelve months, the 50/30/20 split) stays a tap away
@@ -331,42 +295,56 @@ private fun KeptPart(income: String, expense: String, currency: String) {
     val sentence = if (k.signum() >= 0) {
         "You kept [${formatMoney(k.toPlainString(), currency)}] this period." + (share?.let { " That's [${Math.round(it * 100)}%] of what came in." } ?: "")
     } else "You spent [${formatMoney(k.abs().toPlainString(), currency)}] more than came in this period."
-    PartFrame(sentence, "kept this period, $currency", heroNumber(k)) {
-        // what came in against what went out, on one scale: a gap left over is what was kept, a run past it what was overspent
-        val inc = income.toBigDecimalOrNull()?.max(BigDecimal.ZERO) ?: BigDecimal.ZERO
-        val out = expense.toBigDecimalOrNull()?.max(BigDecimal.ZERO) ?: BigDecimal.ZERO
-        val most = inc.max(out).takeIf { it.signum() > 0 } ?: BigDecimal.ONE
-        fun of(v: BigDecimal) = v.divide(most, 4, RoundingMode.HALF_EVEN).toFloat()
-        val within = inc.min(out)
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            Slab("Came in", formatMoney(inc.toPlainString(), currency), listOf(of(inc) to MaterialTheme.colorScheme.primary))
-            Slab(
-                "Went out", formatMoney(out.toPlainString(), currency),
-                listOf(of(within) to MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f), of(out - within) to MaterialTheme.colorScheme.error),
-            )
-        }
+    PartFrame(sentence, "kept this period, $currency", heroNumber(k)) { InOutSlabs(income, expense, currency) }
+}
+
+/** What came in against what went out, on one scale: a gap left over is what was kept, a run past it what was overspent. */
+@Composable
+internal fun InOutSlabs(income: String, expense: String, currency: String) {
+    val inc = income.toBigDecimalOrNull()?.max(BigDecimal.ZERO) ?: BigDecimal.ZERO
+    val out = expense.toBigDecimalOrNull()?.max(BigDecimal.ZERO) ?: BigDecimal.ZERO
+    val most = inc.max(out).takeIf { it.signum() > 0 } ?: BigDecimal.ONE
+    fun of(v: BigDecimal) = v.divide(most, 4, RoundingMode.HALF_EVEN).toFloat()
+    val within = inc.min(out)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Slab("Came in", formatMoney(inc.toPlainString(), currency), listOf(of(inc) to MaterialTheme.colorScheme.primary))
+        Slab(
+            "Went out", formatMoney(out.toPlainString(), currency),
+            listOf(of(within) to MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f), of(out - within) to MaterialTheme.colorScheme.error),
+        )
     }
 }
 
 @Composable
-private fun SpentPart(rows: List<SpendingRow>, currency: String, onMore: () -> Unit) {
+internal fun SpentPart(rows: List<SpendingRow>, currency: String, onMore: () -> Unit) {
+    val top = rows.first()
+    PartFrame(spentWords(rows, currency), "of the spending went to ${top.name.lowercase()}", "${Math.round(top.share * 100)}%", below = { PartPill("Every category", onMore) }) {
+        SpendingBars(rows)
+    }
+}
+
+/** "[Groceries] took the most, [MVR 3,390.00]. Dining came next." */
+internal fun spentWords(rows: List<SpendingRow>, currency: String): String {
     val top = rows.first()
     val next = rows.getOrNull(1)?.takeIf { it.name != "Other" }
-    val sentence = "[${top.name}] took the most, [${formatMoney(top.total.toPlainString(), currency)}]." + (next?.let { " ${it.name} came next." } ?: "")
-    PartFrame(sentence, "of the spending went to ${top.name.lowercase()}", "${Math.round(top.share * 100)}%", below = { PartPill("Every category", onMore) }) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            rows.forEachIndexed { i, row ->
-                val first = i == 0
-                Row(
-                    Modifier.fillMaxWidth().height((56 - 6 * i).dp).clip(RoundedCornerShape(20.dp))
-                        .then(if (row.name == "Other") Modifier.hatch(hatchInk()) else Modifier.background(if (first) Lime else MaterialTheme.colorScheme.surfaceContainerHigh))
-                        .padding(horizontal = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val ink = if (first) OnLime else MaterialTheme.colorScheme.onSurface
-                    Text(if (row.name == "Other") "Everything else" else row.name, Modifier.weight(1f), color = ink, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                    Text("${Math.round(row.share * 100)}%", color = ink, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                }
+    return "[${top.name}] took the most, [${formatMoney(top.total.toPlainString(), currency)}]." + (next?.let { " ${it.name} came next." } ?: "")
+}
+
+/** The biggest categories as thick bars, the first in the accent and the rest folded into a hatched Everything else. */
+@Composable
+internal fun SpendingBars(rows: List<SpendingRow>) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        rows.forEachIndexed { i, row ->
+            val first = i == 0
+            Row(
+                Modifier.fillMaxWidth().height((56 - 6 * i).dp).clip(RoundedCornerShape(20.dp))
+                    .then(if (row.name == "Other") Modifier.hatch(hatchInk()) else Modifier.background(if (first) Lime else MaterialTheme.colorScheme.surfaceContainerHigh))
+                    .padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val ink = if (first) OnLime else MaterialTheme.colorScheme.onSurface
+                Text(if (row.name == "Other") "Everything else" else row.name, Modifier.weight(1f), color = ink, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                Text("${Math.round(row.share * 100)}%", color = ink, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             }
         }
     }
@@ -388,13 +366,13 @@ private fun BudgetPart(b: Budget, today: LocalDate, onMore: () -> Unit) {
 }
 
 @Composable
-private fun GoalsPart(goals: List<Goal>, onMore: () -> Unit) {
+internal fun GoalsPart(goals: List<Goal>, onMore: (() -> Unit)?) {
     // the goal nearest done leads; with all of them reached, the sentence says so
     val lead = goals.filterNot { it.reached }.maxByOrNull { it.percent }
     val sentence = if (lead == null) "You've reached [${if (goals.size == 1) "your goal" else "all ${goals.size} goals"}]."
     else "You're [${lead.percent}%] of the way to [${lead.name}]." +
         (lead.remaining.toBigDecimalOrNull()?.takeIf { it.signum() > 0 }?.let { " [${formatMoney(it.toPlainString(), lead.currency)}] to go." } ?: "")
-    PartFrame(sentence, if (lead == null) "of your goals reached" else "saved toward ${lead.name}", "${lead?.percent ?: 100}%", below = { PartPill("Every goal", onMore) }) {
+    PartFrame(sentence, if (lead == null) "of your goals reached" else "saved toward ${lead.name}", "${lead?.percent ?: 100}%", below = onMore?.let { { PartPill("Every goal", it) } }) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             goals.sortedWith(compareBy<Goal> { it.reached }.thenByDescending { it.percent }).take(3).forEach { g ->
                 PartBar(g.name, if (g.reached) "Reached" else "${g.percent}%", g.percent, MaterialTheme.colorScheme.primary)
@@ -559,19 +537,38 @@ private fun LatestPart(items: List<Transaction>, today: LocalDate, onOpen: (Tran
 
 /** A part's layout: the sentence at the top (and anything [below] it), the visual in the middle, the big figure at the bottom. */
 @Composable
-private fun PartFrame(sentence: String, heroLabel: String? = null, hero: String? = null, below: (@Composable () -> Unit)? = null, visual: @Composable ColumnScope.() -> Unit) {
+internal fun PartFrame(
+    sentence: String, heroLabel: String? = null, hero: String? = null, below: (@Composable () -> Unit)? = null,
+    // a line over the sentence, such as an account's bank and number
+    above: (@Composable () -> Unit)? = null,
+    // a list that may be longer than the room between the sentence and the figure: it scrolls there, centred while it fits
+    scrolls: Boolean = false,
+    visual: @Composable ColumnScope.() -> Unit,
+) {
     Column(Modifier.fillMaxSize().padding(start = 26.dp, end = 22.dp, top = 6.dp, bottom = 24.dp)) {
         Column(Modifier.fillMaxWidth(0.9f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            above?.invoke()
             Sentence(sentence)
             below?.invoke()
         }
-        Spacer(Modifier.weight(1f))
-        visual()
-        Spacer(Modifier.weight(1f))
-        if (heroLabel != null && hero != null) {
-            Text(heroLabel, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(hero, Modifier.semantics { heading() }, style = HeroStyle, maxLines = 1)
+        if (scrolls) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 16.dp)) { visual() }
         }
+        else {
+            Spacer(Modifier.weight(1f))
+            visual()
+            Spacer(Modifier.weight(1f))
+        }
+        if (heroLabel != null && hero != null) PartHero(heroLabel, hero)
+    }
+}
+
+/** A part's big figure with what it is above it. */
+@Composable
+internal fun PartHero(label: String, figure: String) {
+    Column {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(figure, Modifier.semantics { heading() }, style = HeroStyle, maxLines = 1)
     }
 }
 
@@ -632,15 +629,22 @@ private fun Chip(text: String) {
 }
 
 @Composable
-private fun PartPill(label: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(20.dp), color = glass(), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))) {
+internal fun PartPill(label: String, onClick: () -> Unit) {
+    // frosted by tint: over a smooth gradient a blur would show nothing, so the glass darkens what is behind it (lightens, in light
+    // mode) and keeps only a faint light edge, which reads on the dark top of a part and all but goes on a bright glow
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    Surface(
+        onClick = onClick, shape = RoundedCornerShape(20.dp),
+        color = if (dark) Color.Black.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.62f),
+        border = BorderStroke(1.dp, if (dark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)),
+    ) {
         Text(label, Modifier.padding(horizontal = 16.dp, vertical = 10.dp), style = MaterialTheme.typography.labelLarge)
     }
 }
 
 /** A named thick bar: what a limit, goal or card has used, on a hatched track. */
 @Composable
-private fun PartBar(name: String, figure: String, percent: Int, tone: Color) {
+internal fun PartBar(name: String, figure: String, percent: Int, tone: Color) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row {
             Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -654,7 +658,7 @@ private fun PartBar(name: String, figure: String, percent: Int, tone: Color) {
 
 /** Over the limit in error, past the warning in tertiary, otherwise primary. */
 @Composable
-private fun toneFor(percent: Int, warn: Int, over: Int = 100): Color = when {
+internal fun toneFor(percent: Int, warn: Int, over: Int = 100): Color = when {
     percent >= over -> MaterialTheme.colorScheme.error
     percent >= warn -> MaterialTheme.colorScheme.tertiary
     else -> MaterialTheme.colorScheme.primary
@@ -730,7 +734,7 @@ internal fun dayName(d: LocalDate): String = "${d.dayOfWeek.getDisplayName(DateS
 
 /** A named thick slab on a hatched track: [pieces] are shares of the whole width, drawn one after another. */
 @Composable
-private fun Slab(name: String, figure: String, pieces: List<Pair<Float, Color>>) {
+internal fun Slab(name: String, figure: String, pieces: List<Pair<Float, Color>>) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row {
             Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)

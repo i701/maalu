@@ -180,8 +180,8 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
     // whether there is any account yet (null until known): without one, "+" suggests adding it first
     var hasAccounts by remember { mutableStateOf<Boolean?>(null) }
     var firstAccount by remember { mutableStateOf(false) }
-    // the gradient Home's part on screen asks for (null until it says), in place of the section's own
-    var homeGlow by remember { mutableStateOf<Glow?>(null) }
+    // the gradient each section's page asks for (Home's part on screen, Accounts' group, an account's part), in place of the section's own
+    val pageGlows = remember { androidx.compose.runtime.mutableStateMapOf<Any, Glow?>() }
     // the person's own: the short-numbers setting, and the name (changed in Settings) that the Dashboard greets them with
     var name by rememberSaveable { mutableStateOf<String?>(null) }
     androidx.compose.runtime.LaunchedEffect(route, selected, added) {
@@ -297,11 +297,13 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                     else -> Glow(GlowFamily.Coral, GlowShape.Rising)
                 }
                 !onTab || selected !in Sections -> Glow(GlowFamily.Lime, GlowShape.Quiet)
-                selected == DASHBOARD -> homeGlow ?: Glow(GlowFamily.Lime, GlowShape.Rising)
-                selected == BUDGET -> Glow(GlowFamily.Amber, GlowShape.Rising)
-                else -> Glow(GlowFamily.Lime, GlowShape.Quiet)
+                else -> pageGlows[selected] ?: when (selected) {
+                    DASHBOARD -> Glow(GlowFamily.Lime, GlowShape.Rising)
+                    BUDGET -> Glow(GlowFamily.Amber, GlowShape.Rising)
+                    else -> Glow(GlowFamily.Lime, GlowShape.Quiet)
+                }
             }
-            androidx.compose.runtime.CompositionLocalProvider(LocalStageGlow provides { homeGlow = it }) {
+            
             Stage(
                 glow,
                 Modifier.fillMaxSize().padding(padding).padding(start = 10.dp, end = 10.dp, bottom = 4.dp),
@@ -346,7 +348,7 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                     } } }
                     else if (tab == null) androidx.compose.runtime.key(added) {
                         HorizontalPager(pager, Modifier.fillMaxSize(), key = { Sections[it] }, userScrollEnabled = task == null) { page ->
-                            androidx.compose.runtime.CompositionLocalProvider(LocalStagePage provides Sections[page]) { when (Sections[page]) {
+                            androidx.compose.runtime.CompositionLocalProvider(LocalStagePage provides Sections[page], LocalStageGlow provides { g -> pageGlows[Sections[page]] = g }) { when (Sections[page]) {
                                 DASHBOARD -> DashboardScreen(api, on, custom, greeting = app.maalu.data.dashboardTitle(name), onOpenPlan = { route = "plan" }, onOpenTransactions = { selected = TRANSACTIONS })
                                 TRANSACTIONS -> TransactionsScreen(api, initial = txSeed?.let(::txFiltersFromJson), onInitialUsed = { txSeed = null })
                                 ACCOUNTS -> AnimatedContent(openAccountId, label = "account") { id ->
@@ -390,7 +392,7 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                 }
                 }
             }
-            }
+            
         }
         // the grown bar dims what is behind it; a tap there folds it
         androidx.compose.animation.AnimatedVisibility(adderOpen, enter = fadeIn(), exit = fadeOut()) {
