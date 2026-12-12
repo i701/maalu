@@ -5,6 +5,7 @@ package app.maalu.ui.screens
 import app.maalu.data.periodOf
 import app.maalu.data.accountGoalSentence
 import app.maalu.data.heroExact
+import app.maalu.data.owes
 import app.maalu.data.kindLabel
 import app.maalu.ui.components.LocalStageGlow
 import androidx.compose.foundation.layout.ColumnScope
@@ -158,7 +159,12 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
     var failed by remember { mutableStateOf<String?>(null) }
     var month by remember { mutableStateOf<Totals?>(null) }
     var period by remember { mutableStateOf<Span?>(null) }
-    var periodFailed by remember { mutableStateOf(false) }
+    // something on the page didn't load (the period's in and out, its spending or its goals), as opposed to there being none of it
+    var partFailed by remember { mutableStateOf(false) }
+    // Latest's own rows and count, unfiltered, so a search in the list sheet never changes what Latest says
+    var latest by remember { mutableStateOf<List<Transaction>?>(null) }
+    var latestTotal by remember { mutableStateOf(0) }
+    var latestFailed by remember { mutableStateOf(false) }
     var statement by remember { mutableStateOf<CardStatement?>(null) }
     var balances by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var range by remember { mutableStateOf(HistoryRange.Quarter) }
@@ -170,6 +176,7 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
     val items = remember { mutableStateListOf<Transaction>() }
     var total by remember { mutableStateOf<Int?>(null) }
     var loadingList by remember { mutableStateOf(true) }
+    var listFailed by remember { mutableStateOf(false) }
     var loadingMore by remember { mutableStateOf(false) }
     var generation by remember { mutableIntStateOf(0) }
 
@@ -186,6 +193,8 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
     var goals by remember { mutableStateOf<List<Goal>>(emptyList()) }
     // the fuller view behind a part: every category, or every transaction with search
     var sheet by remember { mutableStateOf<AccountSheet?>(null) }
+    // closing the list sheet clears its search, so it opens fresh next time
+    fun closeSheet() { sheet = null; query = ""; type = null }
     val pageState = rememberLazyListState()
     val snackbar = LocalSnackbar.current
     val scope = rememberCoroutineScope()
@@ -209,9 +218,15 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
         cards = (api.get<List<Card>>("cards") as? ApiResult.Ok)?.data.orEmpty()
         period = api.periodOf(LocalDate.now())
         month = period?.let { (api.get<Totals>("transactions/summary", mapOf("account_id" to accountId, "date_from" to "${it.from}", "date_to" to "${it.to}")) as? ApiResult.Ok)?.data }
-        periodFailed = month == null
-        cats = period?.let { (api.get<CategoryTotals>("transactions/categories", mapOf("account_id" to accountId, "date_from" to "${it.from}", "date_to" to "${it.to}")) as? ApiResult.Ok)?.data }
-        goals = (api.get<List<Goal>>("goals") as? ApiResult.Ok)?.data.orEmpty().filter { it.account?.id == accountId }
+        val catsCall = period?.let { api.get<CategoryTotals>("transactions/categories", mapOf("account_id" to accountId, "date_from" to "${it.from}", "date_to" to "${it.to}")) }
+        cats = (catsCall as? ApiResult.Ok)?.data
+        val goalsCall = api.get<List<Goal>>("goals")
+        goals = (goalsCall as? ApiResult.Ok)?.data.orEmpty().filter { it.account?.id == accountId }
+        partFailed = month == null || catsCall is ApiResult.Failed || goalsCall is ApiResult.Failed
+        when (val r = api.get<List<Transaction>>("transactions", mapOf("account_id" to accountId, "limit" to "5"))) {
+            is ApiResult.Ok -> { latest = r.data; latestTotal = r.total ?: r.data.size; latestFailed = false }
+            is ApiResult.Failed -> latestFailed = true
+        }
         statement = if (acc.group == "card" && acc.statementDay != null) (api.get<CardStatement>("accounts/$accountId/statement") as? ApiResult.Ok)?.data else null
         balances = (api.get<List<BalanceAfter>>("accounts/$accountId/balances-after", mapOf("limit" to "500")) as? ApiResult.Ok)?.data.orEmpty().associate { it.transactionId to it.balance }
         refreshing = false
@@ -223,8 +238,8 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
         generation++
         if (!refreshing) loadingList = true
         when (val r = api.get<List<Transaction>>("transactions", params() + mapOf("limit" to "$PAGE", "offset" to "0"))) {
-            is ApiResult.Ok -> { items.clear(); items.addAll(r.data); total = r.total ?: r.data.size }
-            is ApiResult.Failed -> {}
+            is ApiResult.Ok -> { items.clear(); items.addAll(r.data); total = r.total ?: r.data.size; listFailed = false }
+            is ApiResult.Failed -> listFailed = true
         }
         loadingList = false
     }
@@ -234,8 +249,10 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
             if (!loadingList && !loadingMore && items.size < all && count > 0 && last >= count - 6) {
                 loadingMore = true
                 val gen = generation
-                val r = api.get<List<Transaction>>("transactions", params() + mapOf("limit" to "$PAGE", "offset" to "${items.size}"))
-                if (gen == generation && r is ApiResult.Ok) items.addAll(r.data)
+                val offset = items.size
+                val r = api.get<List<Transaction>>("transactions", params() + mapOf("limit" to "$PAGE", "offset" to "$offset"))
+                // a page fits only where it was asked for: a refresh meanwhile has a shorter list, and the next scroll asks again
+                if (gen == generation && r is ApiResult.Ok && items.size == offset) items.addAll(r.data)
                 loadingMore = false
             }
         }
@@ -258,7 +275,7 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
             // one calm page that scrolls: on Accounts a swipe moves to the next account, so here it only reads on down
             LazyColumn(Modifier.fillMaxSize(), state = pageState, contentPadding = PaddingValues(start = 26.dp, end = 22.dp, top = 6.dp, bottom = 40.dp)) {
                 item("head") {
-                    AccountHead(acc, base, history, range, { range = it }, onRetry = if (periodFailed) ({ reload++ }) else null)
+                    AccountHead(acc, base, history, range, { range = it }, onRetry = if (partFailed) ({ reload++ }) else null)
                 }
                 // a quiet account (nothing in or out this period) leaves it out rather than show two empty bars
                 if (m != null && listOf(m.income, m.expense).any { (it.toBigDecimalOrNull()?.signum() ?: 0) != 0 }) item("in-out") {
@@ -298,13 +315,14 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
                     }
                 }
                 item("latest") {
-                    PageSection(latestWords(acc, items, total, loadingList)) {
-                        items.take(5).forEach { t ->
+                    PageSection(latestWords(acc, latest, latestTotal, latestFailed)) {
+                        latest.orEmpty().forEach { t ->
                             Surface(onClick = { selected = t }, shape = RoundedCornerShape(20.dp), color = glass(), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))) {
                                 AccountTransactionRow(t, acc, balances[t.id])
                             }
                         }
-                        if (items.isNotEmpty()) PartPill("All transactions") { sheet = AccountSheet.All }
+                        // always there: it is the way to search, and to try again when the list didn't load
+                        PartPill("All transactions") { sheet = AccountSheet.All }
                     }
                 }
                 item("details") {
@@ -342,7 +360,7 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
         }
         // every transaction in the account, searchable, with the balance after each; closing it clears the search
         AccountSheet.All -> if (acc != null) ModalBottomSheet(
-            onDismissRequest = { sheet = null; query = ""; type = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            onDismissRequest = { closeSheet() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         ) {
             val groups = groupByDay(items.toList())
             SearchPill(query, { query = it.take(100) }, Modifier.padding(horizontal = 16.dp, vertical = 6.dp), placeholder = "Search this account")
@@ -350,7 +368,13 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
                 TYPES.forEach { (value, label) -> ChoiceChip(type == value, { type = value }, { Text(label) }) }
             }
             LazyColumn(Modifier.fillMaxSize().fadingEdges(listState), state = listState, contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
-                if (!loadingList && items.isEmpty()) item {
+                if (!loadingList && listFailed && items.isEmpty()) item {
+                    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Couldn't load this account's transactions.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick = { reload++ }, shapes = ButtonDefaults.shapes()) { Text("Try again") }
+                    }
+                }
+                else if (!loadingList && items.isEmpty()) item {
                     Text(if (committed.isNotEmpty() || type != null) "Nothing matches." else "No transactions in this account yet.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp))
                 }
                 groups.forEach { (day, list) ->
@@ -368,7 +392,13 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
         null -> Unit
     }
 
-    selected?.let { t -> TransactionDetailHost(api, t, scope, onClose = { selected = null }, onChanged = { reload++ }) }
+    val stageEdit = LocalStageEdit.current
+    selected?.let { t ->
+        // an edit moves to the stage, so the list sheet it was opened from closes rather than cover the form
+        androidx.compose.runtime.CompositionLocalProvider(LocalStageEdit provides stageEdit?.let { edit -> { tx: Transaction, saved: () -> Unit -> closeSheet(); edit(tx, saved) } }) {
+            TransactionDetailHost(api, t, scope, onClose = { selected = null }, onChanged = { reload++ })
+        }
+    }
     if (adding && acc != null) AddTransactionScreen(
         api, onClose = { adding = false }, onSaved = { adding = false; reload++; scope.launch { snackbar?.showSnackbar("Transaction added") } }, onAdded = { reload++ },
         initial = AddForm(accountId = acc.id, rate = tidyRate(acc.exchangeRate), method = suggestedMethod(acc.group)),
@@ -409,9 +439,10 @@ private fun AccountHead(a: Account, base: String?, history: BalanceHistory?, ran
     val bal = a.balance.toBigDecimalOrNull() ?: BigDecimal.ZERO
     Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         AccountLine(a, base)
-        PartHero("${if (a.isLiability) "owed" else "balance"}, ${a.currency}", heroExact(if (a.isLiability) bal.abs() else bal))
+        // an overpaid card holds a credit, so only a balance below zero on a card or a loan is "owed"
+        PartHero("${if (a.owes()) "owed" else "balance"}, ${a.currency}", heroExact(if (a.owes()) bal.abs() else bal))
         Box(Modifier.fillMaxWidth(0.94f)) { Sentence(accountBalanceSentence(a, base)) }
-        onRetry?.let { PartPill("Couldn't load this period. Try again", it) }
+        onRetry?.let { PartPill("Some of this account didn't load. Try again", it) }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HistoryRange.entries.forEach { r -> ChoiceChip(range == r, { onRange(r) }, { Text(r.label) }) }
         }
@@ -458,13 +489,13 @@ private fun StatementFigure(label: String, amount: String, currency: String) {
     }
 }
 
-/** "[BML Current] has [78 transactions]. The latest was [Hulhumale Fresh] on [Sat 12 Dec]." */
-private fun latestWords(a: Account, items: List<Transaction>, total: Int?, loading: Boolean): String {
-    val first = items.firstOrNull()
-    val n = total ?: items.size
+/** "[BML Current] has [78 transactions]. The latest was [Hulhumale Fresh] on [Sat 12 Dec]." [latest] is null until it loads. */
+private fun latestWords(a: Account, latest: List<Transaction>?, total: Int, failed: Boolean): String {
+    val first = latest?.firstOrNull()
     return when {
-        first != null -> "[${a.name}] has [$n ${if (n == 1) "transaction" else "transactions"}]. The latest was [${first.title()}] on [${dayName(LocalDate.parse(first.date))}]."
-        loading -> "Loading what went through [${a.name}]…"
+        first != null -> "[${a.name}] has [$total ${if (total == 1) "transaction" else "transactions"}]. The latest was [${first.title()}] on [${dayName(LocalDate.parse(first.date))}]."
+        failed -> "Couldn't load what went through [${a.name}]. All transactions tries again."
+        latest == null -> "Loading what went through [${a.name}]…"
         else -> "Nothing has gone through [${a.name}] yet."
     }
 }

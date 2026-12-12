@@ -14,8 +14,13 @@ class AccountsDeckLogicTest {
     @Test fun netWorthSaysWhatIsOwedAndOverdrawn() {
         val summary = AccountSummary(assets = "14283.21", liabilities = "0", total = "11573.21", currency = "MVR")
         assertEquals("You're worth [MVR 11,573.21] across [3 accounts]. [1] is overdrawn.", netWorthSentence(summary, listOf(current, mib, usd)))
-        val owing = AccountSummary(assets = "5000", liabilities = "-1200", total = "3800", currency = "MVR")
+        // the API's liabilities are what is owed, so a debt is above zero and a card in credit below it
+        val owing = AccountSummary(assets = "5000", liabilities = "1200", total = "3800", currency = "MVR")
         assertEquals("You're worth [MVR 3,800.00] across [1 account]. You owe [MVR 1,200.00].", netWorthSentence(owing, listOf(mib)))
+        val credit = AccountSummary(assets = "5000", liabilities = "-200", total = "5200", currency = "MVR")
+        assertEquals("You're worth [MVR 5,200.00] across [1 account].", netWorthSentence(credit, listOf(mib)))
+        // an account left out of the stats is not in the count
+        assertEquals("You're worth [MVR 3,800.00] across [1 account]. You owe [MVR 1,200.00].", netWorthSentence(owing, listOf(mib, mib.copy(id = "x", excludeFromStats = true))))
     }
 
     @Test fun anAccountSaysItsBalance() {
@@ -55,6 +60,10 @@ class AccountsDeckLogicTest {
         assertEquals("[okoko] is empty. Nothing has gone through it yet.", accountPartSentence(acc("okoko", "savings", "0"), "MVR", null, null))
         val visa = acc("Visa", "card", "-4000", liability = true, limit = "5000")
         assertEquals("You owe [MVR 4,000.00] on [Visa]. That's [80%] of its limit. That's [MVR 500.00] more than 30 days ago.", accountPartSentence(visa.copy(transactionCount = 3), "MVR", listOf("-3500", "-4000"), null))
+        // an overpaid card holds a credit, and a credit that shrank is a fall, not more owed
+        val overpaid = acc("Visa", "card", "100", liability = true, limit = "5000").copy(transactionCount = 3)
+        assertEquals("[Visa] holds [MVR 100.00]. It's down [MVR 100.00] in 30 days.", accountPartSentence(overpaid, "MVR", listOf("200", "100"), null))
+        assertEquals(true, visa.owes()); assertEquals(false, overpaid.owes())
     }
 
     @Test fun anAccountShowsUpToThreeFacts() {

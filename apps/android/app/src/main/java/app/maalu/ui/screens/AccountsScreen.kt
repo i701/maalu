@@ -10,6 +10,7 @@ import app.maalu.data.heroNumber
 import app.maalu.data.isOverdrawn
 import app.maalu.data.netWorthSentence
 import app.maalu.data.heroExact
+import app.maalu.data.owes
 import app.maalu.data.spacedNumber
 import android.content.ClipData
 import androidx.compose.foundation.clickable
@@ -258,7 +259,15 @@ private fun AccountsDeck(data: AccountsData, startAt: String?, onOpen: (Account)
             AccountsPart.Archived, null -> Glow(GlowFamily.Lime, GlowShape.Quiet)
         }
     }
-    PartDeck(parts.size, glowOf, deck = deck) { page ->
+    val keyOf: (Int) -> Any = { page ->
+        when (val part = parts.getOrNull(page)) {
+            AccountsPart.Worth -> "worth"
+            is AccountsPart.One -> part.account.id
+            AccountsPart.Archived -> "archived"
+            null -> page
+        }
+    }
+    PartDeck(parts.size, glowOf, deck = deck, key = keyOf) { page ->
         when (val part = parts[page]) {
             AccountsPart.Worth -> data.summary?.let { s -> WorthPart(s, data.accounts) { a -> pageOf(a).takeIf { it >= 0 }?.let { scope.launch { deck.animateScrollToPage(it) } } } }
             is AccountsPart.One -> part.account.let { a -> AccountPart(a, base, data.trends[a.id], data.goals.firstOrNull { it.account?.id == a.id }) { onOpen(a) } }
@@ -314,8 +323,8 @@ private fun AccountPart(a: Account, base: String?, trend: List<String>?, goal: G
     val bal = a.balance.toBigDecimalOrNull() ?: BigDecimal.ZERO
     PartFrame(
         accountPartSentence(a, base, trend, goal),
-        "${if (a.isLiability) "owed" else "balance"}, ${a.currency}",
-        heroExact(if (a.isLiability) bal.abs() else bal),
+        "${if (a.owes()) "owed" else "balance"}, ${a.currency}",
+        heroExact(if (a.owes()) bal.abs() else bal),
         above = { AccountLine(a, base) },
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {

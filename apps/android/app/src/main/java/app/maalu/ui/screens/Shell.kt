@@ -109,7 +109,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 val LocalSnackbar = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.material3.SnackbarHostState?> { null }
 
 /** How a page hands a transaction to the stage to be edited there, with Cancel and Save on the bar; null off the stage. */
-val LocalStageEdit = androidx.compose.runtime.staticCompositionLocalOf<((app.maalu.data.Transaction) -> Unit)?> { null }
+val LocalStageEdit = androidx.compose.runtime.staticCompositionLocalOf<((app.maalu.data.Transaction, onSaved: () -> Unit) -> Unit)?> { null }
 
 /** The four everyday places, side by side on the stage in the dial's order, and their names on the dial. Everything else is under Settings. */
 private val Sections = listOf(ACCOUNTS, DASHBOARD, TRANSACTIONS, BUDGET)
@@ -170,6 +170,8 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
     var adding by remember { mutableStateOf<String?>(null) }
     // the transaction being edited on the stage, handed over by a page's transaction sheet
     var editingTx by remember { mutableStateOf<app.maalu.data.Transaction?>(null) }
+    // what the page the edit came from does after a save: it reloads its own data and keeps its search, filters and day
+    var editSaved by remember { mutableStateOf<(() -> Unit)?>(null) }
     // what the stage's form is doing: editing a transaction, or adding one of a type from the bar
     val stageForm: Any? = editingTx ?: adding
     // the type the form on the stage is set to now, which the stage's gradient follows
@@ -271,7 +273,7 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
         selected == MORE -> ({ selected = DASHBOARD })
         else -> null
     }
-        androidx.compose.runtime.CompositionLocalProvider(LocalSnackbar provides snackbar, LocalStageAdds provides adds, LocalStageTasks provides tasks, LocalPeriod provides periodControls, LocalStageEdit provides { t -> addingType = t.type; editingTx = t }) { Box(Modifier.fillMaxSize()) { Scaffold(
+        androidx.compose.runtime.CompositionLocalProvider(LocalSnackbar provides snackbar, LocalStageAdds provides adds, LocalStageTasks provides tasks, LocalPeriod provides periodControls, LocalStageEdit provides { t, saved -> addingType = t.type; editSaved = saved; editingTx = t }) { Box(Modifier.fillMaxSize()) { Scaffold(
             // clear, so the backdrop shows through the page and its top bar
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -375,8 +377,9 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                     label = "stage form",
                 ) { form ->
                     if (form is app.maalu.data.Transaction) AddTransactionScreen(
-                        api, editing = form, onClose = { editingTx = null },
-                        onSaved = { editingTx = null; added++; scope.launch { snackbar.showSnackbar("Changes saved") } },
+                        api, editing = form, onClose = { editingTx = null; editSaved = null },
+                        // not added++, which would rebuild the sections and lose the search, filters and day the edit came from
+                        onSaved = { editingTx = null; editSaved?.invoke(); editSaved = null; scope.launch { snackbar.showSnackbar("Changes saved") } },
                         onStage = true,
                         onType = { addingType = it },
                         // the outgoing form, fading after Cancel or Save, is no longer the one being edited

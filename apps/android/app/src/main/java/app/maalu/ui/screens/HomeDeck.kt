@@ -217,7 +217,7 @@ internal fun HomeDeck(
     } }
 
     // holding a part anywhere its own buttons and rows are not, or a dot, opens "Arrange the dashboard"
-    PartDeck(pages, glowOf, onHold = onArrange, holdLabel = "Arrange the dashboard") { page ->
+    PartDeck(pages, glowOf, onHold = onArrange, holdLabel = "Arrange the dashboard", key = { parts.getOrNull(it)?.name ?: "rest" }) { page ->
         when (parts.getOrNull(page)) {
             DeckPart.Available -> available?.let { AvailablePart(it, greeting, today, dayNote, onOpenPlan) { sheet = DeckPart.Available } }
             DeckPart.Kept -> figures?.let { KeptPart(it.totals.income, it.totals.expense, currency) }

@@ -185,11 +185,18 @@ fun TransactionsScreen(api: Api, initial: TxFilters? = null, onInitialUsed: () -
         // the timeline's day always has its totals; the list has them once it is narrowed
         val filtered = committed.isNotEmpty() || filters.isFiltered() || shownDay != null
         coroutineScope {
-            // shortcut: a day of more than 200 shows its first 200; page it like the list if a day ever holds more
             val page = async { api.get<List<Transaction>>("transactions", f + mapOf("limit" to "${if (shownDay != null) DAY else PAGE}", "offset" to "0")) }
             val sums = async { if (filtered && !filters.planned) api.get<Totals>("transactions/summary", f) else null }
             when (val r = page.await()) {
-                is ApiResult.Ok -> { items.clear(); items.addAll(r.data); total = r.total ?: r.data.size }
+                is ApiResult.Ok -> {
+                    items.clear(); items.addAll(r.data); total = r.total ?: r.data.size
+                    // the timeline shows a whole day by the hour, so a day of more than one page loads the rest now rather than on scroll
+                    while (shownDay != null && items.size < (total ?: 0)) {
+                        val more = api.get<List<Transaction>>("transactions", f + mapOf("limit" to "$DAY", "offset" to "${items.size}"))
+                        if (more !is ApiResult.Ok || more.data.isEmpty()) break
+                        items.addAll(more.data)
+                    }
+                }
                 is ApiResult.Failed -> error = r.message
             }
             totals = (sums.await() as? ApiResult.Ok)?.data
@@ -355,8 +362,11 @@ fun TransactionsScreen(api: Api, initial: TxFilters? = null, onInitialUsed: () -
         onSelectAll = {
             scope.launch {
                 bulkBusy = true
+                // a new search, filter or day reloads the list (and moves the generation) while this is on its way: then these ids are
+                // another list's, and taking them would let a bulk action reach rows no longer shown
+                val gen = generation
                 when (val r = api.get<List<String>>("transactions/ids", params())) {
-                    is ApiResult.Ok -> { picked = r.data.toSet(); wide = true }
+                    is ApiResult.Ok -> if (gen == generation) { picked = r.data.toSet(); wide = true }
                     is ApiResult.Failed -> snackbar?.showSnackbar(r.message.lines().first())
                 }
                 bulkBusy = false

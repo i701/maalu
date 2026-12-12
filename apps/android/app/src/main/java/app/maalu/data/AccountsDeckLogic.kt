@@ -9,13 +9,20 @@ private fun dec(s: String?): BigDecimal = s?.toBigDecimalOrNull() ?: BigDecimal.
 /** An account that holds your money but has gone below zero; a card or a loan below zero is only owed. */
 fun Account.isOverdrawn(): Boolean = !isLiability && dec(balance).signum() < 0
 
+/** A card or a loan below zero, which is money owed; one above zero has been overpaid and holds a credit. */
+fun Account.owes(): Boolean = isLiability && dec(balance).signum() < 0
+
 private fun count(n: Int, one: String, many: String) = "$n ${if (n == 1) one else many}"
 
-/** The net worth part: what you're worth across how many accounts, what you owe, and how many are overdrawn. */
+/**
+ * The net worth part: what you're worth across the accounts it counts (the API leaves out those excluded from the stats), what you
+ * owe, and how many are overdrawn. The API's liabilities are what is owed, so below zero they are a credit and say nothing.
+ */
 fun netWorthSentence(summary: AccountSummary, accounts: List<Account>): String {
-    val owed = dec(summary.liabilities).abs()
+    val owed = dec(summary.liabilities)
     val over = accounts.count { it.isOverdrawn() }
-    return "You're worth [${formatMoney(summary.total, summary.currency)}] across [${count(accounts.size, "account", "accounts")}]." +
+    val counted = accounts.count { !it.excludeFromStats }
+    return "You're worth [${formatMoney(summary.total, summary.currency)}] across [${count(counted, "account", "accounts")}]." +
         (if (owed.signum() > 0) " You owe [${formatMoney(owed.toPlainString(), summary.currency)}]." else "") +
         (if (over > 0) " [$over] ${if (over == 1) "is" else "are"} overdrawn." else "")
 }
@@ -28,7 +35,7 @@ fun accountBalanceSentence(a: Account, baseCurrency: String?): String {
     val bal = dec(a.balance)
     val amount = formatMoney(bal.abs().toPlainString(), a.currency)
     val head = when {
-        a.isLiability && bal.signum() <= 0 -> "You owe [$amount] on [${a.name}]." + (creditUsage(a.balance, a.creditLimit)?.let { " That's [${it.percent}%] of its limit." } ?: "")
+        a.owes() -> "You owe [$amount] on [${a.name}]." + (creditUsage(a.balance, a.creditLimit)?.let { " That's [${it.percent}%] of its limit." } ?: "")
         bal.signum() < 0 -> "[${a.name}] is overdrawn by [$amount]."
         else -> "[${a.name}] holds [$amount]."
     }
@@ -102,8 +109,10 @@ fun accountPartSentence(a: Account, base: String?, trend: List<String>?, goal: G
     val money = formatMoney(change.abs().toPlainString(), a.currency)
     return head + when {
         change.signum() == 0 -> " It hasn't moved in 30 days."
-        // on a card or a loan the balance is what's owed, below zero
-        a.isLiability -> if (change.signum() < 0) " That's [$money] more than 30 days ago." else " That's [$money] less than 30 days ago."
+        // on a card or a loan that was and still is in debt, the balance is what's owed, below zero; a credit or a move across zero
+        // reads as the plain change in the balance
+        a.isLiability && trend.orEmpty().let { dec(it.first()).signum() <= 0 && dec(it.last()).signum() <= 0 } ->
+            if (change.signum() < 0) " That's [$money] more than 30 days ago." else " That's [$money] less than 30 days ago."
         change.signum() > 0 -> " It's up [$money] in 30 days."
         else -> " It's down [$money] in 30 days."
     }

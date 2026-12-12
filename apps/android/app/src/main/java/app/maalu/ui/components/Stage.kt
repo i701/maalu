@@ -458,15 +458,16 @@ fun StageBar(
                         Icon(Icons.Rounded.Add, "Add", Modifier.size(30.dp))
                     }
                     else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        // the second way to finish sits beside Done, quieter than it
+                        // the second way to finish sits beside Done, quieter than it; weighted, so Done is measured first and keeps its room,
+                        // and in a narrow window with large text this one gives way and ends in "…" (its full name is still read out)
                         val more = task?.more
                         if (labels.second != null && more != null) OutlinedButton(
                             onClick = { more.onClick() },
                             shapes = ButtonDefaults.shapes(),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             contentPadding = PaddingValues(horizontal = 18.dp),
-                            modifier = Modifier.height(52.dp).semantics { contentDescription = more.spoken },
-                        ) { Text(labels.second.orEmpty(), style = MaterialTheme.typography.titleSmall, maxLines = 1) }
+                            modifier = Modifier.weight(1f, fill = false).height(52.dp).semantics { contentDescription = more.spoken },
+                        ) { Text(labels.second.orEmpty(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         Button(
                             onClick = { task?.onDone?.invoke() },
                             shapes = ButtonDefaults.shapes(),

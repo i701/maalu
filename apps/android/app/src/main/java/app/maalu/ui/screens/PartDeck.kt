@@ -53,6 +53,8 @@ internal fun PartDeck(
     holdLabel: String? = null,
     // given when a part moves the deck itself, as Accounts' net worth rows do
     deck: PagerState = rememberPagerState { pages },
+    // what each page shows, so the deck stays on the same part when a refresh adds or drops one before it
+    key: ((Int) -> Any)? = null,
     page: @Composable (Int) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -63,7 +65,7 @@ internal fun PartDeck(
     val hold by rememberUpdatedState(onHold?.let { { haptics.performHapticFeedback(HapticFeedbackType.LongPress); it() } })
 
     Box(Modifier.fillMaxSize()) {
-        VerticalPager(deck, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { p ->
+        VerticalPager(deck, Modifier.fillMaxSize(), beyondViewportPageCount = 1, key = key) { p ->
             Box(
                 // the faded neighbours lie over this part, so the settled one is raised and takes every touch on its whole area (an empty
                 // handler does that when there is nothing to hold for)
