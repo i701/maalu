@@ -35,6 +35,8 @@ import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Timeline
+import androidx.compose.runtime.collectAsState
 import app.maalu.ui.components.PrimaryButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -105,6 +107,10 @@ fun SettingsScreen(api: Api, onPeriodsChanged: () -> Unit = {}) {
     var changingPeriod by remember { mutableStateOf(false) }
     val snackbar = LocalSnackbar.current
     val scope = rememberCoroutineScope()
+    // how Transactions is drawn, kept on this device
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val looks = remember { app.maalu.data.ThemeStore(context.applicationContext) }
+    val timeline by looks.timeline.collectAsState(initial = false)
     fun say(text: String) { scope.launch { snackbar?.showSnackbar(text) } }
 
     LaunchedEffect(reload) {
@@ -182,6 +188,15 @@ fun SettingsScreen(api: Api, onPeriodsChanged: () -> Unit = {}) {
                             onPick = { r -> save({ it.copy(defaultAccountId = r?.id) }, defaultAccountJson(r?.id)) },
                         )
                         Text("A new transaction starts in this account.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                item {
+                    SettingsGroup("Transactions", Icons.Outlined.Timeline) {
+                        app.maalu.ui.components.SegmentedPills(listOf(false to "List", true to "Timeline"), timeline, { on -> scope.launch { looks.saveTimeline(on) } })
+                        Text(
+                            "List shows every day together. Timeline shows one day at a time, in order of time. Kept on this device.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
                 budget?.let { b ->

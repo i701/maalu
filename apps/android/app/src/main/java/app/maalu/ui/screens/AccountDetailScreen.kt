@@ -3,6 +3,35 @@
 package app.maalu.ui.screens
 
 import app.maalu.data.periodOf
+import app.maalu.data.accountGoalSentence
+import app.maalu.data.heroExact
+import app.maalu.data.kindLabel
+import app.maalu.ui.components.LocalStageGlow
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material3.HorizontalDivider
+import app.maalu.data.CategoryTotals
+import app.maalu.data.Goal
+import app.maalu.data.accountBalanceSentence
+import app.maalu.data.canHaveCards
+import app.maalu.data.cardsOf
+import app.maalu.data.cardsSentence
+import app.maalu.data.creditUsage
+import app.maalu.data.heroNumber
+import app.maalu.data.inOutSentence
+import app.maalu.data.isOverdrawn
+import app.maalu.data.kept
+import app.maalu.data.spendableByGroup
+import app.maalu.data.spendingRows
+import app.maalu.data.statementSentence
+import app.maalu.ui.components.Glow
+import app.maalu.ui.components.GlowFamily
+import app.maalu.ui.components.GlowShape
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import java.math.BigDecimal
 import app.maalu.data.label
 import app.maalu.data.Span
 import androidx.compose.material.icons.outlined.History
@@ -95,7 +124,6 @@ import app.maalu.data.groupByDay
 import app.maalu.data.groupLabel
 import app.maalu.data.historySummary
 import app.maalu.data.repayForm
-import app.maalu.data.statementLine
 import app.maalu.data.suggestedMethod
 import app.maalu.data.tidyRate
 import app.maalu.data.title
@@ -153,6 +181,12 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
     var repaying by remember { mutableStateOf<AddForm?>(null) }
     var ratesFor by remember { mutableStateOf<Account?>(null) }
     var cards by remember { mutableStateOf<List<Card>>(emptyList()) }
+    // what the account spent on this period by category, and the goals that follow its balance
+    var cats by remember { mutableStateOf<CategoryTotals?>(null) }
+    var goals by remember { mutableStateOf<List<Goal>>(emptyList()) }
+    // the fuller view behind a part: every category, or every transaction with search
+    var sheet by remember { mutableStateOf<AccountSheet?>(null) }
+    val pageState = rememberLazyListState()
     val snackbar = LocalSnackbar.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
@@ -176,6 +210,8 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
         period = api.periodOf(LocalDate.now())
         month = period?.let { (api.get<Totals>("transactions/summary", mapOf("account_id" to accountId, "date_from" to "${it.from}", "date_to" to "${it.to}")) as? ApiResult.Ok)?.data }
         periodFailed = month == null
+        cats = period?.let { (api.get<CategoryTotals>("transactions/categories", mapOf("account_id" to accountId, "date_from" to "${it.from}", "date_to" to "${it.to}")) as? ApiResult.Ok)?.data }
+        goals = (api.get<List<Goal>>("goals") as? ApiResult.Ok)?.data.orEmpty().filter { it.account?.id == accountId }
         statement = if (acc.group == "card" && acc.statementDay != null) (api.get<CardStatement>("accounts/$accountId/statement") as? ApiResult.Ok)?.data else null
         balances = (api.get<List<BalanceAfter>>("accounts/$accountId/balances-after", mapOf("limit" to "500")) as? ApiResult.Ok)?.data.orEmpty().associate { it.transactionId to it.balance }
         refreshing = false
@@ -206,60 +242,114 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
     }
 
     val acc = account
+    // the stage keeps the account's own light from the Accounts deck, dimmed so the page reads over it
+    val report = LocalStageGlow.current
+    val glow = acc?.let { Glow(accountGlow(it, overdue = statement?.state == "overdue").family, GlowShape.Quiet) }
+    LaunchedEffect(glow) { report(glow) }
     when {
         failed != null -> LoadFailed(failed ?: "", onRetry = { failed = null; reload++ })
         acc == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         else -> PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; reload++ }, modifier = Modifier.fillMaxSize()) {
-            val groups = groupByDay(items.toList())
-            LazyColumn(Modifier.fillMaxSize().fadeInOnAppear().fadingEdges(listState), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
-                item { Header(acc, month, period) }
-                if (periodFailed) item {
-                    TextButton(onClick = { reload++ }, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(horizontal = 8.dp)) {
-                        Text("Couldn't load this period's in and out. Try again")
+            val m = month
+            val st = statement
+            val base = m?.currency
+            val spent = cats?.let { c -> spendingRows(c.categories, top = 2).takeIf { it.isNotEmpty() }?.let { c.currency to it } }
+            val linked = cardsOf(cards, acc.id)
+            // one calm page that scrolls: on Accounts a swipe moves to the next account, so here it only reads on down
+            LazyColumn(Modifier.fillMaxSize(), state = pageState, contentPadding = PaddingValues(start = 26.dp, end = 22.dp, top = 6.dp, bottom = 40.dp)) {
+                item("head") {
+                    AccountHead(acc, base, history, range, { range = it }, onRetry = if (periodFailed) ({ reload++ }) else null)
+                }
+                // a quiet account (nothing in or out this period) leaves it out rather than show two empty bars
+                if (m != null && listOf(m.income, m.expense).any { (it.toBigDecimalOrNull()?.signum() ?: 0) != 0 }) item("in-out") {
+                    PageSection(inOutSentence(m.income, m.expense, m.currency)) { InOutSlabs(m.income, m.expense, m.currency) }
+                }
+                spent?.let { (currency, rows) ->
+                    item("spent") {
+                        PageSection(spentWords(rows, currency)) {
+                            SpendingBars(rows)
+                            PartPill("Every category") { sheet = AccountSheet.Spent }
+                        }
                     }
                 }
-                item {
-                    Actions(
-                        acc,
-                        onAdd = { adding = true }, onAdjust = { adjusting = true }, onEdit = { editing = true },
-                        onArchive = {
-                            scope.launch {
-                                when (val r = api.post("accounts/${acc.id}/archive")) {
-                                    is ApiResult.Ok -> {
-                                        onBack()
-                                        if (snackbar?.showSnackbar("${acc.name} archived. Find it under Archived on the Accounts list", actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) api.post("accounts/${acc.id}/unarchive")
-                                    }
-                                    is ApiResult.Failed -> snackbar?.showSnackbar(r.message.lines().first())
-                                }
-                            }
-                        },
-                        onDelete = { deleting = true },
-                        // a foreign-currency account can show how its currency's market rate moved
-                        onRates = if (month != null && acc.currency != month?.currency) ({ ratesFor = acc }) else null,
-                    )
+                goals.forEach { g ->
+                    item("goal-${g.id}") {
+                        PageSection(accountGoalSentence(g)) { PartBar(g.name, if (g.reached) "Reached" else "${g.percent}%", g.percent, MaterialTheme.colorScheme.primary) }
+                    }
                 }
-                statement?.let { st ->
-                    // the statement's Repay pays from the account the card is repaid from, when its card names one
-                    val from = cards.firstOrNull { it.kind == "credit" && it.account.id == acc.id }?.repayAccount?.id
-                    item { StatementPanel(st) { repaying = repayForm(acc, st.remaining, from) } }
-                }
-                item {
-                    AccountCardsSection(
-                        api, acc, allAccounts, cards, archived = false, onRepay = { form -> repaying = form },
-                        onChanged = { reload++ }, say = { m -> scope.launch { snackbar?.showSnackbar(m) } },
-                    )
-                }
-                item { BalanceChart(acc, history, range) { range = it } }
-                item {
-                    Column {
-                        SearchPill(query, { query = it.take(100) }, Modifier.padding(horizontal = 16.dp, vertical = 6.dp), placeholder = "Search this account")
-                        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            TYPES.forEach { (value, label) ->
-                                ChoiceChip(type == value, { type = value }, { Text(label) })
+                st?.let { s ->
+                    item("statement") {
+                        PageSection(statementSentence(s)) {
+                            StatementFigures(s)
+                            if ((s.remaining.toBigDecimalOrNull()?.signum() ?: 0) > 0) {
+                                // Repay pays from the account the card is repaid from, when its card names one
+                                val from = cards.firstOrNull { it.kind == "credit" && it.account.id == acc.id }?.repayAccount?.id
+                                PartPill("Repay ${formatMoney(s.remaining, s.currency)}") { repaying = repayForm(acc, s.remaining, from) }
                             }
                         }
                     }
                 }
+                if (canHaveCards(acc.group) || linked.own.isNotEmpty() || linked.repaid.isNotEmpty()) item("cards") {
+                    PageSection(cardsSentence(acc, linked)) {
+                        AccountCardsSection(
+                            api, acc, allAccounts, cards, archived = false, onRepay = { form -> repaying = form },
+                            onChanged = { reload++ }, say = { msg -> scope.launch { snackbar?.showSnackbar(msg) } }, bare = true,
+                        )
+                    }
+                }
+                item("latest") {
+                    PageSection(latestWords(acc, items, total, loadingList)) {
+                        items.take(5).forEach { t ->
+                            Surface(onClick = { selected = t }, shape = RoundedCornerShape(20.dp), color = glass(), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))) {
+                                AccountTransactionRow(t, acc, balances[t.id])
+                            }
+                        }
+                        if (items.isNotEmpty()) PartPill("All transactions") { sheet = AccountSheet.All }
+                    }
+                }
+                item("details") {
+                    PageSection("Everything about [${acc.name}], and what you can do with it.") {
+                        AccountDetails(acc, base)
+                        AccountActions(
+                            onAdd = { adding = true }, onAdjust = { adjusting = true }, onEdit = { editing = true },
+                            onArchive = {
+                                scope.launch {
+                                    when (val r = api.post("accounts/${acc.id}/archive")) {
+                                        is ApiResult.Ok -> {
+                                            onBack()
+                                            if (snackbar?.showSnackbar("${acc.name} archived. Find it under Archived on the Accounts list", actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) api.post("accounts/${acc.id}/unarchive")
+                                        }
+                                        is ApiResult.Failed -> snackbar?.showSnackbar(r.message.lines().first())
+                                    }
+                                }
+                            },
+                            onDelete = { deleting = true },
+                            // a foreign-currency account can show how its currency's market rate moved
+                            onRates = if (m != null && acc.currency != m.currency) ({ ratesFor = acc }) else null,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    when (sheet) {
+        // every category this account spent on, none folded into Other
+        AccountSheet.Spent -> ModalBottomSheet(onDismissRequest = { sheet = null }) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
+                cats?.let { SpendingCard(it.categories, it.currency, top = Int.MAX_VALUE) }
+            }
+        }
+        // every transaction in the account, searchable, with the balance after each; closing it clears the search
+        AccountSheet.All -> if (acc != null) ModalBottomSheet(
+            onDismissRequest = { sheet = null; query = ""; type = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
+            val groups = groupByDay(items.toList())
+            SearchPill(query, { query = it.take(100) }, Modifier.padding(horizontal = 16.dp, vertical = 6.dp), placeholder = "Search this account")
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TYPES.forEach { (value, label) -> ChoiceChip(type == value, { type = value }, { Text(label) }) }
+            }
+            LazyColumn(Modifier.fillMaxSize().fadingEdges(listState), state = listState, contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
                 if (!loadingList && items.isEmpty()) item {
                     Text(if (committed.isNotEmpty() || type != null) "Nothing matches." else "No transactions in this account yet.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp))
                 }
@@ -270,11 +360,12 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
                         MorphTile({ selected = t }, first = i == 0, last = i == list.lastIndex, modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 2.dp)) {
                             AccountTransactionRow(t, acc, balances[t.id])
                         }
-                     }}
+                    } }
                 }
                 if (loadingMore) item { Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
             }
         }
+        null -> Unit
     }
 
     selected?.let { t -> TransactionDetailHost(api, t, scope, onClose = { selected = null }, onChanged = { reload++ }) }
@@ -306,113 +397,118 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
     }
 }
 
-/** "this month", or "25 Nov – 24 Dec" when the budget period is not the calendar month. */
-private fun periodWords(period: Span?): String {
-    if (period == null || period.from.dayOfMonth == 1) return "this month"
-    return period.label()
-}
+/** The fuller views behind the page: every category, or every transaction with search. */
+private enum class AccountSheet { Spent, All }
 
-/** The balance, in its colour, with what came in and went out this period. */
+/**
+ * The top of an account's page: its bank and number, the balance (or what is owed) as the figure, what it holds in a sentence, and its
+ * line over 30 days, 90 days or a year with the figures that matter on it.
+ */
 @Composable
-private fun Header(a: Account, month: Totals?, period: Span?) {
-    val negative = a.balance.startsWith("-")
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Surface(modifier = Modifier.elevation(2, MaterialTheme.shapes.extraLarge), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
-            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(if (a.isLiability) "Owed" else "Balance", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                MoneyText(
-                    if (a.isLiability) a.balance.removePrefix("-") else a.balance, a.currency,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = if (negative && !a.isLiability) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                )
-                if (a.currency != month?.currency && month != null && a.exchangeRate.toBigDecimalOrNull()?.compareTo(java.math.BigDecimal.ONE) != 0) {
-                    Text("≈ ${formatMoney(a.baseBalance, month.currency)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun AccountHead(a: Account, base: String?, history: BalanceHistory?, range: HistoryRange, onRange: (HistoryRange) -> Unit, onRetry: (() -> Unit)?) {
+    val bal = a.balance.toBigDecimalOrNull() ?: BigDecimal.ZERO
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        AccountLine(a, base)
+        PartHero("${if (a.isLiability) "owed" else "balance"}, ${a.currency}", heroExact(if (a.isLiability) bal.abs() else bal))
+        Box(Modifier.fillMaxWidth(0.94f)) { Sentence(accountBalanceSentence(a, base)) }
+        onRetry?.let { PartPill("Couldn't load this period. Try again", it) }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HistoryRange.entries.forEach { r -> ChoiceChip(range == r, { onRange(r) }, { Text(r.label) }) }
+        }
+        val points: List<AccountBalancePoint> = history?.points.orEmpty()
+        if (points.size < 2) Text(if (history == null) "Loading…" else "Not enough history yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else {
+            LineChart(points.map { it.balance.toDoubleOrNull() ?: 0.0 }, accountInk(a), Modifier.height(140.dp).semantics { contentDescription = "Balance history chart" })
+            historySummary(points)?.let { s ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Summary("Start", s.start.toPlainString(), a.currency); Summary("End", s.end.toPlainString(), a.currency)
+                    Summary("Low", s.low.toPlainString(), a.currency); Summary("High", s.high.toPlainString(), a.currency)
                 }
-                Text(listOfNotNull(groupLabel(a.group), a.bank, a.accountNumber).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                creditLine(a)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
-        if (month != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MonthCard("In ${periodWords(period)}", month.income, month.currency, Modifier.weight(1f))
-            MonthCard("Out ${periodWords(period)}", month.expense, month.currency, Modifier.weight(1f))
-        }
     }
 }
 
-private fun creditLine(a: Account): String? =
-    app.maalu.data.creditUsage(a.balance, a.creditLimit)?.let { "${it.percent}% of ${formatMoney(it.limit.toPlainString(), a.currency)} used" }
-
+/** One section of the page: a hairline, its sentence, then what it shows, with room around it. */
 @Composable
-private fun MonthCard(label: String, amount: String, currency: String, modifier: Modifier) {
-    Surface(modifier.elevation(2, MaterialTheme.shapes.large), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            MoneyText(amount, currency, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold))
-        }
+private fun PageSection(words: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 36.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+        Box(Modifier.fillMaxWidth(0.94f).padding(top = 12.dp)) { Sentence(words) }
+        content()
     }
 }
 
+/** A card's statement figures on a see-through panel. */
 @Composable
-private fun Actions(a: Account, onAdd: () -> Unit, onAdjust: () -> Unit, onEdit: () -> Unit, onArchive: () -> Unit, onDelete: () -> Unit, onRates: (() -> Unit)? = null) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PrimaryButton(onClick = onAdd) { Icon(Icons.Outlined.Add, null, Modifier.padding(end = 6.dp)); Text("Add transaction") }
-            SecondaryButton(onClick = onAdjust) { Icon(Icons.Outlined.Tune, null, Modifier.padding(end = 6.dp)); Text("Adjust balance") }
-            SecondaryButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, null, Modifier.padding(end = 6.dp)); Text("Edit") }
-            SecondaryButton(onClick = onArchive) { Icon(Icons.Outlined.Archive, null, Modifier.padding(end = 6.dp)); Text("Archive") }
-            if (onRates != null) SecondaryButton(onClick = onRates) { Icon(Icons.Outlined.History, null, Modifier.padding(end = 6.dp)); Text("Rate history") }
-            DangerButton(onClick = onDelete) { Icon(Icons.Outlined.Delete, null, Modifier.padding(end = 6.dp)); Text("Delete") }
-        }
-    }
-}
-
-/** A card's latest statement: what to pay and by when, the four figures, and Repay. */
-@Composable
-private fun StatementPanel(s: CardStatement, onRepay: () -> Unit) {
-    Surface(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).elevation(2, MaterialTheme.shapes.extraLarge), shape = MaterialTheme.shapes.extraLarge, color = if (s.state == "overdue") MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Statement", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(statementLine(s), style = MaterialTheme.typography.titleSmall)
-            StatementFigure("Statement balance", s.statementBalance, s.currency)
-            StatementFigure("Paid since", s.paidSince, s.currency)
-            StatementFigure("Spent since (next statement)", s.spentSince, s.currency)
-            StatementFigure("Owed now", s.owedNow, s.currency)
-            if (s.remaining.toBigDecimalOrNull()?.signum()?.let { it > 0 } == true) PrimaryButton(onClick = onRepay, modifier = Modifier.fillMaxWidth()) { Text("Repay ${formatMoney(s.remaining, s.currency)}") }
-        }
+private fun StatementFigures(s: CardStatement) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(glass()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        StatementFigure("Statement balance", s.statementBalance, s.currency)
+        StatementFigure("Paid since", s.paidSince, s.currency)
+        StatementFigure("Spent since (next statement)", s.spentSince, s.currency)
+        StatementFigure("Owed now", s.owedNow, s.currency)
     }
 }
 
 @Composable
 private fun StatementFigure(label: String, amount: String, currency: String) {
     Row(Modifier.fillMaxWidth()) {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        MoneyText(amount, currency, style = MaterialTheme.typography.bodySmall)
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        MoneyText(amount, currency, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
-/** The balance at the end of each day, as a line, with 30 days / 90 days / 1 year and the figures that matter. */
+/** "[BML Current] has [78 transactions]. The latest was [Hulhumale Fresh] on [Sat 12 Dec]." */
+private fun latestWords(a: Account, items: List<Transaction>, total: Int?, loading: Boolean): String {
+    val first = items.firstOrNull()
+    val n = total ?: items.size
+    return when {
+        first != null -> "[${a.name}] has [$n ${if (n == 1) "transaction" else "transactions"}]. The latest was [${first.title()}] on [${dayName(LocalDate.parse(first.date))}]."
+        loading -> "Loading what went through [${a.name}]…"
+        else -> "Nothing has gone through [${a.name}] yet."
+    }
+}
+
+/** What the account is: bank, number, currency, whether it counts toward Available to spend, a card's limit and days. */
 @Composable
-private fun BalanceChart(a: Account, history: BalanceHistory?, range: HistoryRange, onRange: (HistoryRange) -> Unit) {
-    Surface(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).elevation(2, MaterialTheme.shapes.extraLarge), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Balance over time", style = MaterialTheme.typography.titleMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                HistoryRange.entries.forEachIndexed { i, r -> ChoiceChip(range == r, { onRange(r) }, { Text(r.label) }) }
-            }
-            val points: List<AccountBalancePoint> = history?.points.orEmpty()
-            if (points.size < 2) Text(if (history == null) "Loading…" else "Not enough history yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else {
-                LineChart(points.map { it.balance.toDoubleOrNull() ?: 0.0 }, ChartColors.Line, Modifier.semantics { contentDescription = "Balance history chart" })
-                historySummary(points)?.let { s ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Summary("Start", s.start.toPlainString(), a.currency); Summary("End", s.end.toPlainString(), a.currency)
-                        Summary("Low", s.low.toPlainString(), a.currency); Summary("High", s.high.toPlainString(), a.currency)
-                    }
-                }
+private fun AccountDetails(a: Account, base: String?) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(glass()).padding(horizontal = 18.dp, vertical = 6.dp)) {
+        accountDetails(a, base).forEach { (label, value) ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
             }
         }
     }
 }
+
+/** Every action on an account, adding a transaction first. */
+@Composable
+private fun AccountActions(onAdd: () -> Unit, onAdjust: () -> Unit, onEdit: () -> Unit, onArchive: () -> Unit, onDelete: () -> Unit, onRates: (() -> Unit)?) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        PrimaryButton(onClick = onAdd) { Icon(Icons.Outlined.Add, null, Modifier.padding(end = 6.dp)); Text("Add transaction") }
+        SecondaryButton(onClick = onAdjust) { Icon(Icons.Outlined.Tune, null, Modifier.padding(end = 6.dp)); Text("Adjust balance") }
+        SecondaryButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, null, Modifier.padding(end = 6.dp)); Text("Edit") }
+        SecondaryButton(onClick = onArchive) { Icon(Icons.Outlined.Archive, null, Modifier.padding(end = 6.dp)); Text("Archive") }
+        if (onRates != null) SecondaryButton(onClick = onRates) { Icon(Icons.Outlined.History, null, Modifier.padding(end = 6.dp)); Text("Rate history") }
+        DangerButton(onClick = onDelete) { Icon(Icons.Outlined.Delete, null, Modifier.padding(end = 6.dp)); Text("Delete") }
+    }
+}
+
+/** The details' rows; a row with nothing in it is left out. */
+private fun accountDetails(a: Account, base: String?): List<Pair<String, String>> = listOfNotNull(
+    "Kind" to kindLabel(a.group),
+    a.bank?.let { "Bank" to it },
+    a.accountNumber?.let { "Number" to it },
+    "Currency" to (if (base != null && a.currency != base) "${a.currency} · 1 = ${tidyRate(a.exchangeRate)} $base" else a.currency),
+    (if (!a.isLiability) "Counts toward Available to spend" to (if (a.spendable ?: spendableByGroup(a.group)) "Yes" else "No") else null),
+    (if (a.excludeFromStats) "In reports" to "Left out" else null),
+    a.creditLimit?.let { "Credit limit" to formatMoney(it, a.currency) },
+    a.statementDay?.let { "Statement closes" to "Day $it" },
+    a.dueDay?.let { "Payment due" to "Day $it" },
+    "Transactions" to "${a.transactionCount}",
+    a.description?.takeIf { it.isNotBlank() }?.let { "Note" to it },
+)
 
 @Composable
 private fun Summary(label: String, amount: String, currency: String) {
@@ -433,7 +529,12 @@ private fun AccountTransactionRow(t: Transaction, account: Account, balanceAfter
                 MoneyText(
                     effect.amount, effect.currency, prefix = if (effect.positive) "+" else "−",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (effect.positive) incomeInk() else MaterialTheme.colorScheme.onSurface,
+                    // as everywhere else: money in green, spending red, a transfer (your own money moving) plain
+                    color = when {
+                        t.type == "transfer" -> MaterialTheme.colorScheme.onSurface
+                        effect.positive -> incomeInk()
+                        else -> MaterialTheme.colorScheme.error
+                    },
                 )
             },
             // planned transactions are not in the balance yet, so they have none after them

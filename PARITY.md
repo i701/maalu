@@ -9,9 +9,9 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 
 | | Web | Android | iOS |
 |---|---:|---:|---:|
-| ✅ done | 80 | 75 | 73 |
+| ✅ done | 80 | 76 | 73 |
 | 🟡 partial | 0 | 0 | 1 |
-| ❌ missing | 3 | 5 | 4 |
+| ❌ missing | 3 | 4 | 4 |
 | ➖ n/a | 4 | 7 | 8 |
 | 🗓 planned | 0 | 0 | 1 |
 
@@ -21,9 +21,8 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 - ❌ **Category history** (Categories, tags and vendors).
 - ❌ **Search places** (Dashboard and reports).
 
-## Still to build on Android (5)
+## Still to build on Android (4)
 
-- ❌ **Day timeline** (Transactions).
 - ❌ **Export to Excel** (Transactions).
 - ❌ **Category history** (Categories, tags and vendors).
 - ❌ **Push notifications** (Notifications). Needs a push channel in the API first.
@@ -58,7 +57,7 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 - **API keys** (Android): Web only, by choice: API keys are managed on the web.
 - **API keys** (iOS): Web only, by choice: API keys are managed on the web.
 - **Approving what an API key asks to change** (Web): Edit (the transaction form on a waiting new transaction) is on the web and iOS.
-- **Your name** (Android): Greets in the Dashboard's title and sets or clears the name in Settings. The app has no sign-up (see Create the first account), so it is never asked there.
+- **Your name** (Android): Greets at the top of Home, under the period pill, and sets or clears the name in Settings. The app has no sign-up (see Create the first account), so it is never asked there.
 - **Your name** (iOS): Shows the name in the Dashboard greeting; it is set on the web, as the app has no sign-up and no profile edit yet.
 
 ## Accounts and cards
@@ -76,7 +75,9 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 | **Cards**<br>Debit cards on a bank account and credit cards with a repayment account; a Card field on a purchase and a card filter. | ✅ done | ✅ done | ✅ done |
 | **Credit card statements and due dates**<br>The statement balance, what is left, the due date and a Repay button, worked out each time. | ✅ done | ✅ done | ✅ done |
 
+- **Accounts list** (Android): A deck of full-stage parts, as on Home: net worth first, with a row for each account that takes you to it, then one account a part (its bank, its full number, which a tap copies, a sentence on what it holds and how it moved in 30 days or the goal it follows, its 30-day line, up to three facts such as a card's limit or a foreign balance in your currency, Open for its page, and its exact balance, to the cent, as the big figure), and the archived accounts last with Unarchive and Delete. Each account has its own light: coral when overdrawn or near a card's limit, amber for cash and what you owe, the accent for savings. Back from an account's page shows that account again.
 - **Bank chip with logo beside the account name** (Android): On the Accounts list a bank with a logo shows it on a circle of the bank's colour in place of the initial, with no chip.
+- **An account's page** (Android): One calm page that scrolls under the account's own light, dimmed: its bank and full number (a tap copies it), the exact balance as the big figure, its line over 30 days, 90 days or a year; then what went in and out this period, where it went (every category in a sheet), a goal that follows the account, a card's statement with Repay, its cards, the latest transactions with the balance after each (All transactions opens the whole list with search and the type filter), and the details with every action. A section with nothing to show is left out.
 
 ## Transactions
 
@@ -84,7 +85,7 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 |---|:---:|:---:|:---:|
 | **Quiet list and detail sheet**<br>Rows show only the title, category and method and the amount, grouped by day; everything else and the actions are in a detail sheet. | ✅ done | ✅ done | ✅ done |
 | **Transactions list**<br>The list by day with search, the type chips, paging and the totals line. | ✅ done | ✅ done | ✅ done |
-| **Day timeline**<br>A second look for the list, chosen in Settings: one day picked from a strip, its spending and income, and its transactions in order of time. | ❌ missing | ❌ missing | ✅ done |
+| **Day timeline**<br>A second look for the list, chosen in Settings: one day picked from a strip, its spending and income, and its transactions in order of time. | ❌ missing | ✅ done | ✅ done |
 | **Filters**<br>Dates, account, card, category, tags with any or all, payment method, need or want and an amount range. | ✅ done | ✅ done | ✅ done |
 | **Add and edit a transaction**<br>Expense, income or transfer with account, rate, category, vendor, date and time, way of paying, tags, note and planned. | ✅ done | ✅ done | ✅ done |
 | **Save and add another, and duplicate**<br>Keep the form open for the next entry, or copy a transaction. | ✅ done | ✅ done | ✅ done |
@@ -103,6 +104,8 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 | **Transfer as two slabs**<br>A transfer is entered as two slabs, what you send and what arrives, with an arrow that swaps the accounts and a slab that grows into the account list. | ✅ done | ✅ done | ✅ done |
 
 - **Transactions list** (Android): Search, filters and totals sit in one card, as on iOS: the type is chosen in the Filters sheet, not with chips under the search.
+- **Day timeline** (Android): Chosen in Settings > Transactions: one day at a time on the stage, picked on Home's day wheel run down the right side, the day's spending in a sentence, then an hour ruler (night at the top, on the twelve-hour clock) whose line bows out to a dot of each transaction's type colour beside its time badge, the one place its time is shown, with cards washed in that colour, hatched rest bands for empty hours, and runs of them folded into one quiet break.
+- **Add and edit a transaction** (Android): Adding from the bar's + draws the form on the stage, named on the dial and lit in its type's colour (coral, lime, a quiet amber), with Cancel, Add another and Save on the bar (it rides above the keyboard); Edit on a transaction's sheet opens the same form on the stage; duplicating and the other ways in keep the full-screen form.
 - **Trash** (iOS): Restore and delete for good one by one; bulk actions wait for tx-bulk.
 - **Import a bank statement** (Android): Web only, by choice: importing a statement is done on the web, where the rows are easier to review.
 - **Import a bank statement** (iOS): Web only, by choice: importing a statement is done on the web, where the rows are easier to review.
@@ -162,6 +165,8 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 | **Places map**<br>Where spending went, as circles on a map sized by spend. | ✅ done | ✅ done | ✅ done |
 | **Search places**<br>Narrow the Places list and map by a place's name. | ❌ missing | ✅ done | ✅ done |
 
+- **Dashboard summaries** (Android): An experiment: Home is a deck of full-stage parts (Available, Kept, Where it went, Budget, Goals, Six months, Spending by month, Needs and wants, Credit used, Coming up, Latest) in the arranged order, that fade into one another on a vertical swipe, each on its own gradient; a calm last page holds the cards with no part yet (Money flow). Holding a part or the dots beside them opens Arrange the dashboard. Available's day wheel picks a day of the period to show what was spent on it or is due on it. A part that sums up a fuller report opens it in a sheet (every category, limit and goal, the cash flow and spending month by month, the 50/30/20 split). Net worth is the first part of the Accounts deck, with a row for each account in place of the donut.
+- **Arrange the dashboard** (Android): Opened by holding any part of Home's deck, or the dots beside them; the list takes Home's place on the stage, with Cancel and Done on the bar.
 - **Hide dashboard cards, kept on the server** (Web): Decided: which cards are hidden stays on each device (localStorage), per app, and is not kept on the server. The hiding itself is done: see "Hide dashboard cards".
 - **Hide dashboard cards, kept on the server** (Android): Decided: hidden cards stay on the device; see the web note.
 - **Hide dashboard cards, kept on the server** (iOS): Decided: hidden cards stay on the device; see the web note.
@@ -180,7 +185,7 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 
 | Feature | Web | Android | iOS |
 |---|:---:|:---:|:---:|
-| **Header backdrop**<br>A grainy sky blue (midnight blue in dark mode) at the top of the app's pages, fading into the page. | ➖ n/a | ✅ done | ✅ done |
+| **Page backdrop**<br>A fine grain over the app's solid, neutral page colour; green stays on the cards and never tints the page. | ➖ n/a | ✅ done | ✅ done |
 | **Theme**<br>Follow the system's light or dark appearance, or pick one. | ✅ done | ✅ done | ➖ n/a |
 | **Settings**<br>Account details, numbers display, templates switch, default account and the notification and security cards. | ✅ done | ✅ done | ✅ done |
 | **Short numbers**<br>Show large amounts as 1.23K with the exact amount a tap away. | ✅ done | ✅ done | ✅ done |
@@ -191,7 +196,8 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 | **Health check**<br>An unauthenticated endpoint for monitoring. | ✅ done | ✅ done | ➖ n/a |
 | **Siri**<br>Ask Siri in your own words to add an expense, or what is available to spend, was spent (in all or on a category), and how the budget and savings goals stand. | ➖ n/a | ➖ n/a | 🗓 planned |
 
-- **Header backdrop** (Web): The web opens every page with a plain header; its gradient banners were removed.
+- **Page backdrop** (Web): The web opens every page with a plain header; its gradient banners were removed.
+- **Page backdrop** (iOS): Still the grainy sky blue (midnight blue in dark mode) of the old look; the redesign's plain neutral page is to follow.
 - **Theme** (iOS): Deliberately follows the device's light or dark appearance; no switcher.
 - **Install the app** (Android): This is the app.
 - **Install the app** (iOS): This is the app.

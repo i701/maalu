@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -66,6 +67,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -119,9 +121,13 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 private const val PAGE = 30
+/** The API's largest page: the timeline asks for its whole day at once. */
+private const val DAY = 200
 /**
  * The list: search and filters in a card at the top, the newest first grouped by day in quiet rows, more loading as you reach the end,
- * and a sheet with every detail of the one you tap. Read-only for now; adding and editing come later.
+ * and a sheet with every detail of the one you tap. New transactions come from the bar's "+". With the timeline on (Settings), one
+ * day at a time instead, picked on a strip and laid down an hour ruler; a typed search or filtered dates look across days, so they
+ * show the list.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -131,7 +137,6 @@ fun TransactionsScreen(api: Api, initial: TxFilters? = null, onInitialUsed: () -
     var filters by rememberSaveable(stateSaver = FiltersSaver) { mutableStateOf(initial ?: TxFilters()) }
     LaunchedEffect(Unit) { onInitialUsed() }
     var showFilters by remember { mutableStateOf(false) }
-    var adding by remember { mutableStateOf(false) }
     val snackbar = LocalSnackbar.current
     var reload by remember { mutableIntStateOf(0) }
     var refreshing by remember { mutableStateOf(false) }
@@ -153,6 +158,14 @@ fun TransactionsScreen(api: Api, initial: TxFilters? = null, onInitialUsed: () -
     var wide by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // null until read, so the list is not asked for and then thrown away for the timeline
+    val timelineOn by remember { app.maalu.data.ThemeStore(context.applicationContext).timeline }.collectAsState(initial = null)
+    val today = java.time.LocalDate.now()
+    var day by rememberSaveable { mutableStateOf(today.toString()) }
+    val days = remember(today) { app.maalu.data.timelineDays(today) }
+    // the day on the timeline; none in the list, or while a search or filtered dates look across days
+    val shownDay = day.takeIf { timelineOn == true && committed.isEmpty() && filters.dateFrom == null && filters.dateTo == null }
 
     // search waits for a pause in typing, so a request is not made for every letter
     LaunchedEffect(query) { delay(300); committed = query.trim() }
@@ -160,16 +173,20 @@ fun TransactionsScreen(api: Api, initial: TxFilters? = null, onInitialUsed: () -
     fun params(): Map<String, Any> = buildMap {
         if (committed.isNotEmpty()) put("q", committed)
         putAll(filters.query())
+        shownDay?.let { put("date_from", it); put("date_to", it) }
     }
 
-    LaunchedEffect(committed, filters, reload) {
+    LaunchedEffect(committed, filters, reload, shownDay, timelineOn) {
+        if (timelineOn == null) return@LaunchedEffect
         generation++
         if (!refreshing) loading = true
         error = null
         val f = params()
-        val filtered = committed.isNotEmpty() || filters.isFiltered()
+        // the timeline's day always has its totals; the list has them once it is narrowed
+        val filtered = committed.isNotEmpty() || filters.isFiltered() || shownDay != null
         coroutineScope {
-            val page = async { api.get<List<Transaction>>("transactions", f + mapOf("limit" to "$PAGE", "offset" to "0")) }
+            // shortcut: a day of more than 200 shows its first 200; page it like the list if a day ever holds more
+            val page = async { api.get<List<Transaction>>("transactions", f + mapOf("limit" to "${if (shownDay != null) DAY else PAGE}", "offset" to "0")) }
             val sums = async { if (filtered && !filters.planned) api.get<Totals>("transactions/summary", f) else null }
             when (val r = page.await()) {
                 is ApiResult.Ok -> { items.clear(); items.addAll(r.data); total = r.total ?: r.data.size }
@@ -184,7 +201,7 @@ fun TransactionsScreen(api: Api, initial: TxFilters? = null, onInitialUsed: () -
         if (!wide) picked = keepVisible(picked, items.map { it.id })
     }
 
-    LaunchedEffect(committed, filters) { picked = emptySet(); wide = false }
+    LaunchedEffect(committed, filters, shownDay) { picked = emptySet(); wide = false }
 
     /** Runs one bulk request over the picked rows (up to 500), says what happened and reloads. Returns the ids it changed. */
     fun bulk(done: (Int) -> String, request: suspend (List<String>) -> ApiResult<BulkResult>, undo: (suspend (List<String>) -> Unit)? = null) {
@@ -235,7 +252,39 @@ fun TransactionsScreen(api: Api, initial: TxFilters? = null, onInitialUsed: () -
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; reload++ }, modifier = Modifier.fillMaxSize()) {
         if (loading && !refreshing && items.isNotEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter).zIndex(1f))
         val groups by remember { derivedStateOf { groupByDay(items.toList()) } }
-        LazyColumn(Modifier.fillMaxSize().fadingEdges(listState), state = listState, contentPadding = PaddingValues(bottom = 16.dp)) {
+        if (shownDay != null) {
+            val shown = java.time.LocalDate.parse(shownDay)
+            // only the day shown, so the day just left never shows under the new one while it loads
+            val dayItems = items.filter { it.date == shownDay }
+            val dayList = rememberLazyListState()
+            Column(Modifier.fillMaxSize()) {
+                // the day's own line says its totals, so the card does not
+                TransactionSearchCard(query, { query = it.take(100) }, filters, { filters = it }, null, onOpenFilters = { showFilters = true })
+                Row(Modifier.weight(1f)) {
+                    LazyColumn(Modifier.weight(1f).fillMaxHeight(), state = dayList, contentPadding = PaddingValues(bottom = 16.dp)) {
+                        item(key = "day-head") { TimelineHead(shown, today, totals.takeIf { !loading }) }
+                        when {
+                            dayItems.isEmpty() && loading -> item(key = "loading") { Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+                            error != null -> item(key = "error") { LoadFailed(error ?: "", onRetry = { reload++ }, Modifier.fillMaxWidth().padding(24.dp)) }
+                            dayItems.isEmpty() -> item(key = "empty") {
+                                Text(
+                                    if (filters.isFiltered()) "Nothing on this day matches." else "Nothing on this day.",
+                                    // under the day's line, on its left edge
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth().padding(start = 22.dp, end = 8.dp, top = 8.dp),
+                                )
+                            }
+                            else -> timelineItems(
+                                dayItems, nowHour = if (shownDay == today.toString()) java.time.LocalTime.now().hour else null, picked = picked,
+                                onTap = { t -> if (picked.isNotEmpty()) picked = toggled(picked, t.id) else selected = t },
+                                onHold = { t -> picked = toggled(picked, t.id) },
+                            )
+                        }
+                    }
+                    // the day picker is Home's wheel, run down the stage's whole right side
+                    DayWheel(today, days.first(), days.last(), onPick = { day = it.toString() }, opensOn = shown, modifier = Modifier.fillMaxHeight().padding(end = 6.dp))
+                }
+            }
+        } else LazyColumn(Modifier.fillMaxSize().fadingEdges(listState), state = listState, contentPadding = PaddingValues(bottom = 16.dp)) {
             item(key = "search") {
                 TransactionSearchCard(query, { query = it.take(100) }, filters, { filters = it }, totals, onOpenFilters = { showFilters = true })
             }
@@ -289,7 +338,6 @@ fun TransactionsScreen(api: Api, initial: TxFilters? = null, onInitialUsed: () -
             }
         }
     }
-    val expanded by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
     // the bar fades out as itself: while it leaves, `picked` is already empty, so the count is the last one
     var lastCount by remember { mutableIntStateOf(0) }
     LaunchedEffect(picked.size) { if (picked.isNotEmpty()) lastCount = picked.size }
@@ -316,24 +364,11 @@ fun TransactionsScreen(api: Api, initial: TxFilters? = null, onInitialUsed: () -
         },
         onClear = { picked = emptySet(); wide = false },
     ) }
-    if (picked.isEmpty()) ExtendedFloatingActionButton(
-        onClick = { adding = true },
-        expanded = expanded,
-        icon = { Icon(Icons.Outlined.Add, null) },
-        text = { Text("Add") },
-        modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-    )
     }
 
     selected?.let { t ->
         TransactionDetailHost(api, t, scope, onClose = { selected = null }, onChanged = { reload++ })
     }
-    if (adding) AddTransactionScreen(
-        api,
-        onClose = { adding = false },
-        onSaved = { adding = false; reload++; scope.launch { snackbar?.showSnackbar("Transaction added") } },
-        onAdded = { reload++ },
-    )
     if (editing) BulkEditSheet(
         api, picked.size, onClose = { editing = false },
         onApply = { change ->

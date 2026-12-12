@@ -2,6 +2,7 @@
 
 package app.maalu.ui.screens
 
+import app.maalu.ui.components.StageAdd
 import app.maalu.ui.components.SecondaryButton
 import app.maalu.ui.components.DangerButton
 import app.maalu.ui.components.elevation
@@ -184,11 +185,8 @@ fun SubscriptionsScreen(api: Api) {
             }
         }
     }
-        val expanded by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
-        ExtendedFloatingActionButton(
-            onClick = { adding = true }, expanded = expanded, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("Add subscription") },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-        )
+        // the bar's "+" offers it first while this page is showing
+        StageAdd("Subscription") { adding = true }
     }
 
     selected?.let { s ->

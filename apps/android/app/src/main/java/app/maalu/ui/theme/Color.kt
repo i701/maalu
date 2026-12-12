@@ -8,88 +8,92 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
-// The same roles as apps/web/src/lib/m3.ts (M3_LIGHT / M3_DARK): neutral surfaces, blue primary. As there, the light page is a soft
-// grey and cards (surfaceContainerLow and surfaceContainer) are white.
-// Keep the two in step; the web file is the source of truth. One difference, on purpose: in light mode the app's raised fills
-// (surfaceContainerHigh, Highest and secondaryContainer) are pale blue, not grey, which looked muddy on the sky backdrop. Another: the
-// light primary is a deeper blue than the web's: the iOS Save button's, darkened until
-// white text on it passes 4.5:1.
+// The mobile redesign's palette (the Paper file "Maalu Designs", 00 · Design system): the page stays neutral, near-black or soft
+// grey, and the green-charcoal tones are for what sits on it (cards, tiles, sheets, raised fills). Lime is the one accent. This
+// parts from the web's blue on purpose; the iOS app is to follow.
+// Light mode can't use lime as primary, since lime text on white is unreadable: there primary is the deep olive and lime is the
+// container (chosen chips, the bright tile).
 
-/** The iOS app's Save blue, darkened for contrast: the light primary. */
-val DeepBlue = Color(0xFF2F66D9)
+/** The accent, exactly the reference's yellow-green (chosen 2026-12-11): the dark primary and the light primary container. */
+val Lime = Color(0xFFEDFE56)
+/** Lime's hue deepened until white text on it passes 4.5:1 (6.5:1): the light primary. */
+val Olive = Color(0xFF5A6400)
+/** Ink on lime. */
+val OnLime = Color(0xFF151A08)
 
 val LightColors: ColorScheme = lightColorScheme(
-    primary = DeepBlue,
+    primary = Olive,
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFD3E4FF),
-    onPrimaryContainer = Color(0xFF001C3B),
-    inversePrimary = Color(0xFFA5C8FF),
-    secondary = Color(0xFF5D5E62),
+    primaryContainer = Lime,
+    onPrimaryContainer = OnLime,
+    inversePrimary = Lime,
+    secondary = Color(0xFF5A6150),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFD6E6FA),
-    onSecondaryContainer = Color(0xFF0B3260),
-    tertiary = Color(0xFF515E7D),
+    secondaryContainer = Color(0xFFE2EAD0),
+    onSecondaryContainer = Color(0xFF1F2A0A),
+    tertiary = Color(0xFF8A5600),
     onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFD8E2FF),
-    onTertiaryContainer = Color(0xFF394764),
-    error = Color(0xFFBA1A1A),
+    tertiaryContainer = Color(0xFFFFDDB0),
+    onTertiaryContainer = Color(0xFF2C1700),
+    // the palette's coral, deepened until it reads on white (5.7:1), and its pale tint
+    error = Color(0xFFB4402F),
     onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFFFDAD6),
-    onErrorContainer = Color(0xFF93000A),
-    background = Color(0xFFF5F5F8),
-    onBackground = Color(0xFF1A1B1E),
-    surface = Color(0xFFF5F5F8),
-    onSurface = Color(0xFF1A1B1E),
-    surfaceVariant = Color(0xFFE1E1E5),
-    onSurfaceVariant = Color(0xFF47484C),
-    surfaceDim = Color(0xFFDCDCE0),
+    errorContainer = Color(0xFFFFD9CC),
+    onErrorContainer = Color(0xFF5C1A10),
+    background = Color(0xFFECEDEF),
+    onBackground = OnLime,
+    surface = Color(0xFFECEDEF),
+    onSurface = OnLime,
+    surfaceVariant = Color(0xFFE3E7DA),
+    onSurfaceVariant = Color(0xFF555C4B),
+    surfaceDim = Color(0xFFDDDED9),
     surfaceBright = Color(0xFFFFFFFF),
     surfaceContainerLowest = Color(0xFFFFFFFF),
     surfaceContainerLow = Color(0xFFFFFFFF),
     surfaceContainer = Color(0xFFFFFFFF),
-    surfaceContainerHigh = Color(0xFFE5EFFB),
-    surfaceContainerHighest = Color(0xFFDCE9F8),
-    inverseSurface = Color(0xFF2F3033),
-    inverseOnSurface = Color(0xFFF1F0F4),
-    outline = Color(0xFF77777B),
-    outlineVariant = Color(0xFFC9C9CD),
+    surfaceContainerHigh = Color(0xFFEEF2E4),
+    surfaceContainerHighest = Color(0xFFE6EBD9),
+    inverseSurface = Color(0xFF23271F),
+    inverseOnSurface = Color(0xFFF4F6EF),
+    outline = Color(0xFF75796D),
+    outlineVariant = Color(0xFFD5D9CC),
 )
 
 val DarkColors: ColorScheme = darkColorScheme(
-    primary = Color(0xFF90CAF9),
-    onPrimary = Color(0xFF0B2E4F),
-    primaryContainer = Color(0xFF0D4A8A),
-    onPrimaryContainer = Color(0xFFD3E4FF),
-    inversePrimary = DeepBlue,
-    secondary = Color(0xFFC4C4C8),
-    onSecondary = Color(0xFF2E2E32),
-    secondaryContainer = Color(0xFF38383D),
-    onSecondaryContainer = Color(0xFFE5E5E8),
-    tertiary = Color(0xFFB8C6EA),
-    onTertiary = Color(0xFF22304C),
-    tertiaryContainer = Color(0xFF394764),
-    onTertiaryContainer = Color(0xFFD8E2FF),
-    error = Color(0xFFFFB4AB),
-    onError = Color(0xFF690005),
-    errorContainer = Color(0xFF93000A),
-    onErrorContainer = Color(0xFFFFDAD6),
-    background = Color(0xFF0A0A0B),
-    onBackground = Color(0xFFE5E5E8),
-    surface = Color(0xFF0A0A0B),
-    onSurface = Color(0xFFE5E5E8),
-    surfaceVariant = Color(0xFF3B3B40),
-    onSurfaceVariant = Color(0xFFC4C4C8),
-    surfaceDim = Color(0xFF0A0A0B),
-    surfaceBright = Color(0xFF2E2E32),
-    surfaceContainerLowest = Color(0xFF050506),
-    surfaceContainerLow = Color(0xFF121214),
-    surfaceContainer = Color(0xFF17171A),
-    surfaceContainerHigh = Color(0xFF1F1F23),
-    surfaceContainerHighest = Color(0xFF28282C),
-    inverseSurface = Color(0xFFE5E5E8),
-    inverseOnSurface = Color(0xFF2F3033),
-    outline = Color(0xFF8E8E93),
-    outlineVariant = Color(0xFF3B3B40),
+    primary = Lime,
+    onPrimary = OnLime,
+    primaryContainer = Color(0xFF4A5212),
+    onPrimaryContainer = Color(0xFFF4FDB8),
+    inversePrimary = Olive,
+    secondary = Color(0xFFC5CCB6),
+    onSecondary = Color(0xFF2A3020),
+    secondaryContainer = Color(0xFF2E3427),
+    onSecondaryContainer = Color(0xFFE3E9D6),
+    tertiary = Color(0xFFFFC65C),
+    onTertiary = Color(0xFF3A2600),
+    tertiaryContainer = Color(0xFF5A3F00),
+    onTertiaryContainer = Color(0xFFFFDDA6),
+    error = Color(0xFFFF7A66),
+    onError = Color(0xFF3D0800),
+    errorContainer = Color(0xFF7A1E10),
+    onErrorContainer = Color(0xFFFFDAD3),
+    background = Color(0xFF0B0B0C),
+    onBackground = Color(0xFFF4F6EF),
+    surface = Color(0xFF0B0B0C),
+    onSurface = Color(0xFFF4F6EF),
+    surfaceVariant = Color(0xFF31372B),
+    onSurfaceVariant = Color(0xFF9AA190),
+    surfaceDim = Color(0xFF0B0B0C),
+    surfaceBright = Color(0xFF31372B),
+    surfaceContainerLowest = Color(0xFF070708),
+    surfaceContainerLow = Color(0xFF181B16),
+    surfaceContainer = Color(0xFF1C1F19),
+    surfaceContainerHigh = Color(0xFF23271F),
+    surfaceContainerHighest = Color(0xFF2A2F25),
+    inverseSurface = Color(0xFFF4F6EF),
+    inverseOnSurface = Color(0xFF23271F),
+    outline = Color(0xFF6E7566),
+    outlineVariant = Color(0xFF31372B),
 )
 
 /** Money colours that are not roles: green in, orange out (not red/green, for colour-blind readers). */
@@ -137,8 +141,8 @@ fun Color.tintSurface(): Color = copy(alpha = 0.16f)
 /** An icon tile or a selected row. */
 fun Color.tintIcon(): Color = copy(alpha = 0.2f)
 
-/** A chosen chip or segment: in light mode a stronger blue than the pale resting fill, with deep blue ink; the container in dark. */
+/** A chosen chip or segment: lime with its dark ink in light mode, the olive container in dark (lime there is kept for the few loud things). */
 @Composable
 fun chosenColors(): Pair<Color, Color> = MaterialTheme.colorScheme.run {
-    if (surface.luminance() < 0.5f) primaryContainer to onSurface else Color(0xFFB5D3FA) to Color(0xFF00376E)
+    if (surface.luminance() < 0.5f) primaryContainer to onSurface else Lime to OnLime
 }

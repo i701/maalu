@@ -2,6 +2,7 @@
 
 package app.maalu.ui.screens
 
+import app.maalu.ui.components.StageAdd
 import app.maalu.ui.components.SecondaryButton
 import app.maalu.ui.components.DangerButton
 import app.maalu.ui.components.fadingEdges
@@ -175,11 +176,8 @@ fun VendorsScreen(api: Api) {
                 }
             }
         }
-        val expanded by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
-        ExtendedFloatingActionButton(
-            onClick = { adding = true }, expanded = expanded, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("Add vendor") },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-        )
+        // the bar's "+" offers it first while this page is showing
+        StageAdd("Vendor") { adding = true }
     }
 
     selected?.let { v -> VendorSheet(v, onEdit = { editing = v; selected = null }, onMerge = { merging = v; selected = null }, onDelete = { deleting = v; selected = null }, onClose = { selected = null }) }

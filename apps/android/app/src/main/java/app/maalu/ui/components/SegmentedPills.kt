@@ -38,9 +38,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-/** The dark theme's primary container and its ink, which light mode borrows for the icon switcher. */
-private val DeepBlue = DarkColors.primaryContainer
-private val OnDeepBlue = DarkColors.onPrimaryContainer
+/** The dark theme's olive container and its ink, which light mode borrows for the icon switcher. */
+private val SwitcherFill = DarkColors.primaryContainer
+private val SwitcherInk = DarkColors.onPrimaryContainer
 
 /** How long a segment stays widened after a tap lifts (my design decision: M3 gives no value). */
 private const val MIN_WIDEN_MS = 140L
@@ -99,8 +99,8 @@ fun <T> SegmentedPills(
                 }.copy(pressedShape = RoundedCornerShape(8.dp))
                 val accent = tint?.invoke(value)
                 val surface = MaterialTheme.colorScheme.surfaceContainerLow
-                // an icon switcher sits bare on the backdrop, so its chosen segment is the deep blue of dark mode in both themes
-                val (chosen, onChosen) = if (icon != null) DeepBlue to OnDeepBlue else chosenColors()
+                // an icon switcher sits bare on the backdrop, so its chosen segment is the olive of dark mode in both themes
+                val (chosen, onChosen) = if (icon != null) SwitcherFill to SwitcherInk else chosenColors()
                 ToggleButton(
                     checked = isSelected,
                     onCheckedChange = { onSelect(value) },

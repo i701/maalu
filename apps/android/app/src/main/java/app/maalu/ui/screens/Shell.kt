@@ -2,7 +2,33 @@
 
 package app.maalu.ui.screens
 
+import app.maalu.ui.components.StageHeader
+import app.maalu.ui.components.LocalPeriod
+import app.maalu.ui.components.PageName
+import app.maalu.ui.components.PeriodControls
+import app.maalu.ui.components.LocalStageAdds
+import app.maalu.ui.components.LocalStagePage
+import app.maalu.ui.components.LocalStageTasks
+import app.maalu.ui.components.StageTasks
+import app.maalu.ui.components.PageAdd
+import app.maalu.ui.components.StageAdds
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import app.maalu.ui.components.StageBarSpace
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.alpha
+import kotlinx.coroutines.flow.drop
+import app.maalu.ui.components.LocalStageGlow
+import app.maalu.ui.components.Glow
+import app.maalu.ui.components.GlowFamily
+import app.maalu.ui.components.GlowShape
+import app.maalu.ui.components.SectionDial
+import app.maalu.ui.components.Stage
+import app.maalu.ui.components.StageBar
 import java.time.ZoneOffset
 import java.time.Instant
 import androidx.compose.material3.TextButton
@@ -10,6 +36,7 @@ import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.produceState
 import app.maalu.ui.components.glowDatePickerColors
 import app.maalu.ui.components.DatePickerDialog
@@ -36,12 +63,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountBalance
-import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.MoreHoriz
-import androidx.compose.material.icons.outlined.ReceiptLong
-import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -58,8 +84,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.mutableStateOf
 import java.time.LocalDate
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -72,7 +96,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import app.maalu.data.Api
 import app.maalu.data.ThemeMode
@@ -85,16 +108,12 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 /** Lets any screen show a message at the bottom (above the bar). */
 val LocalSnackbar = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.material3.SnackbarHostState?> { null }
 
-private data class Tab(val label: String, val icon: ImageVector)
+/** How a page hands a transaction to the stage to be edited there, with Cancel and Save on the bar; null off the stage. */
+val LocalStageEdit = androidx.compose.runtime.staticCompositionLocalOf<((app.maalu.data.Transaction) -> Unit)?> { null }
 
-// The bottom bar keeps the four places used all the time; everything else is under More.
-private val Tabs = listOf(
-    Tab("Dashboard", Icons.Outlined.GridView),
-    Tab("Transactions", Icons.Outlined.ReceiptLong),
-    Tab("Accounts", Icons.Outlined.AccountBalance),
-    Tab("Budget", Icons.Outlined.Savings),
-    Tab("More", Icons.Outlined.MoreHoriz),
-)
+/** The four everyday places, side by side on the stage in the dial's order, and their names on the dial. Everything else is under Settings. */
+private val Sections = listOf(ACCOUNTS, DASHBOARD, TRANSACTIONS, BUDGET)
+private val SectionNames = listOf("Accounts", "Home", "Transactions", "Budget")
 
 private const val DASHBOARD = 0
 private const val TRANSACTIONS = 1
@@ -103,8 +122,9 @@ private const val BUDGET = 3
 private const val MORE = 4
 
 /**
- * The signed-in frame: a top app bar that holds the screen's name and collapses as the content scrolls, and the bottom bar
- * with the four everyday places and More, which lists every other destination.
+ * The signed-in frame: a top app bar that holds the screen's name and collapses as the content scrolls, the stage the four everyday
+ * places are swiped across, their names on a dial under it, and the bar anchored to the bottom: Settings and every other page, Home,
+ * and Add.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -120,6 +140,9 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
     // an account's own page (its id and name), opened from the Accounts tab
     var openAccountId by rememberSaveable { mutableStateOf<String?>(null) }
     var openAccountName by rememberSaveable { mutableStateOf("") }
+    // the account last opened, so back on Accounts the deck shows that account rather than the start
+    var lastAccountId by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(openAccountId) { openAccountId?.let { lastAccountId = it } }
     val scope = rememberCoroutineScope()
     // back from a destination returns to the tab you were on
     androidx.activity.compose.BackHandler(enabled = destination != null) { route = null }
@@ -134,10 +157,40 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
     var periodTick by remember { mutableIntStateOf(0) }
     val on = day ?: LocalDate.now().toString()
     val custom = range?.split(",")?.let { Span(LocalDate.parse(it[0]), LocalDate.parse(it[1])) }
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
+    // the everyday sections side by side on the stage; Home starts in the middle
+    val pager = rememberPagerState(initialPage = Sections.indexOf(selected).coerceAtLeast(0)) { Sections.size }
+    // the More sheet (every other page and Settings) is open
+    var moreOpen by remember { mutableStateOf(false) }
+    // the bar has grown up into the add options
+    var adderOpen by remember { mutableStateOf(false) }
+    // after the routes, so it is asked first: back folds the grown bar before it leaves a page
+    androidx.activity.compose.BackHandler(enabled = adderOpen) { adderOpen = false }
+    // the kind of transaction being added from the bar, or null
+    var adding by remember { mutableStateOf<String?>(null) }
+    // the transaction being edited on the stage, handed over by a page's transaction sheet
+    var editingTx by remember { mutableStateOf<app.maalu.data.Transaction?>(null) }
+    // what the stage's form is doing: editing a transaction, or adding one of a type from the bar
+    val stageForm: Any? = editingTx ?: adding
+    // the type the form on the stage is set to now, which the stage's gradient follows
+    var addingType by remember { mutableStateOf<String?>(null) }
+    // bumped after the bar adds something, so the sections load again
+    var added by remember { mutableIntStateOf(0) }
+    // what each page on the stage offers first under "+"
+    val adds = remember { StageAdds() }
+    // the task a page is in the middle of (arranging Home), which holds the bar while it lasts
+    val tasks = remember { StageTasks() }
+    val task = tasks.current
+    // whether there is any account yet (null until known): without one, "+" suggests adding it first
+    var hasAccounts by remember { mutableStateOf<Boolean?>(null) }
+    var firstAccount by remember { mutableStateOf(false) }
+    // the gradient each section's page asks for (Home's part on screen, Accounts' group, an account's part), in place of the section's own
+    val pageGlows = remember { androidx.compose.runtime.mutableStateMapOf<Any, Glow?>() }
     // the person's own: the short-numbers setting, and the name (changed in Settings) that the Dashboard greets them with
     var name by rememberSaveable { mutableStateOf<String?>(null) }
+    androidx.compose.runtime.LaunchedEffect(route, selected, added) {
+        (api.get<List<app.maalu.data.Account>>("accounts") as? app.maalu.data.ApiResult.Ok)?.let { hasAccounts = it.data.isNotEmpty() }
+    }
     androidx.compose.runtime.LaunchedEffect(route, selected) {
         (api.get<app.maalu.data.UserMe>("users/me") as? app.maalu.data.ApiResult.Ok)?.let { app.maalu.data.NumberPrefs.short = it.data.compactNumbers; name = it.data.name }
     }
@@ -169,6 +222,18 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
     androidx.compose.runtime.LaunchedEffect(route) { if (route != "docs") docSlug = null }
     val monthly = (onTab && !onAccountPage && (selected == DASHBOARD || selected == BUDGET)) || destination?.id == "categories"
     val onDashboard = onTab && selected == DASHBOARD
+    // a swipe picks the section; a section picked any other way (the dial, Home, a link) swipes to it
+    androidx.compose.runtime.LaunchedEffect(pager.settledPage) { if (onTab && selected in Sections) selected = Sections[pager.settledPage] }
+    androidx.compose.runtime.LaunchedEffect(selected) {
+        Sections.indexOf(selected).takeIf { it >= 0 && it != pager.currentPage }?.let { pager.animateScrollToPage(it) }
+    }
+    // a tick as each swipe lands
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    androidx.compose.runtime.LaunchedEffect(pager) {
+        androidx.compose.runtime.snapshotFlow { pager.settledPage }.drop(1).collect {
+            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick)
+        }
+    }
     // the days of the period on screen, kept with what was asked so an answer for another day is never used
     val periodKey = "$on|$periodTick"
     val asked by produceState<Pair<String, Span?>?>(null, on, route, selected, periodTick) {
@@ -179,92 +244,95 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
     val answer = asked?.takeIf { it.first == periodKey }
     val period = answer?.second
     val periodFailed = answer != null && period == null
-        androidx.compose.runtime.CompositionLocalProvider(LocalSnackbar provides snackbar) { Scaffold(
+    // what the period pill in the stage's header shows and does on Home, Budget and Categories (the frame has no top bar)
+    val periodControls = PeriodControls(
+        label = period?.label() ?: "…",
+        rangeLabel = custom?.label(withYear = true),
+        ready = period != null,
+        failed = periodFailed,
+        previous = { period?.let { day = it.from.minusDays(1).toString() } },
+        next = { period?.let { day = it.to.plusDays(1).toString() } },
+        retry = { periodTick++ },
+        pickRange = { pickingRange = true },
+        clearRange = { range = null },
+    )
+    // with no top bar, a page that is not one of the dial's sections is named where the dial sits, and the bar's left button goes back
+    val pageName: String? = when {
+        task != null -> task.title
+        destination != null -> destination.label
+        onAccountPage -> openAccountName
+        selected == MORE -> "More"
+        else -> null
+    }
+    val back: (() -> Unit)? = when {
+        onGuide -> ({ docSlug = null })
+        destination != null -> ({ route = null })
+        onAccountPage -> ({ openAccountId = null })
+        selected == MORE -> ({ selected = DASHBOARD })
+        else -> null
+    }
+        androidx.compose.runtime.CompositionLocalProvider(LocalSnackbar provides snackbar, LocalStageAdds provides adds, LocalStageTasks provides tasks, LocalPeriod provides periodControls, LocalStageEdit provides { t -> addingType = t.type; editingTx = t }) { Box(Modifier.fillMaxSize()) { Scaffold(
             // clear, so the backdrop shows through the page and its top bar
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface,
             snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) },
-            modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-            topBar = {
-                MediumFlexibleTopAppBar(
-                    title = {
-                        val title = destination?.label ?: if (onAccountPage) openAccountName else if (selected == DASHBOARD) app.maalu.data.dashboardTitle(name) else Tabs[selected].label
-                        if (onTab && selected == MORE) Brand()
-                        else Text(title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    },
-                    navigationIcon = {
-                        // only a screen opened on top of a tab has somewhere to go back to
-                        if (onGuide) IconButton(onClick = { docSlug = null }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back to the guides") }
-                        else if (onAccountPage) IconButton(onClick = { openAccountId = null }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back to accounts") }
-                        else if (!onTab) IconButton(onClick = { route = null }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
-                    },
-                    subtitle = if (monthly) ({
-                        val range = custom?.takeIf { onDashboard }
-                        Text(range?.label(withYear = true) ?: period?.label() ?: if (periodFailed) "Period unavailable" else "…")
-                    }) else null,
-                    actions = {
-                        if (onTab && selected == MORE) IconButton(onClick = { route = "settings" }) { Icon(Icons.Outlined.Settings, "Settings") }
-                        if (onDashboard && custom != null) IconButton(onClick = { range = null }) {
-                            Icon(Icons.Outlined.Close, "Back to periods")
-                        }
-                        if (onDashboard) IconButton(onClick = { pickingRange = true }) {
-                            Icon(Icons.Outlined.DateRange, "Choose a custom range")
-                        }
-                        val stepping = monthly && !(onDashboard && custom != null)
-                        if (stepping && periodFailed) IconButton(onClick = { periodTick++ }) {
-                            Icon(Icons.Outlined.Refresh, "Try loading the period again")
-                        }
-                        if (stepping && !periodFailed) {
-                            IconButton(enabled = period != null, onClick = { period?.let { day = it.from.minusDays(1).toString() } }) {
-                                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Previous period")
-                            }
-                            IconButton(enabled = period != null, onClick = { period?.let { day = it.to.plusDays(1).toString() } }) {
-                                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Next period")
-                            }
-                        }
-                        IconButton(onClick = { route = "notifications" }) {
-                            androidx.compose.material3.BadgedBox(badge = {
-                                if (unread > 0) androidx.compose.material3.Badge { Text(app.maalu.data.badgeText(unread)) }
-                            }) { Icon(Icons.Outlined.Notifications, if (unread > 0) "Notifications, $unread unread" else "Notifications") }
-                        }
-                    },
-                    scrollBehavior = scroll,
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent, scrolledContainerColor = androidx.compose.ui.graphics.Color.Transparent),
-                )
-            },
             bottomBar = {
-                NavigationBar {
-                    Tabs.forEachIndexed { i, tab ->
-                        NavigationBarItem(
-                            // More stays lit on a screen opened from it; one opened from another tab lights nothing
-                            selected = selected == i && (onTab || i == MORE),
-                            // choosing the Accounts tab again from an account's page goes back to the list
-                            onClick = { if (i == ACCOUNTS) openAccountId = null; selected = i; route = null },
-                            icon = {
-                                androidx.compose.material3.BadgedBox(badge = {
-                                    if (i == MORE && pending > 0) androidx.compose.material3.Badge { Text(app.maalu.data.badgeText(pending)) }
-                                }) { Icon(tab.icon, contentDescription = if (i == MORE && pending > 0) "$pending waiting" else null) }
-                            },
-                            // one line: "Transactions" wrapped at 360dp wide at the default size
-                            label = { Text(tab.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) },
+                Column {
+                    AnimatedContent(pageName, label = "dial or page name") { shown ->
+                        if (shown != null) PageName(shown)
+                        else SectionDial(
+                            SectionNames,
+                            at = pager.currentPage,
+                            lit = onTab && selected in Sections,
+                            onPick = { i -> route = null; selected = Sections[i] },
                         )
                     }
+                    // the bar itself floats over the frame (below), so growing it never moves the stage
+                    StageBarSpace()
                 }
             },
         ) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding)) {
+            // each section's gradient, from the design system's recipes: one family each
+            val glow = when {
+                // a new transaction takes its type's colour: spending coral, income lime, a transfer quietly in amber
+                stageForm != null -> when (addingType ?: adding) {
+                    "income" -> Glow(GlowFamily.Lime, GlowShape.Rising)
+                    "transfer" -> Glow(GlowFamily.Amber, GlowShape.Quiet)
+                    else -> Glow(GlowFamily.Coral, GlowShape.Rising)
+                }
+                !onTab || selected !in Sections -> Glow(GlowFamily.Lime, GlowShape.Quiet)
+                else -> pageGlows[selected] ?: when (selected) {
+                    DASHBOARD -> Glow(GlowFamily.Lime, GlowShape.Rising)
+                    BUDGET -> Glow(GlowFamily.Amber, GlowShape.Rising)
+                    else -> Glow(GlowFamily.Lime, GlowShape.Quiet)
+                }
+            }
+            
+            Stage(
+                glow,
+                Modifier.fillMaxSize().padding(padding).padding(start = 10.dp, end = 10.dp, bottom = 4.dp),
+            ) {
+                Column(Modifier.fillMaxSize()) {
+                // a task keeps to its page: no period to step through under it
+                StageHeader(period = monthly && task == null, home = onDashboard, unread = unread, onBell = { route = "notifications" }, bell = task == null)
+                Box(Modifier.weight(1f).padding(top = 6.dp)) {
                 val motion = MaterialTheme.motionScheme
+                // the form being added from the bar lies over the page, which stays as it was underneath for when it is cancelled
+                val hidden by androidx.compose.animation.core.animateFloatAsState(if (stageForm != null) 0f else 1f, motion.defaultEffectsSpec(), label = "page under the form")
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = hidden }.then(if (stageForm != null) Modifier.clearAndSetSemantics {} else Modifier)) {
                 // the key is what is on screen: the outgoing screen keeps its own, so it fades out as itself
                 AnimatedContent(
-                    targetState = Triple(route, selected, openAccountId),
+                    // the sections are one screen, swiped across; a page from Settings, or More, replaces it
+                    targetState = Pair(route, selected.takeUnless { it in Sections }),
                     transitionSpec = {
                         (fadeIn(motion.defaultEffectsSpec<Float>()) + slideInVertically(motion.defaultSpatialSpec<IntOffset>()) { it / 24 }) togetherWith
                             fadeOut(motion.fastEffectsSpec<Float>())
                     },
                     label = "screen",
-                ) { (r, tab, acct) ->
+                ) { (r, tab) ->
                 val dest = destinationById(r)
-                    if (dest != null) when (dest.id) {
+                    // keyed on what the bar has added, like the sections below, so a page from More shows a save at once
+                    if (dest != null) androidx.compose.runtime.key(added) { androidx.compose.runtime.CompositionLocalProvider(LocalStagePage provides dest.id) { when (dest.id) {
                         "categories" -> CategoriesScreen(api, on, onOpenTransactions = { txSeed = it.toJson(); selected = TRANSACTIONS; route = null })
                         "tags" -> TagsScreen(api)
                         "vendors" -> VendorsScreen(api)
@@ -281,20 +349,80 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                         "notifications" -> NotificationsScreen(api, onChanged = { bellTick++ }, onOpen = openTarget)
                         "docs" -> DocsScreen(slug = docSlug, onSlug = { docSlug = it }, onOpenApp = openTarget)
                         "plan" -> PlanScreen(api, onOpenAccount = { id, name -> openAccountId = id; openAccountName = name; selected = ACCOUNTS; route = null })
-                    }
-                    else when (tab) {
-                        DASHBOARD -> DashboardScreen(api, on, custom, onOpenPlan = { route = "plan" }, onOpenTransactions = { selected = TRANSACTIONS })
-                        TRANSACTIONS -> TransactionsScreen(api, initial = txSeed?.let(::txFiltersFromJson), onInitialUsed = { txSeed = null })
-                        ACCOUNTS -> {
-                            val id = acct
-                            if (id == null) AccountsScreen(api, onOpen = { openAccountId = it.id; openAccountName = it.name })
-                            else AccountDetailScreen(api, id, onBack = { openAccountId = null })
+                    } } }
+                    else if (tab == null) androidx.compose.runtime.key(added) {
+                        HorizontalPager(pager, Modifier.fillMaxSize(), key = { Sections[it] }, userScrollEnabled = task == null) { page ->
+                            androidx.compose.runtime.CompositionLocalProvider(LocalStagePage provides Sections[page], LocalStageGlow provides { g -> pageGlows[Sections[page]] = g }) { when (Sections[page]) {
+                                DASHBOARD -> DashboardScreen(api, on, custom, greeting = app.maalu.data.dashboardTitle(name), onOpenPlan = { route = "plan" }, onOpenTransactions = { selected = TRANSACTIONS })
+                                TRANSACTIONS -> TransactionsScreen(api, initial = txSeed?.let(::txFiltersFromJson), onInitialUsed = { txSeed = null })
+                                ACCOUNTS -> AnimatedContent(openAccountId, label = "account") { id ->
+                                    if (id == null) AccountsScreen(api, onOpen = { openAccountId = it.id; openAccountName = it.name }, startAt = lastAccountId)
+                                    else AccountDetailScreen(api, id, onBack = { openAccountId = null })
+                                }
+                                BUDGET -> BudgetScreen(api, on, onPeriodsChanged = { periodTick++ })
+                            } }
                         }
-                        BUDGET -> BudgetScreen(api, on, onPeriodsChanged = { periodTick++ })
-                        MORE -> MoreScreen(themeMode, onThemeMode, onOpen = { route = it.id }, onSignOut = onSignOut, badges = mapOf("pending" to pending))
                     }
+                    else MoreScreen(themeMode, onThemeMode, onOpen = { route = it.id }, onSignOut = onSignOut, badges = mapOf("pending" to pending))
+                }
+                }
+                AnimatedContent(
+                    stageForm,
+                    transitionSpec = {
+                        (fadeIn(motion.defaultEffectsSpec<Float>()) + slideInVertically(motion.defaultSpatialSpec<IntOffset>()) { it / 24 }) togetherWith
+                            fadeOut(motion.fastEffectsSpec<Float>())
+                    },
+                    label = "stage form",
+                ) { form ->
+                    if (form is app.maalu.data.Transaction) AddTransactionScreen(
+                        api, editing = form, onClose = { editingTx = null },
+                        onSaved = { editingTx = null; added++; scope.launch { snackbar.showSnackbar("Changes saved") } },
+                        onStage = true,
+                        onType = { addingType = it },
+                        // the outgoing form, fading after Cancel or Save, is no longer the one being edited
+                        active = form == editingTx,
+                    )
+                    else if (form is String) AddTransactionScreen(
+                        api, onClose = { adding = null }, initial = app.maalu.data.AddForm(type = form),
+                        onSaved = { adding = null; added++; scope.launch { snackbar.showSnackbar("Transaction added") } },
+                        // "Save and add another" keeps the form and refreshes what is under it
+                        onAdded = { added++ },
+                        onStage = true,
+                        onType = { addingType = it },
+                        // the outgoing form, fading after Cancel or Save, is no longer the one being added
+                        active = form == adding,
+                    )
+                }
+                }
                 }
             }
+            
+        }
+        // the grown bar dims what is behind it; a tap there folds it
+        androidx.compose.animation.AnimatedVisibility(adderOpen, enter = fadeIn(), exit = fadeOut()) {
+            Box(
+                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.4f))
+                    .clickable(interactionSource = null, indication = null, onClickLabel = "Cancel adding") { adderOpen = false },
+            )
+        }
+        // "+" leads with the page's own thing, or with a first account while there is none (a transaction needs one)
+        val page: Any? = destination?.id ?: Sections.getOrNull(pager.currentPage)?.takeIf { selected in Sections }
+        // with no account yet, a first one leads (transactions need it), but the page keeps its own Add, which may need none;
+        // on Accounts the page's own Add is that same account, so it is not offered twice
+        val own = page?.let { adds.byPage[it] }
+        val leads = if (hasAccounts == false) listOfNotNull(PageAdd("Your first account", "Transactions need one") { firstAccount = true }, own.takeIf { page != ACCOUNTS })
+            else listOfNotNull(own)
+        StageBar(
+            adding = adderOpen,
+            onMore = { moreOpen = true },
+            onHome = { adderOpen = false; route = null; selected = DASHBOARD },
+            onAdd = { adderOpen = true },
+            onCancel = { adderOpen = false },
+            waiting = pending,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            back = back,
+            task = task,
+        ) { AddPanel(leads, onLead = { adderOpen = false; it.open() }, onPick = { type -> adderOpen = false; addingType = type; adding = type }) }
         }
         }
     if (pickingRange) RangeDialog(
@@ -305,6 +433,57 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
             else scope.launch { snackbar.showSnackbar("Pick at most $MAX_RANGE_DAYS days") }
         },
     )
+    // the page's own tone, so the white (in dark, green-charcoal) tiles stand off the drawer
+    if (moreOpen) androidx.compose.material3.ModalBottomSheet(onDismissRequest = { moreOpen = false }, containerColor = MaterialTheme.colorScheme.surface) {
+        Column {
+            Row(Modifier.padding(start = 20.dp, end = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("More", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                androidx.compose.material3.FilledTonalButton(onClick = { moreOpen = false; route = "settings" }, shapes = ButtonDefaults.shapes()) {
+                    Icon(Icons.Outlined.Settings, null, Modifier.size(18.dp))
+                    Text("Settings", Modifier.padding(start = 8.dp))
+                }
+            }
+            MoreScreen(themeMode, onThemeMode, onOpen = { moreOpen = false; route = it.id }, onSignOut = onSignOut, badges = mapOf("pending" to pending))
+        }
+    }
+    if (firstAccount) AccountFormScreen(api, emptyList(), null, onClose = { firstAccount = false }, onSaved = {
+        firstAccount = false; added++; scope.launch { snackbar.showSnackbar("Account added") }
+    })
+}
+
+/**
+ * What the bar grows up to show on Add: the page's own things first ([leads]; the first of them loudest), then the three kinds of
+ * transaction, the everyday expense leading them when nothing else does.
+ */
+@Composable
+private fun AddPanel(leads: List<PageAdd>, onLead: (PageAdd) -> Unit, onPick: (String) -> Unit) {
+    val lead = leads.firstOrNull()
+    // scrolls when the bar can give it less height than it needs
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Add", Modifier.padding(bottom = 4.dp), style = MaterialTheme.typography.headlineSmall)
+        leads.forEach { add -> AddChoice(add.label, add.note, Modifier.fillMaxWidth().height(76.dp), loud = add === lead) { onLead(add) } }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AddChoice("Expense", if (lead == null) "Most used" else null, Modifier.weight(if (lead == null) 1.4f else 1f), loud = lead == null) { onPick("expense") }
+            AddChoice("Income", null, Modifier.weight(1f)) { onPick("income") }
+            AddChoice("Transfer", null, Modifier.weight(1f)) { onPick("transfer") }
+        }
+    }
+}
+
+@Composable
+private fun AddChoice(title: String, note: String?, modifier: Modifier, loud: Boolean = false, onClick: () -> Unit) {
+    androidx.compose.material3.Surface(
+        onClick = onClick,
+        modifier = modifier.height(96.dp),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp),
+        color = if (loud) app.maalu.ui.theme.Lime else MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = if (loud) app.maalu.ui.theme.OnLime else MaterialTheme.colorScheme.onSurface,
+    ) {
+        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            if (note != null) Text(note, Modifier.alpha(0.7f), style = MaterialTheme.typography.labelMedium)
+        }
+    }
 }
 
 /** Two dates for the Dashboard to show instead of a budget period. */
@@ -327,13 +506,3 @@ private fun RangeDialog(onDismiss: () -> Unit, onPick: (Span) -> Unit) {
     ) { DateRangePicker(state, modifier = Modifier.weight(1f, fill = false), colors = glowDatePickerColors()) }
 }
 
-/** The mark and name, heading the More tab. */
-@Composable
-private fun Brand() {
-    // its own navy in light mode, the icon's pale blue in dark, where navy would vanish
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Icon(painterResource(R.drawable.maalu_mark), null, Modifier.size(36.dp), tint = if (dark) Color(0xFFDFF3FB) else Color(0xFF001D4A))
-        Text("Maalu")
-    }
-}

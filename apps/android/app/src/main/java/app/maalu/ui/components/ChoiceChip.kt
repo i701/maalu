@@ -18,7 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
-/** A filter chip: white with a layered shadow at rest, blue with a check when chosen. */
+/** A filter chip: white with a layered shadow at rest, lime with a check when chosen. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChoiceChip(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
