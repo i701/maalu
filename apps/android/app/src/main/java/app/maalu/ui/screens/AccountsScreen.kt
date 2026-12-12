@@ -1,8 +1,40 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 
 package app.maalu.ui.screens
 
 import app.maalu.ui.components.StageAdd
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.ui.semantics.onClick
+import app.maalu.data.heroNumber
+import app.maalu.data.isOverdrawn
+import app.maalu.data.netWorthSentence
+import app.maalu.data.heroExact
+import app.maalu.data.spacedNumber
+import android.content.ClipData
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.unit.em
+import app.maalu.data.Goal
+import app.maalu.data.Fact
+import app.maalu.data.FactTone
+import app.maalu.data.accountFacts
+import app.maalu.data.accountLine
+import app.maalu.data.accountPartSentence
+import app.maalu.ui.components.LineChart
+import app.maalu.ui.theme.incomeInk
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.Color
+import app.maalu.ui.components.Glow
+import app.maalu.ui.components.GlowFamily
+import app.maalu.ui.components.GlowShape
+import app.maalu.ui.theme.Lime
+import app.maalu.ui.theme.OnLime
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -10,11 +42,8 @@ import app.maalu.ui.theme.warningInk
 import app.maalu.ui.theme.incomeInk
 import app.maalu.ui.components.elevation
 import java.math.BigDecimal
-import app.maalu.ui.components.SummaryDonut
 import app.maalu.ui.components.SummaryHue
-import app.maalu.ui.components.MiniBar
 import app.maalu.ui.components.FlatSummary
-import app.maalu.ui.components.DonutPart
 import app.maalu.data.shareOf
 import app.maalu.data.heldByGroup
 import app.maalu.ui.components.fadingEdges
@@ -87,7 +116,6 @@ import app.maalu.data.creditUsage
 import app.maalu.data.formatMoney
 import app.maalu.data.groupLabel
 import app.maalu.ui.components.BankAvatar
-import app.maalu.ui.components.BankChip
 import app.maalu.data.bankBrand
 import app.maalu.ui.components.MoneyText
 import app.maalu.ui.components.MorphTile
@@ -98,7 +126,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-private class AccountsData(val accounts: List<Account>, val summary: AccountSummary?, val trends: Map<String, List<Double>>, val archived: List<Account> = emptyList())
+private class AccountsData(
+    val accounts: List<Account>, val summary: AccountSummary?, val trends: Map<String, List<String>>, val archived: List<Account> = emptyList(),
+    val goals: List<Goal> = emptyList(),
+)
 
 private sealed interface Load {
     data object Loading : Load
@@ -107,11 +138,12 @@ private sealed interface Load {
 }
 
 /**
- * Your accounts grouped by kind: what you own and owe at the top, each account as a tile with its balance, a
- * 30-day trend line and, for a card, how much of its limit is used. Tap one for its details; Add makes a new one.
+ * Your accounts as a deck of parts: what you're worth with a row for each account, then one account a part (its line over 30 days, a few
+ * facts and Open for its page), and the archived ones last. [startAt] is the account to open the deck on, the one just left. The bar's
+ * "+" adds an account.
  */
 @Composable
-fun AccountsScreen(api: Api, onOpen: (Account) -> Unit) {
+fun AccountsScreen(api: Api, onOpen: (Account) -> Unit, startAt: String? = null) {
     var attempt by remember { mutableIntStateOf(0) }
     var refreshing by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
@@ -128,6 +160,7 @@ fun AccountsScreen(api: Api, onOpen: (Account) -> Unit) {
             val summary = async { api.get<AccountSummary>("accounts/summary") }
             val trends = async { api.get<List<AccountTrend>>("accounts/trends", mapOf("days" to "30")) }
             val archivedCall = async { api.get<List<Account>>("accounts", mapOf("archived" to "true")) }
+            val goalsCall = async { api.get<List<Goal>>("goals") }
             when (val a = accounts.await()) {
                 is ApiResult.Failed -> Load.Failed(a.message)
                 is ApiResult.Ok -> Load.Loaded(
@@ -135,8 +168,10 @@ fun AccountsScreen(api: Api, onOpen: (Account) -> Unit) {
                         a.data,
                         (summary.await() as? ApiResult.Ok)?.data,
                         // the trend lines are a nicety: without them the page is the same
-                        (trends.await() as? ApiResult.Ok)?.data.orEmpty().associate { t -> t.accountId to t.balances.map { it.toDoubleOrNull() ?: 0.0 } },
+                        (trends.await() as? ApiResult.Ok)?.data.orEmpty().associate { t -> t.accountId to t.balances },
                         (archivedCall.await() as? ApiResult.Ok)?.data.orEmpty(),
+                        // a goal that follows an account is named on its part; without them the parts say how the balance moved
+                        (goalsCall.await() as? ApiResult.Ok)?.data.orEmpty(),
                     ),
                 )
             }
@@ -148,60 +183,19 @@ fun AccountsScreen(api: Api, onOpen: (Account) -> Unit) {
         when (val s = state) {
             Load.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             is Load.Failed -> LoadFailed(s.message, onRetry = { attempt++ })
-            is Load.Loaded -> {
-                val groups = s.data.accounts.groupBy { it.group }
-                PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; attempt++ }, modifier = Modifier.fillMaxSize()) {
-                    LazyColumn(Modifier.fillMaxSize().fadeInOnAppear().fadingEdges(listState), state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp)) {
-                        s.data.summary?.let { item { NetWorthSummary(it, s.data.accounts) } }
-                        if (s.data.accounts.isEmpty()) item { Text("No accounts yet. Add your first one.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 24.dp)) }
-                        groups.forEach { (group, list) ->
-                            item(key = "h-$group") {
-                                Text(groupLabel(group), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp))
-                            }
-                            items(list.size, key = { list[it].id }) { i -> Box(springItem()) {
-                                val a = list[i]
-                                MorphTile(onClick = { onOpen(a) }, first = i == 0, last = i == list.lastIndex, modifier = Modifier.padding(bottom = 2.dp)) {
-                                    AccountRow(a, s.data.trends[a.id], s.data.summary?.currency ?: "")
-                                }
-                             }}
-                        }
-                        // closed accounts: out of the totals and the pickers, history kept; collapsed, since they are not what you came for
-                        if (s.data.archived.isNotEmpty()) {
-                            item(key = "archived-header") {
-                                TextButton(shapes = ButtonDefaults.shapes(), onClick = { showArchived = !showArchived }, modifier = Modifier.padding(top = 12.dp)) {
-                                    Icon(if (showArchived) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null, Modifier.padding(end = 6.dp))
-                                    Text("Archived (${s.data.archived.size})")
-                                }
-                            }
-                            if (showArchived) {
-                                item(key = "archived-note") {
-                                    Text("Not counted in your totals or offered on new transactions. Their past transactions are kept.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
-                                }
-                                items(s.data.archived.size, key = { "archived-" + s.data.archived[it].id }) { i -> Box(springItem()) {
-                                    val a = s.data.archived[i]
-                                    Surface(Modifier.fillMaxWidth().padding(bottom = 2.dp).elevation(2, MaterialTheme.shapes.large), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                                        Row(Modifier.padding(start = 14.dp, top = 6.dp, bottom = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Column(Modifier.weight(1f)) {
-                                                Text(a.name, style = MaterialTheme.typography.bodyMediumEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                Text(listOfNotNull(groupLabel(a.group), a.bank).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            }
-                                            MoneyText(a.balance, a.currency, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            IconButton(onClick = {
-                                                scope.launch {
-                                                    when (val r = api.post("accounts/${a.id}/unarchive")) {
-                                                        is ApiResult.Ok -> { attempt++; snackbar?.showSnackbar("\"${a.name}\" is back in use") }
-                                                        is ApiResult.Failed -> snackbar?.showSnackbar(r.message.lines().first())
-                                                    }
-                                                }
-                                            }) { Icon(Icons.Outlined.Unarchive, "Unarchive ${a.name}") }
-                                            IconButton(onClick = { deletingArchived = a }) { Icon(Icons.Outlined.Delete, "Delete ${a.name}") }
-                                        }
-                                    }
-                                 }}
+            is Load.Loaded -> PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; attempt++ }, modifier = Modifier.fillMaxSize()) {
+                AccountsDeck(
+                    s.data, startAt, onOpen,
+                    onUnarchive = { a ->
+                        scope.launch {
+                            when (val r = api.post("accounts/${a.id}/unarchive")) {
+                                is ApiResult.Ok -> { attempt++; snackbar?.showSnackbar("\"${a.name}\" is back in use") }
+                                is ApiResult.Failed -> snackbar?.showSnackbar(r.message.lines().first())
                             }
                         }
-                    }
-                }
+                    },
+                    onDeleteArchived = { deletingArchived = it },
+                )
             }
         }
         // the bar's "+" offers it first while this page is showing
@@ -228,59 +222,196 @@ fun AccountsScreen(api: Api, onOpen: (Account) -> Unit) {
     if (adding) AccountFormScreen(api, all, null, onClose = { adding = false }, onSaved = { adding = false; attempt++; scope.launch { snackbar?.showSnackbar("Account added") } })
 }
 
-/** What you are worth, and a donut of what you own against what you owe, with bars of what each type of account holds. */
+/** A part of the Accounts deck: what you're worth, one account, or the archived ones. */
+private sealed interface AccountsPart {
+    data object Worth : AccountsPart
+    data class One(val account: Account) : AccountsPart
+    data object Archived : AccountsPart
+}
+
+/**
+ * Accounts as a deck of parts, like Home: what you're worth with a row for each account (a tap goes to its part), then one account a
+ * part on its own light, and the archived accounts on a calm last page.
+ */
 @Composable
-private fun NetWorthSummary(s: AccountSummary, accounts: List<Account>) {
-    val assets = (s.assets.toBigDecimalOrNull() ?: BigDecimal.ZERO).abs()
-    val liabilities = (s.liabilities.toBigDecimalOrNull() ?: BigDecimal.ZERO).abs()
-    FlatSummary(SummaryHue) {
-        Text("Net worth", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
-        MoneyText(s.total, s.currency, style = MaterialTheme.typography.displaySmall)
-        shareOf(liabilities, assets + liabilities)?.let { owed ->
-            val held = heldByGroup(accounts)
-            val biggest = held.maxOfOrNull { it.second }
-            SummaryDonut(
-                DonutPart("Assets", 1f - owed, formatMoney(assets.toPlainString(), s.currency)),
-                DonutPart("Liabilities", owed, formatMoney(liabilities.toPlainString(), s.currency)),
-                held.map { (group, total) -> MiniBar(groupLabel(group).take(1).uppercase(), total.toFloat(), total == biggest) },
-            )
+private fun AccountsDeck(data: AccountsData, startAt: String?, onOpen: (Account) -> Unit, onUnarchive: (Account) -> Unit, onDeleteArchived: (Account) -> Unit) {
+    val base = data.summary?.currency
+    val parts = buildList {
+        // with one account the net worth part would only say it again
+        if (data.summary != null && data.accounts.size > 1) add(AccountsPart.Worth)
+        data.accounts.forEach { add(AccountsPart.One(it)) }
+        if (data.archived.isNotEmpty()) add(AccountsPart.Archived)
+    }
+    if (parts.isEmpty()) {
+        Text("No accounts yet. Add your first one with +.", Modifier.padding(start = 26.dp, end = 22.dp, top = 16.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
+    val deck = rememberPagerState { parts.size }
+    val scope = rememberCoroutineScope()
+    fun pageOf(a: Account) = parts.indexOfFirst { it is AccountsPart.One && it.account.id == a.id }
+    // back from an account's page, the deck opens on that account rather than at the start
+    LaunchedEffect(Unit) { parts.indexOfFirst { it is AccountsPart.One && it.account.id == startAt }.takeIf { it > 0 }?.let { deck.scrollToPage(it) } }
+    val glowOf: (Int) -> Glow? = { page ->
+        when (val part = parts.getOrNull(page)) {
+            AccountsPart.Worth -> if ((data.summary?.total?.toBigDecimalOrNull() ?: BigDecimal.ZERO).signum() < 0) Glow(GlowFamily.Coral, GlowShape.Full) else Glow(GlowFamily.Lime, GlowShape.Rising)
+            is AccountsPart.One -> accountGlow(part.account)
+            AccountsPart.Archived, null -> Glow(GlowFamily.Lime, GlowShape.Quiet)
+        }
+    }
+    PartDeck(parts.size, glowOf, deck = deck) { page ->
+        when (val part = parts[page]) {
+            AccountsPart.Worth -> data.summary?.let { s -> WorthPart(s, data.accounts) { a -> pageOf(a).takeIf { it >= 0 }?.let { scope.launch { deck.animateScrollToPage(it) } } } }
+            is AccountsPart.One -> part.account.let { a -> AccountPart(a, base, data.trends[a.id], data.goals.firstOrNull { it.account?.id == a.id }) { onOpen(a) } }
+            AccountsPart.Archived -> ArchivedPart(data.archived, onUnarchive, onDeleteArchived)
         }
     }
 }
 
+/**
+ * An account's light: coral when it is overdrawn, a card is near its limit or a statement is overdue, amber for cash and what you owe,
+ * the accent rising for savings, and quietly for the rest.
+ */
+internal fun accountGlow(a: Account, overdue: Boolean = false): Glow {
+    val usage = creditUsage(a.balance, a.creditLimit)?.percent ?: 0
+    return when {
+        a.isOverdrawn() || usage >= 80 || overdue -> Glow(GlowFamily.Coral, GlowShape.Full)
+        a.isLiability || a.group == "cash" -> Glow(GlowFamily.Amber, GlowShape.Rising)
+        a.group == "savings" || a.group == "investments" -> Glow(GlowFamily.Lime, GlowShape.Rising)
+        else -> Glow(GlowFamily.Lime, GlowShape.Quiet)
+    }
+}
+
+/** What you're worth, with a row for each account and its balance; a row takes you to that account's part. */
 @Composable
-private fun AccountRow(a: Account, trend: List<Double>?, baseCurrency: String) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+private fun WorthPart(s: AccountSummary, accounts: List<Account>, onPick: (Account) -> Unit) {
+    PartFrame(netWorthSentence(s, accounts), "net worth, ${s.currency}", heroExact(s.total.toBigDecimalOrNull() ?: BigDecimal.ZERO), scrolls = true) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            accounts.forEach { a ->
+                Surface(
+                    onClick = { onPick(a) }, shape = RoundedCornerShape(16.dp), color = glass(),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth().semantics { onClick(label = "Show ${a.name}") { onPick(a); true } },
+                ) {
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(a.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        MoneyText(
+                            a.balance, a.currency, style = MaterialTheme.typography.bodyLarge.merge(MoneyStyle),
+                            color = if (a.isOverdrawn()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * One account: its bank and number above, what it holds and how it moved in a sentence, its 30-day line, up to three facts, Open for
+ * its page, and the balance (or what is owed) as the figure.
+ */
+@Composable
+private fun AccountPart(a: Account, base: String?, trend: List<String>?, goal: Goal?, onOpen: () -> Unit) {
+    val bal = a.balance.toBigDecimalOrNull() ?: BigDecimal.ZERO
+    PartFrame(
+        accountPartSentence(a, base, trend, goal),
+        "${if (a.isLiability) "owed" else "balance"}, ${a.currency}",
+        heroExact(if (a.isLiability) bal.abs() else bal),
+        above = { AccountLine(a, base) },
+    ) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            val points = trend?.mapNotNull { it.toDoubleOrNull() }.orEmpty()
+            if (bal.signum() == 0 && a.transactionCount == 0) {
+                Box(Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(20.dp)).hatch(hatchInk()), contentAlignment = Alignment.Center) {
+                    Text("Nothing yet", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else if (points.size >= 2) {
+                LineChart(points, accountInk(a), Modifier.height(120.dp).semantics { contentDescription = "${a.name}'s balance over 30 days" })
+            }
+            FactsRow(accountFacts(a, base, trend, goal))
+            PartPill("Open ${a.name}", onOpen)
+        }
+    }
+}
+
+/** An account's own colour for its line: coral when it is in trouble, amber for cash and what is owed, otherwise the accent. */
+@Composable
+internal fun accountInk(a: Account): Color = when (accountGlow(a).family) {
+    GlowFamily.Coral -> MaterialTheme.colorScheme.error
+    GlowFamily.Amber -> MaterialTheme.colorScheme.tertiary
+    else -> MaterialTheme.colorScheme.primary
+}
+
+/**
+ * The lines above an account: its bank's mark (or its initial), "BML · Bank account", and its number in full under that. A tap on the
+ * number copies it, as you'd give it to someone paying you.
+ */
+@Composable
+internal fun AccountLine(a: Account, base: String?) {
+    val number = a.accountNumber?.trim()?.takeIf { it.isNotEmpty() }
+    val clipboard = LocalClipboard.current
+    val snackbar = LocalSnackbar.current
+    val scope = rememberCoroutineScope()
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         val brand = a.bank?.let(::bankBrand)
         if (brand != null) BankAvatar(brand)
         else Box(Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
             Text(a.name.firstOrNull()?.uppercase() ?: "?", style = MaterialTheme.typography.labelLargeEmphasized, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            // a bank without a logo is named in a chip beside the name; a long name gives way to it
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(a.name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMediumEmphasized, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                a.bank?.takeIf { brand == null && it.isNotBlank() }?.let { BankChip(it) }
-            }
-            a.accountNumber?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            creditUsage(a.balance, a.creditLimit)?.let { u ->
-                val color = when { u.percent >= 90 -> MaterialTheme.colorScheme.error; u.percent >= 60 -> warningInk(); else -> incomeInk() }
-                SpringBar(u.percent / 100f, color, 5.dp, Modifier.padding(top = 4.dp), minVisible = 0.03f)
-                Text("${u.percent}% of ${formatMoney(u.limit.toPlainString(), a.currency)} used", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(accountLine(a, base), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (number != null) Row(
+                Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "Copy the account number") {
+                    scope.launch {
+                        clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Account number", number)))
+                        snackbar?.showSnackbar("Account number copied")
+                    }
+                },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(spacedNumber(number), style = MaterialTheme.typography.titleMedium.merge(MoneyStyle), letterSpacing = 0.06.em)
+                Icon(Icons.Outlined.ContentCopy, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            MoneyText(
-                a.balance, a.currency,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (a.balance.startsWith("-")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-            )
-            if (a.exchangeRate.toBigDecimalOrNull()?.compareTo(java.math.BigDecimal.ONE) != 0) {
-                Text("≈ ${formatMoney(a.baseBalance, baseCurrency)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Small figures side by side, wrapping when they don't fit. */
+@Composable
+private fun FactsRow(facts: List<Fact>) {
+    if (facts.isEmpty()) return
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        facts.forEach { f ->
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(f.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    f.value, style = MaterialTheme.typography.bodyLarge.merge(MoneyStyle), fontWeight = FontWeight.SemiBold,
+                    color = when (f.tone) { FactTone.Good -> incomeInk(); FactTone.Bad -> MaterialTheme.colorScheme.error; FactTone.Plain -> MaterialTheme.colorScheme.onSurface },
+                )
             }
-            trend?.let {
-                val way = if (it.size < 2 || it.last() == it.first()) "unchanged" else if (it.last() > it.first()) "up" else "down"
-                Sparkline(it, ChartColors.IncomeLight, ChartColors.ExpenseLight, MaterialTheme.colorScheme.outline, Modifier.semantics { contentDescription = "Balance trend: $way" })
+        }
+    }
+}
+
+/** The closed accounts, last: out of the totals and the pickers, history kept, with Unarchive and Delete. */
+@Composable
+private fun ArchivedPart(archived: List<Account>, onUnarchive: (Account) -> Unit, onDelete: (Account) -> Unit) {
+    PartFrame(
+        "[${archived.size}] ${if (archived.size == 1) "account is" else "accounts are"} archived. They're left out of your totals and new transactions, and their history is kept.",
+        scrolls = true,
+    ) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            archived.forEach { a ->
+                Surface(shape = RoundedCornerShape(20.dp), color = glass(), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))) {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text(a.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(listOfNotNull(groupLabel(a.group), a.bank).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        MoneyText(a.balance, a.currency, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        IconButton(onClick = { onUnarchive(a) }) { Icon(Icons.Outlined.Unarchive, "Unarchive ${a.name}") }
+                        IconButton(onClick = { onDelete(a) }) { Icon(Icons.Outlined.Delete, "Delete ${a.name}") }
+                    }
+                }
             }
         }
     }

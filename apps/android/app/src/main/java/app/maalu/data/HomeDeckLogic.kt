@@ -11,6 +11,7 @@ import java.util.Locale
 // The words and figures of Home's deck (the fading parts), kept apart from the drawing so they can be tested.
 
 private val Whole = DecimalFormat("#,##0", DecimalFormatSymbols(Locale.ENGLISH))
+private val Exact = DecimalFormat("#,##0.00", DecimalFormatSymbols(Locale.ENGLISH)).apply { roundingMode = RoundingMode.HALF_EVEN }
 
 /**
  * A part's big figure: whole units with separators ("8,240"), and from 100,000 up a short form with one decimal ("143.4K", "2.1M"),
@@ -26,6 +27,9 @@ fun heroNumber(amount: BigDecimal): String {
     }
     return sign + text
 }
+
+/** A balance as the big figure, to the cent ("-2,712.00"): Accounts shows what an account really holds; the part shrinks it to fit. */
+fun heroExact(amount: BigDecimal): String = (if (amount.signum() < 0) "-" else "") + Exact.format(amount.abs())
 
 /** Days from [today] to [end], both counted; at least 1, so a period's last day still divides. */
 fun daysLeft(today: LocalDate, end: LocalDate): Long = (ChronoUnit.DAYS.between(today, end) + 1).coerceAtLeast(1)

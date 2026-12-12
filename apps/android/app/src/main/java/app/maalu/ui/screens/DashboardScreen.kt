@@ -15,11 +15,8 @@ import app.maalu.data.isSummary
 import androidx.compose.foundation.lazy.items
 import java.math.BigDecimal
 import app.maalu.ui.components.SummaryPill
-import app.maalu.ui.components.SummaryDonut
 import app.maalu.ui.components.SummaryHue
-import app.maalu.ui.components.MiniBar
 import app.maalu.ui.components.FlatSummary
-import app.maalu.ui.components.DonutPart
 import app.maalu.data.spendingChangeText
 import app.maalu.data.shareOf
 import app.maalu.data.netRows

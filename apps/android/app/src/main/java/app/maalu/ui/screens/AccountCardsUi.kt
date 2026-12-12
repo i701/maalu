@@ -4,6 +4,7 @@ import app.maalu.ui.components.elevation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -54,7 +55,11 @@ import kotlinx.coroutines.launch
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun AccountCardsSection(api: Api, account: Account, accounts: List<Account>, cards: List<Card>, archived: Boolean, onRepay: (AddForm) -> Unit, onChanged: () -> Unit, say: (String) -> Unit) {
+fun AccountCardsSection(
+    api: Api, account: Account, accounts: List<Account>, cards: List<Card>, archived: Boolean, onRepay: (AddForm) -> Unit, onChanged: () -> Unit, say: (String) -> Unit,
+    // drawn straight on the stage, as an account page's part, without its own card and title
+    bare: Boolean = false,
+) {
     val (own, repaid) = cardsOf(cards, account.id)
     // only an account that holds money you spend, or a credit card, has cards
     if (!canHaveCards(account.group) && own.isEmpty() && repaid.isEmpty()) return
@@ -63,10 +68,10 @@ fun AccountCardsSection(api: Api, account: Account, accounts: List<Account>, car
     val scope = rememberCoroutineScope()
     val credit = account.group == "card"
 
-    Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).elevation(2, MaterialTheme.shapes.extraLarge), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val body: @Composable () -> Unit = {
+        Column(Modifier.padding(if (bare) 0.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Cards", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                if (bare) Spacer(Modifier.weight(1f)) else Text("Cards", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 if (canHaveCards(account.group) && !archived) TextButton(shapes = ButtonDefaults.shapes(), onClick = { dialog = credit to null }) { Text(if (credit) "Add credit card" else "Add debit card") }
             }
             if (own.isEmpty() && repaid.isEmpty()) Text(
@@ -96,6 +101,8 @@ fun AccountCardsSection(api: Api, account: Account, accounts: List<Account>, car
             }
         }
     }
+    if (bare) body()
+    else Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).elevation(2, MaterialTheme.shapes.extraLarge), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow) { body() }
 
     dialog?.let { (isCredit, card) ->
         CardDialog(api, account, accounts, card, isCredit, onClose = { dialog = null }, onSaved = { dialog = null; say(if (card == null) "Card added." else "Card updated."); onChanged() })

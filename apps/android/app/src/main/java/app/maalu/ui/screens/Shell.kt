@@ -36,6 +36,7 @@ import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.produceState
 import app.maalu.ui.components.glowDatePickerColors
 import app.maalu.ui.components.DatePickerDialog
@@ -139,6 +140,9 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
     // an account's own page (its id and name), opened from the Accounts tab
     var openAccountId by rememberSaveable { mutableStateOf<String?>(null) }
     var openAccountName by rememberSaveable { mutableStateOf("") }
+    // the account last opened, so back on Accounts the deck shows that account rather than the start
+    var lastAccountId by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(openAccountId) { openAccountId?.let { lastAccountId = it } }
     val scope = rememberCoroutineScope()
     // back from a destination returns to the tab you were on
     androidx.activity.compose.BackHandler(enabled = destination != null) { route = null }
@@ -352,7 +356,7 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                                 DASHBOARD -> DashboardScreen(api, on, custom, greeting = app.maalu.data.dashboardTitle(name), onOpenPlan = { route = "plan" }, onOpenTransactions = { selected = TRANSACTIONS })
                                 TRANSACTIONS -> TransactionsScreen(api, initial = txSeed?.let(::txFiltersFromJson), onInitialUsed = { txSeed = null })
                                 ACCOUNTS -> AnimatedContent(openAccountId, label = "account") { id ->
-                                    if (id == null) AccountsScreen(api, onOpen = { openAccountId = it.id; openAccountName = it.name })
+                                    if (id == null) AccountsScreen(api, onOpen = { openAccountId = it.id; openAccountName = it.name }, startAt = lastAccountId)
                                     else AccountDetailScreen(api, id, onBack = { openAccountId = null })
                                 }
                                 BUDGET -> BudgetScreen(api, on, onPeriodsChanged = { periodTick++ })

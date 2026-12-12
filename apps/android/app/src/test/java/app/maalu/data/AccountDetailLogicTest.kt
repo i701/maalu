@@ -68,13 +68,4 @@ class AccountDetailLogicTest {
         val f = repayForm(card, "500.0000", "a1")
         assertEquals("transfer", f.type); assertEquals("c1", f.toAccountId); assertEquals("a1", f.accountId); assertEquals("500", f.amount)
     }
-
-    private fun statement(state: String, days: Int) = CardStatement("c1", "MVR", 12, 28, "2026-11-12", "2026-11-28", "500", "0", "500", "20", "520", "5000", state, days)
-
-    @Test fun theStatementLineSaysWhatToDo() {
-        assertEquals("Pay MVR 500.00 by 28 Nov (in 4 days)", statementLine(statement("due", 4)))
-        assertEquals("Pay MVR 500.00 by 28 Nov (tomorrow)", statementLine(statement("due", 1)))
-        assertEquals("Pay MVR 500.00: overdue by 3 days", statementLine(statement("overdue", -3)))
-        assertEquals("Statement paid", statementLine(statement("paid", 4)))
-    }
 }

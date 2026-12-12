@@ -341,8 +341,11 @@
       "android": {
         "status": "done",
         "evidence": [
-          "apps/android/app/src/main/java/app/maalu/ui/screens/AccountsScreen.kt"
-        ]
+          "apps/android/app/src/main/java/app/maalu/ui/screens/AccountsScreen.kt",
+          "apps/android/app/src/main/java/app/maalu/ui/screens/PartDeck.kt",
+          "apps/android/app/src/main/java/app/maalu/data/AccountsDeckLogic.kt"
+        ],
+        "note": "A deck of full-stage parts, as on Home: net worth first, with a row for each account that takes you to it, then one account a part (its bank, its full number, which a tap copies, a sentence on what it holds and how it moved in 30 days or the goal it follows, its 30-day line, up to three facts such as a card's limit or a foreign balance in your currency, Open for its page, and its exact balance, to the cent, as the big figure), and the archived accounts last with Unarchive and Delete. Each account has its own light: coral when overdrawn or near a card's limit, amber for cash and what you owe, the accent for savings. Back from an account's page shows that account again."
       },
       "ios": {
         "status": "done",
@@ -488,8 +491,11 @@
         "status": "done",
         "evidence": [
           "apps/android/app/src/main/java/app/maalu/ui/screens/AccountDetailScreen.kt",
-          "apps/android/app/src/main/java/app/maalu/data/AccountDetailLogic.kt"
-        ]
+          "apps/android/app/src/main/java/app/maalu/data/AccountDetailLogic.kt",
+          "apps/android/app/src/main/java/app/maalu/data/AccountsDeckLogic.kt",
+          "apps/android/app/src/main/java/app/maalu/ui/screens/PartDeck.kt"
+        ],
+        "note": "One calm page that scrolls under the account's own light, dimmed: its bank and full number (a tap copies it), the exact balance as the big figure, its line over 30 days, 90 days or a year; then what went in and out this period, where it went (every category in a sheet), a goal that follows the account, a card's statement with Repay, its cards, the latest transactions with the balance after each (All transactions opens the whole list with search and the type filter), and the details with every action. A section with nothing to show is left out."
       },
       "ios": {
         "status": "done",
@@ -1867,11 +1873,12 @@
       },
       "android": {
         "status": "done",
-        "note": "An experiment: Home is a deck of full-stage parts (Available, Kept, Where it went, Budget, Goals, Six months, Spending by month, Needs and wants, Credit used, Coming up, Latest) in the arranged order, that fade into one another on a vertical swipe, each on its own gradient; a calm last page holds the cards with no part yet (Money flow). Holding a part or the dots beside them opens Arrange the dashboard. Available's day wheel picks a day of the period to show what was spent on it or is due on it. A part that sums up a fuller report opens it in a sheet (every category, limit and goal, the cash flow and spending month by month, the 50/30/20 split).",
+        "note": "An experiment: Home is a deck of full-stage parts (Available, Kept, Where it went, Budget, Goals, Six months, Spending by month, Needs and wants, Credit used, Coming up, Latest) in the arranged order, that fade into one another on a vertical swipe, each on its own gradient; a calm last page holds the cards with no part yet (Money flow). Holding a part or the dots beside them opens Arrange the dashboard. Available's day wheel picks a day of the period to show what was spent on it or is due on it. A part that sums up a fuller report opens it in a sheet (every category, limit and goal, the cash flow and spending month by month, the 50/30/20 split). Net worth is the first part of the Accounts deck, with a row for each account in place of the donut.",
         "evidence": [
           "apps/android/app/src/main/java/app/maalu/ui/screens/HomeDeck.kt",
           "apps/android/app/src/main/java/app/maalu/ui/screens/DashboardScreen.kt",
-          "apps/android/app/src/main/java/app/maalu/ui/screens/AccountsScreen.kt"
+          "apps/android/app/src/main/java/app/maalu/ui/screens/AccountsScreen.kt",
+          "apps/android/app/src/main/java/app/maalu/ui/screens/PartDeck.kt"
         ]
       },
       "ios": {

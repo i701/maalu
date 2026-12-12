@@ -6,6 +6,12 @@ import java.math.BigDecimal
 import java.time.LocalDate
 
 class HomeDeckLogicTest {
+    @Test fun anExactHeroKeepsTheCents() {
+        assertEquals("4.65", heroExact(BigDecimal("4.6500")))
+        assertEquals("-2,712.00", heroExact(BigDecimal("-2712.0000")))
+        assertEquals("143,456.78", heroExact(BigDecimal("143456.7750")))
+    }
+
     @Test fun heroNumbersAreWholeUntilTheyGetLong() {
         assertEquals("8,240", heroNumber(BigDecimal("8240.5000")))
         assertEquals("8,241", heroNumber(BigDecimal("8240.7500")))

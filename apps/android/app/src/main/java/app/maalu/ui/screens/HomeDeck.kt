@@ -74,6 +74,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.maalu.data.Account
@@ -568,7 +573,16 @@ internal fun PartFrame(
 internal fun PartHero(label: String, figure: String) {
     Column {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(figure, Modifier.semantics { heading() }, style = HeroStyle, maxLines = 1)
+        // an exact figure ("-2,712.00", never a short "143.4K") keeps its cents at half size on the same line; a long one shrinks to fit
+        val cents = Regex("""^-?[\d,]+(\.\d{2})$""").find(figure)?.groups?.get(1)?.value
+        val text = if (cents == null) AnnotatedString(figure) else buildAnnotatedString {
+            append(figure.dropLast(cents.length))
+            withStyle(SpanStyle(fontSize = 0.5.em)) { append(cents) }
+        }
+        Text(
+            text, Modifier.semantics { heading() }, style = HeroStyle, maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 36.sp, maxFontSize = HeroStyle.fontSize),
+        )
     }
 }
 
