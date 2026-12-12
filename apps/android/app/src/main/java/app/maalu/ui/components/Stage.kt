@@ -129,7 +129,8 @@ class PageAdd(val label: String, val note: String, val open: () -> Unit)
 
 /** Where the pages on the stage put their [PageAdd]s, by page, for the bar to read the one showing. */
 class StageAdds {
-    val byPage = mutableStateMapOf<Any, PageAdd>()
+    // a page may offer more than one thing (Budget: a limit and a goal), in the order it asked for them
+    val byPage = mutableStateMapOf<Any, List<PageAdd>>()
 }
 
 val LocalStageAdds = staticCompositionLocalOf<StageAdds?> { null }
@@ -148,8 +149,8 @@ fun StageAdd(label: String, open: () -> Unit) {
     val latest by rememberUpdatedState(open)
     DisposableEffect(adds, page, label) {
         val mine = PageAdd(label, "On this page") { latest() }
-        adds.byPage[page] = mine
-        onDispose { if (adds.byPage[page] === mine) adds.byPage.remove(page) }
+        adds.byPage[page] = adds.byPage[page].orEmpty() + mine
+        onDispose { adds.byPage[page]?.let { list -> (list - mine).let { if (it.isEmpty()) adds.byPage.remove(page) else adds.byPage[page] = it } } }
     }
 }
 

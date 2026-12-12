@@ -142,6 +142,10 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 | **Salary split rules**<br>Rules that divide a salary between accounts and goals, each one manual or automatic. | ✅ done | ✅ done | ✅ done |
 | **Split a salary and the Pending screen**<br>Review, edit, approve or dismiss waiting salary splits; undo one. | ✅ done | ✅ done | ✅ done |
 
+- **Budget limits** (Android): A deck of full-stage parts, as on Accounts: the whole budget first (what is over or left with the days to go, and a stack of overlapping tiles, one per limit, in its status' colour, solid for what was used and finely striped past it, with its percent and ↗ to open it), then one monthly limit a part (spent against it, an even pace through the period marked, what is left), and a limit's own page with what it counted this period, its moves and its details. The bar's + adds a limit or a goal; the settings open from a pill on the first part.
+- **Limits for set dates** (Android): Each running in the period is a part of the Budget deck, one total over its stretch; Open shows its sheet (edit, repeat for the next stretch, delete).
+- **Savings goals** (Android): The goals together as a stack of tiles in the accent's family, then one goal a part, saying what it needs a month to be full by its date; a tile or Open shows its page: the months still to go, the account it follows or Add or take out money, and its details.
+
 ## Dashboard and reports
 
 | Feature | Web | Android | iOS |

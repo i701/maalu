@@ -140,6 +140,9 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
     // an account's own page (its id and name), opened from the Accounts tab
     var openAccountId by rememberSaveable { mutableStateOf<String?>(null) }
     var openAccountName by rememberSaveable { mutableStateOf("") }
+    // a limit or goal opened from Budget, named on the dial with Back on the bar, as an account is
+    var openBudget by rememberSaveable { mutableStateOf<String?>(null) }
+    var openBudgetName by rememberSaveable { mutableStateOf("") }
     // the account last opened, so back on Accounts the deck shows that account rather than the start
     var lastAccountId by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(openAccountId) { openAccountId?.let { lastAccountId = it } }
@@ -147,6 +150,7 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
     // back from a destination returns to the tab you were on
     androidx.activity.compose.BackHandler(enabled = destination != null) { route = null }
     androidx.activity.compose.BackHandler(enabled = destination == null && openAccountId != null) { openAccountId = null }
+    androidx.activity.compose.BackHandler(enabled = destination == null && openBudget != null) { openBudget = null }
     // a day in the budget period on screen lives here so the app bar can move it for the Dashboard, the Budget and the
     // Categories; null is today
     var day by rememberSaveable { mutableStateOf<String?>(null) }
@@ -219,6 +223,7 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
     }
     val onTab = destination == null
     val onAccountPage = onTab && selected == ACCOUNTS && openAccountId != null
+    val onBudgetPage = onTab && selected == BUDGET && openBudget != null
     val onGuide = destination?.id == "docs" && docSlug != null
     // leaving Docs closes the guide, so coming back starts at the list
     androidx.compose.runtime.LaunchedEffect(route) { if (route != "docs") docSlug = null }
@@ -263,6 +268,7 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
         task != null -> task.title
         destination != null -> destination.label
         onAccountPage -> openAccountName
+        onBudgetPage -> openBudgetName
         selected == MORE -> "More"
         else -> null
     }
@@ -270,6 +276,7 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
         onGuide -> ({ docSlug = null })
         destination != null -> ({ route = null })
         onAccountPage -> ({ openAccountId = null })
+        onBudgetPage -> ({ openBudget = null })
         selected == MORE -> ({ selected = DASHBOARD })
         else -> null
     }
@@ -361,7 +368,11 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                                     if (id == null) AccountsScreen(api, onOpen = { openAccountId = it.id; openAccountName = it.name }, startAt = lastAccountId)
                                     else AccountDetailScreen(api, id, onBack = { openAccountId = null })
                                 }
-                                BUDGET -> BudgetScreen(api, on, onPeriodsChanged = { periodTick++ })
+                                BUDGET -> BudgetScreen(
+                                    api, on, onPeriodsChanged = { periodTick++ },
+                                    open = openBudget, onOpen = { key, name -> openBudget = key; openBudgetName = name }, onBack = { openBudget = null },
+                                    onShowTransactions = { txSeed = it.toJson(); selected = TRANSACTIONS },
+                                )
                             } }
                         }
                     }
@@ -412,9 +423,9 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
         val page: Any? = destination?.id ?: Sections.getOrNull(pager.currentPage)?.takeIf { selected in Sections }
         // with no account yet, a first one leads (transactions need it), but the page keeps its own Add, which may need none;
         // on Accounts the page's own Add is that same account, so it is not offered twice
-        val own = page?.let { adds.byPage[it] }
-        val leads = if (hasAccounts == false) listOfNotNull(PageAdd("Your first account", "Transactions need one") { firstAccount = true }, own.takeIf { page != ACCOUNTS })
-            else listOfNotNull(own)
+        val own = page?.let { adds.byPage[it] }.orEmpty()
+        val leads = if (hasAccounts == false) listOf(PageAdd("Your first account", "Transactions need one") { firstAccount = true }) + own.takeIf { page != ACCOUNTS }.orEmpty()
+            else own
         StageBar(
             adding = adderOpen,
             onMore = { moreOpen = true },

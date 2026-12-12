@@ -466,9 +466,9 @@ private fun AccountHead(a: Account, base: String?, history: BalanceHistory?, ran
     }
 }
 
-/** One section of the page: a hairline, its sentence, then what it shows, with room around it. */
+/** One section of an opened page: a hairline, its sentence, then what it shows, with room around it. */
 @Composable
-private fun PageSection(words: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun PageSection(words: String, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 36.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
         Box(Modifier.fillMaxWidth(0.94f).padding(top = 12.dp)) { Sentence(words) }

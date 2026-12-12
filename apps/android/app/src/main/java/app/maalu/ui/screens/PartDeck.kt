@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -79,11 +80,15 @@ internal fun PartDeck(
                     },
             ) { page(p) }
         }
-        // where you are in the deck; a dot takes you to its part
+        // where you are in the deck; a dot takes you to its part. A long deck shows a window of [MostDots] around the part showing,
+        // the dot at an end of the window smaller when there are more parts past it
         if (pages > 1) Column(Modifier.align(Alignment.CenterStart).padding(start = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            repeat(pages) { i ->
+            val first = if (pages <= MostDots) 0 else (deck.currentPage - MostDots / 2).coerceIn(0, pages - MostDots)
+            val last = minOf(pages, first + MostDots) - 1
+            for (i in first..last) key(i) {
                 val on = i == deck.currentPage
-                val tall by animateDpAsState(if (on) 22.dp else 6.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "deck mark")
+                val more = (i == first && first > 0) || (i == last && last < pages - 1)
+                val tall by animateDpAsState(if (on) 22.dp else if (more) 3.dp else 6.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "deck mark")
                 Box(
                     Modifier.width(14.dp).height(tall + 6.dp)
                         .combinedClickable(
@@ -92,9 +97,12 @@ internal fun PartDeck(
                         .semantics { contentDescription = "Part ${i + 1} of $pages" + if (on) ", showing" else "" },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Box(Modifier.width(5.dp).height(tall).clip(RoundedCornerShape(3.dp)).background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant))
+                    Box(Modifier.width(if (more) 3.dp else 5.dp).height(tall).clip(RoundedCornerShape(3.dp)).background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (more) 0.55f else 1f)))
                 }
             }
         }
     }
 }
+
+/** The most dots a deck shows at once; a longer deck shows a window of them around the part on screen. */
+private const val MostDots = 9

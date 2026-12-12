@@ -386,7 +386,7 @@ internal fun AccountLine(a: Account, base: String?) {
 
 /** Small figures side by side, wrapping when they don't fit. */
 @Composable
-private fun FactsRow(facts: List<Fact>) {
+internal fun FactsRow(facts: List<Fact>) {
     if (facts.isEmpty()) return
     FlowRow(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         facts.forEach { f ->

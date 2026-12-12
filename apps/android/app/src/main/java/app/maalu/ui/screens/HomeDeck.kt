@@ -558,8 +558,12 @@ internal fun PartFrame(
             Sentence(sentence)
             below?.invoke()
         }
-        if (scrolls) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 16.dp)) { visual() }
+        if (scrolls) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 16.dp)) { visual() }
+            }
+            // room between a list cut off at its edge and the figure under it
+            Spacer(Modifier.height(12.dp))
         }
         else {
             Spacer(Modifier.weight(1f))
@@ -646,14 +650,7 @@ private fun Chip(text: String) {
 
 @Composable
 internal fun PartPill(label: String, onClick: () -> Unit) {
-    // frosted by tint: over a smooth gradient a blur would show nothing, so the glass darkens what is behind it (lightens, in light
-    // mode) and keeps only a faint light edge, which reads on the dark top of a part and all but goes on a bright glow
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    Surface(
-        onClick = onClick, shape = RoundedCornerShape(20.dp),
-        color = if (dark) Color.Black.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.62f),
-        border = BorderStroke(1.dp, if (dark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)),
-    ) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(20.dp), color = frost(), border = BorderStroke(1.dp, frostEdge())) {
         Text(label, Modifier.padding(horizontal = 16.dp, vertical = 10.dp), style = MaterialTheme.typography.labelLarge)
     }
 }
@@ -778,6 +775,19 @@ internal fun Modifier.hatch(ink: Color) = drawBehind {
 
 @Composable
 internal fun hatchInk() = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
+
+/**
+ * A frosted pill's veil, as the mocks draw it: over a smooth gradient a blur would change nothing, so the frost is a light veil that
+ * reads on the dark top of a part and on a bright glow alike (a whiter one in light mode).
+ */
+@Composable
+internal fun frost(): Color =
+    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.62f)
+
+/** A frosted pill's faint edge: light on the dark stage, a hairline of ink in light mode. */
+@Composable
+internal fun frostEdge(): Color =
+    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.06f)
 
 /** A see-through panel over the gradient. */
 @Composable

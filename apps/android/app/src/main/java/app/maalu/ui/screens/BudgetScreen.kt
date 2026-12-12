@@ -34,6 +34,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Settings
 import app.maalu.data.settingsText
+import app.maalu.data.TxFilters
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.runtime.LaunchedEffect
+import app.maalu.ui.components.StageAdd
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import app.maalu.ui.components.AlertDialog
@@ -114,16 +118,21 @@ private fun statusColor(status: String): Color = when (status) {
 }
 
 /**
- * The budget for the chosen period: everything spent against every limit, then the monthly limits, the limits for
- * set dates (read-only here) and the savings goals. Limits and goals are added, edited and removed from here.
+ * The budget for the chosen period as a deck of parts: the whole budget, then one monthly limit a part, the limits for set dates and
+ * one savings goal a part. A limit or goal opens as its own page ([open], a [lineKey] or [goalKey], named on the dial by Shell). The
+ * bar's "+" adds a limit or a goal; they are edited, moved between and removed from their pages.
  */
 @Composable
-fun BudgetScreen(api: Api, on: String, onPeriodsChanged: () -> Unit = {}) {
+fun BudgetScreen(
+    api: Api, on: String, onPeriodsChanged: () -> Unit = {},
+    open: String? = null, onOpen: (key: String, name: String) -> Unit = { _, _ -> }, onBack: () -> Unit = {},
+    onShowTransactions: (TxFilters) -> Unit = {},
+) {
     var attempt by remember { mutableIntStateOf(0) }
     var refreshing by remember { mutableStateOf(false) }
-    var line by remember { mutableStateOf<BudgetLine?>(null) }
     var fixed by remember { mutableStateOf<FixedLine?>(null) }
-    var goal by remember { mutableStateOf<Goal?>(null) }
+    // the limit or goal last opened, so back on the deck it shows that one again
+    var lastOpen by remember { mutableStateOf<String?>(null) }
     // the limit form: new (nothing to start from), an edit, or a finished limit for set dates being repeated
     var limitForm by remember { mutableStateOf<LimitFormRequest?>(null) }
     var editingGoal by remember { mutableStateOf<Goal?>(null) }
@@ -156,47 +165,35 @@ fun BudgetScreen(api: Api, on: String, onPeriodsChanged: () -> Unit = {}) {
         is BudgetLoad.Failed -> LoadFailed(s.message, onRetry = { attempt++ })
         is BudgetLoad.Loaded -> {
             val b = s.data.budget
+            val goals = s.data.goals
             PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; attempt++ }, modifier = Modifier.fillMaxSize()) {
-                val listState = rememberLazyListState()
-                LazyColumn(Modifier.fillMaxSize().fadeInOnAppear().fadingEdges(listState), state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp)) {
-                    if (b.lines.isNotEmpty()) item { SummaryCard(b) }
-                    item { TextButton(shapes = ButtonDefaults.shapes(), onClick = { settings = true }) { Icon(Icons.Outlined.Settings, null, Modifier.size(18.dp)); Text(settingsText(b), Modifier.padding(start = 6.dp)) } }
-                    item { SectionHeader("Monthly limits", "Add limit") { limitForm = LimitFormRequest(null, null) } }
-                    if (b.lines.isEmpty()) item { Text("No limits yet. A limit is an amount you allow yourself to spend on some categories each month.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) }
-                    items(b.lines.size, key = { "l-" + b.lines[it].id }) { i -> Box(springItem()) {
-                        val l = b.lines[i]
-                        MorphTile({ line = l }, first = i == 0, last = i == b.lines.lastIndex, modifier = Modifier.padding(bottom = 2.dp)) { LineRow(l, b.currency, movesFor(b.moves, l.id, b.currency)) }
-                     }}
-                    // limits for set dates whose dates touch this period (a November limit is not listed under December)
-                    val running = fixedInPeriod(b)
-                    if (running.isNotEmpty()) {
-                        item { SectionHeader("For set dates", null) {} }
-                        items(running.size, key = { "f-" + running[it].id }) { i -> Box(springItem()) {
-                            val f = running[i]
-                            MorphTile({ fixed = f }, first = i == 0, last = i == running.lastIndex, modifier = Modifier.padding(bottom = 2.dp)) { FixedRow(f, b.currency) }
-                         }}
+                AnimatedContent(open, label = "budget page") { key ->
+                    val l = b.lines.firstOrNull { lineKey(it.id) == key }
+                    val g = goals.firstOrNull { goalKey(it.id) == key }
+                    when {
+                        key == null -> BudgetDeck(b, goals, lastOpen, onOpen = { k, name -> lastOpen = k; onOpen(k, name) }, onSettings = { settings = true }, onFixed = { fixed = it })
+                        l != null -> LimitPage(
+                            api, b, l, movesFor(b.moves, l.id, b.currency),
+                            onMove = { moving = l }, onHistory = { history = l },
+                            onUndo = { id -> scope.launch { when (val r = api.post("budget/moves/$id/undo")) { is ApiResult.Ok -> { attempt++; snackbar?.showSnackbar("Move undone") }; is ApiResult.Failed -> snackbar?.showSnackbar(r.message.lines().first()) } } },
+                            onEdit = { limitForm = LimitFormRequest(lineFormFrom(l), l.id) }, onDelete = { deleteLine = l },
+                            onChanged = { refreshing = true; attempt++ }, onShowTransactions = onShowTransactions,
+                        )
+                        g != null -> GoalPage(g, onMoney = { money = g }, onEdit = { editingGoal = g }, onDelete = { deleteGoal = g })
+                        // the limit or goal is gone (deleted here or elsewhere): back to the deck
+                        else -> LaunchedEffect(key) { onBack() }
                     }
-                    item { SectionHeader("Savings goals", "Add goal") { addingGoal = true } }
-                    if (s.data.goals.isEmpty()) item { Text("Save toward something, like a trip, and see what each month needs.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) }
-                    items(s.data.goals.size, key = { "g-" + s.data.goals[it].id }) { i -> Box(springItem()) {
-                        val g = s.data.goals[i]
-                        MorphTile({ goal = g }, first = i == 0, last = i == s.data.goals.lastIndex, modifier = Modifier.padding(bottom = 2.dp)) { GoalRow(g) }
-                     }}
                 }
             }
         }
     }
+    // the bar's "+" offers a limit first, then a goal, while Budget is showing
+    StageAdd("Limit") { limitForm = LimitFormRequest(null, null) }
+    StageAdd("Goal") { addingGoal = true }
 
     val b = (state as? BudgetLoad.Loaded)?.data?.budget
     val budgetNow = b
     val currency = b?.currency ?: ""
-    line?.let { l ->
-        LineSheet(
-            l, currency, movesFor(budgetNow?.moves.orEmpty(), l.id, currency),
-            onMove = { moving = l; line = null }, onHistory = { history = l; line = null },
-            onUndo = { id -> line = null; scope.launch { when (val r = api.post("budget/moves/$id/undo")) { is ApiResult.Ok -> { attempt++; snackbar?.showSnackbar("Move undone") }; is ApiResult.Failed -> snackbar?.showSnackbar(r.message.lines().first()) } } },
-            onEdit = { limitForm = LimitFormRequest(lineFormFrom(l), l.id); line = null }, onDelete = { deleteLine = l; line = null }, onClose = { line = null })
-    }
     fixed?.let { f ->
         FixedSheet(
             f, currency,
@@ -205,9 +202,6 @@ fun BudgetScreen(api: Api, on: String, onPeriodsChanged: () -> Unit = {}) {
             onDelete = { deleteFixed = f; fixed = null },
             onClose = { fixed = null },
         )
-    }
-    goal?.let { g ->
-        GoalSheet(g, onMoney = { money = g; goal = null }, onEdit = { editingGoal = g; goal = null }, onDelete = { deleteGoal = g; goal = null }, onClose = { goal = null })
     }
     moving?.let { l ->
         if (budgetNow != null) MoveMoneyDialog(api, budgetNow, l, onClose = { moving = null }) { msg -> moving = null; attempt++; scope.launch { snackbar?.showSnackbar(msg) } }
@@ -268,82 +262,8 @@ private fun ConfirmDelete(title: String, text: String, onDismiss: () -> Unit, on
 }
 
 @Composable
-private fun SectionHeader(title: String, action: String?, onAction: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f).padding(start = 4.dp))
-        if (action != null) TextButton(shapes = ButtonDefaults.shapes(), onClick = onAction) { Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Text(action, Modifier.padding(start = 4.dp)) }
-    }
-}
-
-@Composable
 private fun Bar(percent: Int, color: Color, height: Int = 8) {
     SpringBar(percent / 100f, color, height.dp)
-}
-
-/** Everything spent against every limit, with the needs and wants split when limits have kinds. */
-@Composable
-private fun SummaryCard(b: Budget) {
-    val t = b.totals
-    val color = statusColor(t.status)
-    val over = t.status == "over"
-    Surface(modifier = Modifier.elevation(2, MaterialTheme.shapes.extraLarge), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Column(Modifier.weight(1f)) {
-                    Text("Spent this period", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        MoneyText(t.activity, b.currency, style = MaterialTheme.typography.headlineSmall)
-                        Text("  of ", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        MoneyText(t.amount, b.currency, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(if (over) "Over by" else "Left", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    MoneyText(app.maalu.data.unsigned(t.available), b.currency, style = MaterialTheme.typography.titleMedium, color = if (over) color else MaterialTheme.colorScheme.onSurface)
-                }
-            }
-            Bar(t.percent, color, 10)
-            Text(
-                "${statusLabel(t.status)} · ${t.percent}%" + if (b.attention > 0) " · ${b.attention} ${if (b.attention == 1) "limit needs" else "limits need"} attention" else "",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            val kinds = budgetByKind(b.lines)
-            if (kinds.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 4.dp)) {
-                kinds.forEach { k ->
-                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Box(Modifier.size(10.dp).clip(CircleShape).background(kindTint(k.kind ?: "other")))
-                        Column {
-                            Text(when (k.kind) { "need" -> "Needs"; "want" -> "Wants"; else -> "Other" }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Row { MoneyText(k.spent.toPlainString(), b.currency, style = MaterialTheme.typography.labelMedium); Text(" / ", style = MaterialTheme.typography.labelMedium); MoneyText(k.limit.toPlainString(), b.currency, style = MaterialTheme.typography.labelMedium) }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LineRow(l: BudgetLine, currency: String, moves: List<LineMove> = emptyList()) {
-    val color = statusColor(l.status)
-    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(l.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMediumEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(statusLabel(l.status), style = MaterialTheme.typography.labelSmallEmphasized, color = color)
-        }
-        runsText(l)?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        Bar(l.percent, color)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f)) {
-                MoneyText(l.activity, currency, style = MaterialTheme.typography.bodySmall)
-                Text(" of ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                MoneyText(l.allowed().toPlainString(), currency, style = MaterialTheme.typography.bodySmall)
-            }
-            Text(leftText(l.available, currency), style = MaterialTheme.typography.bodySmall, color = if (l.status == "over") color else MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        // money moved in or out this period
-        moves.forEach { m -> Text(m.text + " this period", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-    }
 }
 
 @Composable
@@ -374,26 +294,6 @@ private fun fixedWindow(f: FixedLine): String {
 }
 
 @Composable
-private fun GoalRow(g: Goal) {
-    val tint = if (g.reached) incomeInk() else MaterialTheme.colorScheme.primary
-    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(g.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMediumEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("${g.percent}%", style = MaterialTheme.typography.labelMediumEmphasized, color = tint)
-        }
-        Bar(g.percent, tint)
-        Row {
-            MoneyText(g.saved, g.currency, style = MaterialTheme.typography.bodySmall)
-            Text(" of ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            MoneyText(g.targetAmount, g.currency, style = MaterialTheme.typography.bodySmall)
-            Spacer(Modifier.weight(1f))
-            Text(if (g.reached) "Done" else "${formatMoney(g.remaining, g.currency)} to go", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        goalNeedText(g)?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-    }
-}
-
-@Composable
 private fun Fact(label: String, value: String?) {
     if (value.isNullOrBlank()) return
     Row(Modifier.fillMaxWidth()) {
@@ -416,41 +316,6 @@ private fun SheetActions(onEdit: (() -> Unit)?, onDelete: (() -> Unit)?, editIsM
 }
 
 @Composable
-private fun LineSheet(l: BudgetLine, currency: String, moves: List<LineMove>, onMove: () -> Unit, onHistory: () -> Unit, onUndo: (String) -> Unit, onEdit: () -> Unit, onDelete: () -> Unit, onClose: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onClose, containerColor = androidx.compose.ui.graphics.Color.Transparent, modifier = Modifier.glowSheet(MaterialTheme.colorScheme.surfaceContainerLow)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(l.name, style = MaterialTheme.typography.titleMedium)
-            LineRow(l, currency)
-            Fact("Limit", formatMoney(l.amount, currency))
-            if (l.carried != "0" && l.carried.toBigDecimalOrNull()?.signum() != 0) Fact("Carried in", formatMoney(l.carried, currency))
-            if (l.movedIn.toBigDecimalOrNull()?.signum() != 0) Fact("Moved in", formatMoney(l.movedIn, currency))
-            if (l.movedOut.toBigDecimalOrNull()?.signum() != 0) Fact("Moved out", formatMoney(l.movedOut, currency))
-            Fact("Categories", l.categories.joinToString(", ") { it.name })
-            Fact("Runs", runsText(l)?.removePrefix("Runs "))
-            Fact("Carries over", if (l.rollover) "Yes" else null)
-            Fact("Kind", when (l.kind) { "need" -> "Need"; "want" -> "Want"; else -> null })
-            if (moves.isNotEmpty()) {
-                Text("Moved this period", style = MaterialTheme.typography.titleSmall)
-                moves.forEach { m ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(m.text, style = MaterialTheme.typography.bodyMedium)
-                            m.note?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        }
-                        TextButton(shapes = ButtonDefaults.shapes(), onClick = { onUndo(m.id) }) { Text("Undo") }
-                    }
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SecondaryButton(onClick = onMove, modifier = Modifier.weight(1f)) { Text("Move money here") }
-                SecondaryButton(onClick = onHistory, modifier = Modifier.weight(1f)) { Text("History") }
-            }
-            SheetActions(onEdit, onDelete)
-        }
-    }
-}
-
-@Composable
 private fun FixedSheet(f: FixedLine, currency: String, onEdit: () -> Unit, onRepeat: () -> Unit, onDelete: () -> Unit, onClose: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onClose, containerColor = androidx.compose.ui.graphics.Color.Transparent, modifier = Modifier.glowSheet(MaterialTheme.colorScheme.surfaceContainerLow)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -467,20 +332,3 @@ private fun FixedSheet(f: FixedLine, currency: String, onEdit: () -> Unit, onRep
     }
 }
 
-@Composable
-private fun GoalSheet(g: Goal, onMoney: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit, onClose: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onClose, containerColor = androidx.compose.ui.graphics.Color.Transparent, modifier = Modifier.glowSheet(MaterialTheme.colorScheme.surfaceContainerLow)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(g.name, style = MaterialTheme.typography.titleMedium)
-            GoalRow(g)
-            Fact("Follows", g.account?.name)
-            Fact("Plan", g.monthlyAmount?.let { "${formatMoney(it, g.currency)} a month" })
-            Fact("This period", if (g.periodStatus != null && g.periodPlanned != null) "${formatMoney(g.periodContributed ?: "0", g.currency)} of ${formatMoney(g.periodPlanned, g.currency)} · ${if (g.periodStatus == "funded") "funded" else "still to set aside"}" else null)
-            Fact("Target date", g.targetDate?.let(::shortDate))
-            SheetActions(onEdit, onDelete, editIsMain = g.account != null) {
-                if (g.account == null) PrimaryButton(onClick = onMoney, modifier = Modifier.fillMaxWidth()) { Text("Add or take out money") }
-                else Text("This goal follows ${g.account.name}: its balance is what you have saved.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
-}
