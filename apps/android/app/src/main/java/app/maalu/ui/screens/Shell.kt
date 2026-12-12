@@ -62,6 +62,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.material.icons.Icons
@@ -435,7 +437,8 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
 @Composable
 private fun AddPanel(leads: List<PageAdd>, onLead: (PageAdd) -> Unit, onPick: (String) -> Unit) {
     val lead = leads.firstOrNull()
-    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // scrolls when the bar can give it less height than it needs
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Add", Modifier.padding(bottom = 4.dp), style = MaterialTheme.typography.headlineSmall)
         leads.forEach { add -> AddChoice(add.label, add.note, Modifier.fillMaxWidth().height(76.dp), loud = add === lead) { onLead(add) } }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

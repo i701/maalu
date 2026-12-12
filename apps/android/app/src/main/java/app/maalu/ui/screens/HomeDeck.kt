@@ -271,7 +271,8 @@ internal fun HomeDeck(
             Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
                 when (which) {
                     DeckPart.Available -> available?.let { Column(Modifier.padding(horizontal = 8.dp)) { Working(it) } }
-                    DeckPart.Spent -> figures?.let { SpendingCard(it.categories, it.totals.currency) }
+                    // every category on its own line, none folded into Other: this sheet is where the full breakdown lives
+                    DeckPart.Spent -> figures?.let { SpendingCard(it.categories, it.totals.currency, top = Int.MAX_VALUE) }
                     DeckPart.Months -> CashFlowCard(data.monthly, currency)
                     DeckPart.Budget, DeckPart.Goals -> BudgetGoalsCard(budget, data.goals)
                     DeckPart.Trend -> data.categoryMonths?.let { SpendingTrendCard(it, data.monthly) }

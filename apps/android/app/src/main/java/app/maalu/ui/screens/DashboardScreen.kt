@@ -366,8 +366,8 @@ internal fun Working(a: AvailableToSpend) {
 /** What was kept, how spending moved, and the income split into kept and spent with the last six months' bars. */
 /** Ranked bars: the six biggest categories and the rest as Other. */
 @Composable
-internal fun SpendingCard(categories: List<CategoryTotal>, currency: String) {
-    val rows = spendingRows(categories)
+internal fun SpendingCard(categories: List<CategoryTotal>, currency: String, top: Int = 6) {
+    val rows = spendingRows(categories, top)
     Surface(modifier = Modifier.elevation(2, MaterialTheme.shapes.extraLarge), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Spending by category", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)

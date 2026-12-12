@@ -413,8 +413,10 @@ fun StageBar(
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)).padding(bottom = barBottom())) {
+            // weighted, so in a short window the panel takes only what the button row leaves, and the row stays on screen
             AnimatedVisibility(
                 adding,
+                modifier = Modifier.weight(1f, fill = false),
                 enter = expandVertically(motion.defaultSpatialSpec(), expandFrom = Alignment.Bottom) + fadeIn(motion.defaultEffectsSpec()),
                 exit = shrinkVertically(motion.fastSpatialSpec(), shrinkTowards = Alignment.Bottom) + fadeOut(motion.fastEffectsSpec()),
             ) { addPanel() }
