@@ -107,6 +107,9 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 /** Lets any screen show a message at the bottom (above the bar). */
 val LocalSnackbar = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.material3.SnackbarHostState?> { null }
 
+/** How a page hands a transaction to the stage to be edited there, with Cancel and Save on the bar; null off the stage. */
+val LocalStageEdit = androidx.compose.runtime.staticCompositionLocalOf<((app.maalu.data.Transaction) -> Unit)?> { null }
+
 /** The four everyday places, side by side on the stage in the dial's order, and their names on the dial. Everything else is under Settings. */
 private val Sections = listOf(ACCOUNTS, DASHBOARD, TRANSACTIONS, BUDGET)
 private val SectionNames = listOf("Accounts", "Home", "Transactions", "Budget")
@@ -161,6 +164,10 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
     androidx.activity.compose.BackHandler(enabled = adderOpen) { adderOpen = false }
     // the kind of transaction being added from the bar, or null
     var adding by remember { mutableStateOf<String?>(null) }
+    // the transaction being edited on the stage, handed over by a page's transaction sheet
+    var editingTx by remember { mutableStateOf<app.maalu.data.Transaction?>(null) }
+    // what the stage's form is doing: editing a transaction, or adding one of a type from the bar
+    val stageForm: Any? = editingTx ?: adding
     // the type the form on the stage is set to now, which the stage's gradient follows
     var addingType by remember { mutableStateOf<String?>(null) }
     // bumped after the bar adds something, so the sections load again
@@ -260,7 +267,7 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
         selected == MORE -> ({ selected = DASHBOARD })
         else -> null
     }
-        androidx.compose.runtime.CompositionLocalProvider(LocalSnackbar provides snackbar, LocalStageAdds provides adds, LocalStageTasks provides tasks, LocalPeriod provides periodControls) { Box(Modifier.fillMaxSize()) { Scaffold(
+        androidx.compose.runtime.CompositionLocalProvider(LocalSnackbar provides snackbar, LocalStageAdds provides adds, LocalStageTasks provides tasks, LocalPeriod provides periodControls, LocalStageEdit provides { t -> addingType = t.type; editingTx = t }) { Box(Modifier.fillMaxSize()) { Scaffold(
             // clear, so the backdrop shows through the page and its top bar
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -284,7 +291,7 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
             // each section's gradient, from the design system's recipes: one family each
             val glow = when {
                 // a new transaction takes its type's colour: spending coral, income lime, a transfer quietly in amber
-                adding != null -> when (addingType ?: adding) {
+                stageForm != null -> when (addingType ?: adding) {
                     "income" -> Glow(GlowFamily.Lime, GlowShape.Rising)
                     "transfer" -> Glow(GlowFamily.Amber, GlowShape.Quiet)
                     else -> Glow(GlowFamily.Coral, GlowShape.Rising)
@@ -305,8 +312,8 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                 Box(Modifier.weight(1f).padding(top = 6.dp)) {
                 val motion = MaterialTheme.motionScheme
                 // the form being added from the bar lies over the page, which stays as it was underneath for when it is cancelled
-                val hidden by androidx.compose.animation.core.animateFloatAsState(if (adding != null) 0f else 1f, motion.defaultEffectsSpec(), label = "page under the form")
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = hidden }.then(if (adding != null) Modifier.clearAndSetSemantics {} else Modifier)) {
+                val hidden by androidx.compose.animation.core.animateFloatAsState(if (stageForm != null) 0f else 1f, motion.defaultEffectsSpec(), label = "page under the form")
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = hidden }.then(if (stageForm != null) Modifier.clearAndSetSemantics {} else Modifier)) {
                 // the key is what is on screen: the outgoing screen keeps its own, so it fades out as itself
                 AnimatedContent(
                     // the sections are one screen, swiped across; a page from Settings, or More, replaces it
@@ -354,22 +361,30 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                 }
                 }
                 AnimatedContent(
-                    adding,
+                    stageForm,
                     transitionSpec = {
                         (fadeIn(motion.defaultEffectsSpec<Float>()) + slideInVertically(motion.defaultSpatialSpec<IntOffset>()) { it / 24 }) togetherWith
                             fadeOut(motion.fastEffectsSpec<Float>())
                     },
-                    label = "adding",
-                ) { type ->
-                    if (type != null) AddTransactionScreen(
-                        api, onClose = { adding = null }, initial = app.maalu.data.AddForm(type = type),
+                    label = "stage form",
+                ) { form ->
+                    if (form is app.maalu.data.Transaction) AddTransactionScreen(
+                        api, editing = form, onClose = { editingTx = null },
+                        onSaved = { editingTx = null; added++; scope.launch { snackbar.showSnackbar("Changes saved") } },
+                        onStage = true,
+                        onType = { addingType = it },
+                        // the outgoing form, fading after Cancel or Save, is no longer the one being edited
+                        active = form == editingTx,
+                    )
+                    else if (form is String) AddTransactionScreen(
+                        api, onClose = { adding = null }, initial = app.maalu.data.AddForm(type = form),
                         onSaved = { adding = null; added++; scope.launch { snackbar.showSnackbar("Transaction added") } },
                         // "Save and add another" keeps the form and refreshes what is under it
                         onAdded = { added++ },
                         onStage = true,
                         onType = { addingType = it },
                         // the outgoing form, fading after Cancel or Save, is no longer the one being added
-                        active = type == adding,
+                        active = form == adding,
                     )
                 }
                 }

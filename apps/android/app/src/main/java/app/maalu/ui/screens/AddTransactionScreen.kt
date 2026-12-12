@@ -321,7 +321,8 @@ fun AddTransactionScreen(
                 o == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 else -> Form(
                     o, "Save", form, { errorField = null; form = it }, error, errorField, busy, Modifier.weight(1f),
-                    extra = { PendingReceipts(pendingFiles, pendingLinks, busy, onProblem = { m -> scope.launch { snackbar.showSnackbar(m) } }, onAddLink = { addingLink = true }) },
+                    // files picked before saving are for a new transaction; an edit has its own on its sheet
+                    extra = if (editing == null) ({ PendingReceipts(pendingFiles, pendingLinks, busy, onProblem = { m -> scope.launch { snackbar.showSnackbar(m) } }, onAddLink = { addingLink = true }) }) else null,
                     onSave = { save(o, false) },
                     floating = false,
                 )

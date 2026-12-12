@@ -103,7 +103,7 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 
 - **Transactions list** (Android): Search, filters and totals sit in one card, as on iOS: the type is chosen in the Filters sheet, not with chips under the search.
 - **Day timeline** (Android): Chosen in Settings > Transactions: one day at a time on the stage, picked on Home's day wheel run down the right side, the day's spending in a sentence, then an hour ruler (night at the top, on the twelve-hour clock) whose line bows out to a dot of each transaction's type colour beside its time badge, the one place its time is shown, with cards washed in that colour, hatched rest bands for empty hours, and runs of them folded into one quiet break.
-- **Add and edit a transaction** (Android): Adding from the bar's + draws the form on the stage, named on the dial and lit in its type's colour (coral, lime, a quiet amber), with Cancel and Save on the bar (it rides above the keyboard); editing and the other ways in keep the full-screen form.
+- **Add and edit a transaction** (Android): Adding from the bar's + draws the form on the stage, named on the dial and lit in its type's colour (coral, lime, a quiet amber), with Cancel, Add another and Save on the bar (it rides above the keyboard); Edit on a transaction's sheet opens the same form on the stage; duplicating and the other ways in keep the full-screen form.
 - **Trash** (iOS): Restore and delete for good one by one; bulk actions wait for tx-bulk.
 - **Import a bank statement** (Android): Web only, by choice: importing a statement is done on the web, where the rows are easier to review.
 - **Import a bank statement** (iOS): Web only, by choice: importing a statement is done on the web, where the rows are easier to review.

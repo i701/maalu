@@ -350,13 +350,15 @@ fun DetailFact(label: String, value: String?) {
 fun TransactionDetailHost(api: Api, t: Transaction, scope: kotlinx.coroutines.CoroutineScope, onClose: () -> Unit, onChanged: () -> Unit) {
     var phase by remember { mutableStateOf("sheet") }
     val snackbar = LocalSnackbar.current
+    // on the stage the edit takes the stage, with Cancel and Save on the bar; elsewhere it is the full-screen form
+    val stageEdit = LocalStageEdit.current
     // the server says which entries could be the other half of this one; the merge button is only there when some could
     var matches by remember(t.id) { mutableStateOf<List<Transaction>>(emptyList()) }
     LaunchedEffect(t.id) {
         if (canLinkAsTransfer(t)) (api.get<List<Transaction>>("transactions/${t.id}/transfer-candidates") as? ApiResult.Ok)?.let { matches = it.data }
     }
     when (phase) {
-        "sheet" -> DetailSheet(t, onEdit = if (t.canEdit()) ({ phase = "edit" }) else null, onEditRefund = if (t.isRefund && !t.adjustment) ({ phase = "refund-edit" }) else null, onRefund = if (app.maalu.data.canRefund(t)) ({ phase = "refund" }) else null, onLinkRefund = if (app.maalu.data.canLinkRefund(t)) ({ phase = "link-refund" }) else null, onDelete = { phase = "delete" }, onClose = onClose, onPay = if (t.planned) ({ phase = "pay" }) else null, onSplit = if (canSplitSalary(t)) ({ phase = "split" }) else null, onMakeSubscription = if (t.canMakeSubscription()) ({ phase = "subscription" }) else null, onLinkTransfer = if (matches.isNotEmpty()) ({ phase = "link" }) else null, matchCount = matches.size, onDuplicate = if (t.canDuplicate()) ({ phase = "duplicate" }) else null, receipts = { ReceiptsSection(api, t, onChanged = onChanged, say = { m -> scope.launch { snackbar?.showSnackbar(m) } }) })
+        "sheet" -> DetailSheet(t, onEdit = if (t.canEdit()) ({ if (stageEdit != null) { onClose(); stageEdit(t) } else phase = "edit" }) else null, onEditRefund = if (t.isRefund && !t.adjustment) ({ phase = "refund-edit" }) else null, onRefund = if (app.maalu.data.canRefund(t)) ({ phase = "refund" }) else null, onLinkRefund = if (app.maalu.data.canLinkRefund(t)) ({ phase = "link-refund" }) else null, onDelete = { phase = "delete" }, onClose = onClose, onPay = if (t.planned) ({ phase = "pay" }) else null, onSplit = if (canSplitSalary(t)) ({ phase = "split" }) else null, onMakeSubscription = if (t.canMakeSubscription()) ({ phase = "subscription" }) else null, onLinkTransfer = if (matches.isNotEmpty()) ({ phase = "link" }) else null, matchCount = matches.size, onDuplicate = if (t.canDuplicate()) ({ phase = "duplicate" }) else null, receipts = { ReceiptsSection(api, t, onChanged = onChanged, say = { m -> scope.launch { snackbar?.showSnackbar(m) } }) })
         "pay" -> MarkPaidDialog(api, t, null, onClose = onClose, onPaid = {
             onChanged()
             // pay that has just arrived: offer to split it, when there are rules to split it by
