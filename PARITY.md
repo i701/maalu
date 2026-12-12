@@ -13,24 +13,27 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 | 🟡 partial | 0 | 0 | 1 |
 | ❌ missing | 3 | 4 | 4 |
 | ➖ n/a | 4 | 7 | 8 |
-| 🗓 planned | 0 | 0 | 1 |
+| 🗓 planned | 1 | 1 | 2 |
 
-## Still to build on Web (3)
+## Still to build on Web (4)
 
+- 🗓 **Search limits and goals** (Budget, goals and planning). Waits for search in the API: GET /budget and GET /goals take only the period. Once the API has it, a search on the budget's first part (and the web's budget page) finds a limit or goal by its name or the categories it counts.
 - ❌ **Day timeline** (Transactions).
 - ❌ **Category history** (Categories, tags and vendors).
 - ❌ **Search places** (Dashboard and reports).
 
-## Still to build on Android (4)
+## Still to build on Android (5)
 
+- 🗓 **Search limits and goals** (Budget, goals and planning). Waits for search in the API: GET /budget and GET /goals take only the period. Once the API has it, a search on the budget's first part (and the web's budget page) finds a limit or goal by its name or the categories it counts.
 - ❌ **Export to Excel** (Transactions).
 - ❌ **Category history** (Categories, tags and vendors).
 - ❌ **Push notifications** (Notifications). Needs a push channel in the API first.
 - ❌ **Backup and restore** (Settings and the rest).
 
-## Still to build on iOS (6)
+## Still to build on iOS (7)
 
 - 🟡 **Your name** (Sign in and security). Shows the name in the Dashboard greeting; it is set on the web, as the app has no sign-up and no profile edit yet.
+- 🗓 **Search limits and goals** (Budget, goals and planning). Waits for search in the API: GET /budget and GET /goals take only the period. Once the API has it, a search on the budget's first part (and the web's budget page) finds a limit or goal by its name or the categories it counts.
 - 🗓 **Siri** (Settings and the rest). Waits for a stable iOS 27.3, to build with App Intents tool intents (ToolIntent) and an app skill.
 - ❌ **Export to Excel** (Transactions).
 - ❌ **Notifications** (Notifications).
@@ -138,13 +141,17 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 | **Limits for set dates**<br>One total for a stretch of dates, a monthly limit that runs between two dates, and repeating a finished one. | ✅ done | ✅ done | ✅ done |
 | **Move money between limits**<br>Move what is left in one limit to another for one period, undo it, and see the history. | ✅ done | ✅ done | ✅ done |
 | **Savings goals**<br>A target that follows a savings account or a log of amounts set aside by hand. | ✅ done | ✅ done | ✅ done |
+| **Search limits and goals**<br>Find a limit or a savings goal by its name or the categories it counts, for a budget with many of them. | 🗓 planned | 🗓 planned | 🗓 planned |
 | **Month plan**<br>What you have, the bills still to pay by day and where the money runs out. | ✅ done | ✅ done | ✅ done |
 | **Salary split rules**<br>Rules that divide a salary between accounts and goals, each one manual or automatic. | ✅ done | ✅ done | ✅ done |
 | **Split a salary and the Pending screen**<br>Review, edit, approve or dismiss waiting salary splits; undo one. | ✅ done | ✅ done | ✅ done |
 
-- **Budget limits** (Android): A deck of full-stage parts, as on Accounts: the whole budget first (what is over or left with the days to go, and a stack of overlapping tiles, one per limit, in its status' colour, solid for what was used and finely striped past it, with its percent and ↗ to open it), then one monthly limit a part (spent against it, an even pace through the period marked, what is left), and a limit's own page with what it counted this period, its moves and its details. The bar's + adds a limit or a goal; the settings open from a pill on the first part.
+- **Budget limits** (Android): A deck of full-stage parts, as on Accounts: the whole budget first (what is over or left with the days to go, and a stack of overlapping tiles, one per limit, in its status' colour, filled for what was used over a half tone for what is left and striped red past the limit, with its percent and ↗ to open it), then one monthly limit a part (spent against it, an even pace through the period marked, what is left), and a limit's own page with what it counted this period, its moves and its details. The bar's + adds a limit or a goal; the settings open from a pill on the first part.
 - **Limits for set dates** (Android): Each running in the period is a part of the Budget deck, one total over its stretch; Open shows its sheet (edit, repeat for the next stretch, delete).
-- **Savings goals** (Android): The goals together as a stack of tiles in the accent's family, then one goal a part, saying what it needs a month to be full by its date; a tile or Open shows its page: the months still to go, the account it follows or Add or take out money, and its details.
+- **Savings goals** (Android): The goals together as a stack of tiles in the accent, then one goal a part, saying what it needs a month to be full by its date; a tile or Open shows its page: the months still to go, the account it follows or Add or take out money, and its details.
+- **Search limits and goals** (Web): Waits for search in the API: GET /budget and GET /goals take only the period. Once the API has it, a search on the budget's first part (and the web's budget page) finds a limit or goal by its name or the categories it counts.
+- **Search limits and goals** (Android): Waits for search in the API: GET /budget and GET /goals take only the period. Once the API has it, a search on the budget's first part (and the web's budget page) finds a limit or goal by its name or the categories it counts.
+- **Search limits and goals** (iOS): Waits for search in the API: GET /budget and GET /goals take only the period. Once the API has it, a search on the budget's first part (and the web's budget page) finds a limit or goal by its name or the categories it counts.
 
 ## Dashboard and reports
 

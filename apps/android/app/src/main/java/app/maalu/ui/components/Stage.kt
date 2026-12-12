@@ -105,6 +105,41 @@ import app.maalu.ui.theme.Olive
 /** The stage's own corners; the page around it stays neutral. */
 private val StageShape = RoundedCornerShape(40.dp)
 
+/** The stage's top inset, matching the content's 16dp sides, so the first rounded thing (the header) sits evenly inside its curve. */
+val StageInset = 10.dp
+
+/** The room a page leaves at its top for the stage's header floating over it: the inset, the header's 40dp row and a 6dp gap. */
+val StageTop = StageInset + 40.dp + 6.dp
+
+/** [StageTop] for the sections, which scroll up under the header; 0 where nothing floats over the content. */
+val LocalStageTop = staticCompositionLocalOf { 0.dp }
+
+/**
+ * What scrolls up under the floating header fades out before it reaches the pills, so the stage's own colour and glow show through
+ * (a scroll edge, as iOS draws one): clear just under the header row, easing in softly over the next 68dp. It comes in once the page
+ * has [scrolled] (and eases away at the top), so a page at rest is untouched.
+ */
+@Composable
+fun Modifier.underStageHeader(scrolled: Boolean): Modifier {
+    val shown by animateFloatAsState(if (scrolled) 1f else 0f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "scroll edge")
+    return graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        if (shown <= 0f) return@drawWithContent
+        val clear = (StageInset + 34.dp).toPx()
+        val solid = (StageTop + 56.dp).toPx()
+        val gone = 1f - shown
+        // eased: slow to come in near the header, then quicker, so the edge has no line
+        drawRect(
+            Brush.verticalGradient(
+                0f to Color.Black.copy(alpha = gone), clear / solid to Color.Black.copy(alpha = gone),
+                (clear + (solid - clear) * 0.45f) / solid to Color.Black.copy(alpha = gone + shown * 0.3f),
+                1f to Color.Black, endY = solid,
+            ),
+            blendMode = BlendMode.DstIn,
+        )
+    }
+}
+
 /** A gradient family from the palette: one hue and its shades, pale to night (the "00 · Design system" board). */
 enum class GlowFamily(val pale: Color, val main: Color, val deep: Color, val dim: Color, val night: Color) {
     Lime(Color(0xFFF4FDB8), Color(0xFFEDFE56), Color(0xFF9DAA12), Color(0xFF5A6400), Color(0xFF1A1D08)),
@@ -134,6 +169,26 @@ class StageAdds {
 }
 
 val LocalStageAdds = staticCompositionLocalOf<StageAdds?> { null }
+
+/** Where the pages on the stage put a control of their own for the header's left side, by page, for the header to read the one showing. */
+class StageLeads {
+    val byPage = mutableStateMapOf<Any, @Composable () -> Unit>()
+}
+
+val LocalStageLeads = staticCompositionLocalOf<StageLeads?> { null }
+
+/** Puts [content] in the stage's header, left of the bell, while this page is showing (Transactions' search); gone when it leaves. */
+@Composable
+fun StageLead(content: @Composable () -> Unit) {
+    val leads = LocalStageLeads.current ?: return
+    val page = LocalStagePage.current ?: return
+    val latest by rememberUpdatedState(content)
+    DisposableEffect(leads, page) {
+        val mine: @Composable () -> Unit = { latest() }
+        leads.byPage[page] = mine
+        onDispose { if (leads.byPage[page] === mine) leads.byPage.remove(page) }
+    }
+}
 
 /** The page a piece of the stage belongs to (a section or a page from More), so its [StageAdd] is filed under it. */
 val LocalStagePage = staticCompositionLocalOf<Any?> { null }
@@ -215,8 +270,9 @@ fun Stage(glow: Glow, modifier: Modifier = Modifier, content: @Composable BoxSco
         }
         // the grain is only a texture: the gradient should carry the look
         Box(Modifier.matchParentSize().drawBehind { drawRect(Grain, alpha = if (dark) 0.025f else 0.015f) })
-        // a top inset to match the content's 16dp sides, so the first rounded thing on a page sits evenly inside the stage's curve
-        Box(Modifier.fillMaxSize().padding(top = 10.dp)) { CompositionLocalProvider(LocalOnStage provides true) { content() } }
+        // the content runs to the stage's edge, so what scrolls is cut by the stage itself; the header and the pages keep [StageInset]
+        // and [StageTop] from it
+        Box(Modifier.fillMaxSize()) { CompositionLocalProvider(LocalOnStage provides true) { content() } }
     }
 }
 
@@ -338,10 +394,17 @@ fun SectionDial(labels: List<String>, at: Int, lit: Boolean, onPick: (Int) -> Un
  * covers a page's search field.
  */
 @Composable
-fun StageHeader(period: Boolean, home: Boolean, unread: Int, onBell: () -> Unit, modifier: Modifier = Modifier, bell: Boolean = true) {
+fun StageHeader(
+    period: Boolean, home: Boolean, unread: Int, onBell: () -> Unit, modifier: Modifier = Modifier, bell: Boolean = true,
+    // a page's own control in the period's place, filling the row up to the bell (Transactions' search)
+    lead: (@Composable () -> Unit)? = null,
+) {
     Row(modifier.fillMaxWidth().padding(horizontal = 16.dp).height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-        AnimatedVisibility(period, enter = fadeIn(), exit = fadeOut()) { PeriodPill(home = home) }
-        Spacer(Modifier.weight(1f))
+        if (lead != null) Box(Modifier.weight(1f).padding(end = 10.dp)) { lead() }
+        else {
+            AnimatedVisibility(period, enter = fadeIn(), exit = fadeOut()) { PeriodPill(home = home) }
+            Spacer(Modifier.weight(1f))
+        }
         // the badge outside the circle, so the circle does not clip it, and pulled in so the stage's own corner does not either
         // hidden while a task holds the bar, so nothing leads away from it but Cancel and Done
         AnimatedVisibility(bell, enter = fadeIn(), exit = fadeOut()) { BadgedBox(badge = { if (unread > 0) Badge(Modifier.offset(x = (-10).dp, y = 6.dp)) { Text(badgeText(unread)) } }) {

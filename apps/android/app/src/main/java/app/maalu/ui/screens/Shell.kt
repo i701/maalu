@@ -2,7 +2,12 @@
 
 package app.maalu.ui.screens
 
+import app.maalu.ui.components.LocalStageLeads
+import app.maalu.ui.components.StageLeads
 import app.maalu.ui.components.StageHeader
+import app.maalu.ui.components.LocalStageTop
+import app.maalu.ui.components.StageTop
+import app.maalu.ui.components.StageInset
 import app.maalu.ui.components.LocalPeriod
 import app.maalu.ui.components.PageName
 import app.maalu.ui.components.PeriodControls
@@ -184,6 +189,7 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
     var added by remember { mutableIntStateOf(0) }
     // what each page on the stage offers first under "+"
     val adds = remember { StageAdds() }
+    val leads = remember { StageLeads() }
     // the task a page is in the middle of (arranging Home), which holds the bar while it lasts
     val tasks = remember { StageTasks() }
     val task = tasks.current
@@ -280,7 +286,7 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
         selected == MORE -> ({ selected = DASHBOARD })
         else -> null
     }
-        androidx.compose.runtime.CompositionLocalProvider(LocalSnackbar provides snackbar, LocalStageAdds provides adds, LocalStageTasks provides tasks, LocalPeriod provides periodControls, LocalStageEdit provides { t, saved -> addingType = t.type; editSaved = saved; editingTx = t }) { Box(Modifier.fillMaxSize()) { Scaffold(
+        androidx.compose.runtime.CompositionLocalProvider(LocalSnackbar provides snackbar, LocalStageAdds provides adds, LocalStageTasks provides tasks, LocalPeriod provides periodControls, LocalStageEdit provides { t, saved -> addingType = t.type; editSaved = saved; editingTx = t }, LocalStageLeads provides leads) { Box(Modifier.fillMaxSize()) { Scaffold(
             // clear, so the backdrop shows through the page and its top bar
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -321,10 +327,11 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                 glow,
                 Modifier.fillMaxSize().padding(padding).padding(start = 10.dp, end = 10.dp, bottom = 4.dp),
             ) {
-                Column(Modifier.fillMaxSize()) {
-                // a task keeps to its page: no period to step through under it
-                StageHeader(period = monthly && task == null, home = onDashboard, unread = unread, onBell = { route = "notifications" }, bell = task == null)
-                Box(Modifier.weight(1f).padding(top = 6.dp)) {
+                // the header floats over the sections, so they scroll up under it to the stage's own edge; [StageTop] is the room a
+                // page leaves for it (pages from More and the forms on the stage are simply set below it)
+                Box(Modifier.fillMaxSize()) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalStageTop provides StageTop) {
+                Box(Modifier.fillMaxSize()) {
                 val motion = MaterialTheme.motionScheme
                 // the form being added from the bar lies over the page, which stays as it was underneath for when it is cancelled
                 val hidden by androidx.compose.animation.core.animateFloatAsState(if (stageForm != null) 0f else 1f, motion.defaultEffectsSpec(), label = "page under the form")
@@ -341,7 +348,7 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                 ) { (r, tab) ->
                 val dest = destinationById(r)
                     // keyed on what the bar has added, like the sections below, so a page from More shows a save at once
-                    if (dest != null) androidx.compose.runtime.key(added) { androidx.compose.runtime.CompositionLocalProvider(LocalStagePage provides dest.id) { when (dest.id) {
+                    if (dest != null) Box(Modifier.padding(top = StageTop)) { androidx.compose.runtime.key(added) { androidx.compose.runtime.CompositionLocalProvider(LocalStagePage provides dest.id) { when (dest.id) {
                         "categories" -> CategoriesScreen(api, on, onOpenTransactions = { txSeed = it.toJson(); selected = TRANSACTIONS; route = null })
                         "tags" -> TagsScreen(api)
                         "vendors" -> VendorsScreen(api)
@@ -358,7 +365,7 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                         "notifications" -> NotificationsScreen(api, onChanged = { bellTick++ }, onOpen = openTarget)
                         "docs" -> DocsScreen(slug = docSlug, onSlug = { docSlug = it }, onOpenApp = openTarget)
                         "plan" -> PlanScreen(api, onOpenAccount = { id, name -> openAccountId = id; openAccountName = name; selected = ACCOUNTS; route = null })
-                    } } }
+                    } } } }
                     else if (tab == null) androidx.compose.runtime.key(added) {
                         HorizontalPager(pager, Modifier.fillMaxSize(), key = { Sections[it] }, userScrollEnabled = task == null) { page ->
                             androidx.compose.runtime.CompositionLocalProvider(LocalStagePage provides Sections[page], LocalStageGlow provides { g -> pageGlows[Sections[page]] = g }) { when (Sections[page]) {
@@ -376,10 +383,10 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                             } }
                         }
                     }
-                    else MoreScreen(themeMode, onThemeMode, onOpen = { route = it.id }, onSignOut = onSignOut, badges = mapOf("pending" to pending))
+                    else Box(Modifier.padding(top = StageTop)) { MoreScreen(themeMode, onThemeMode, onOpen = { route = it.id }, onSignOut = onSignOut, badges = mapOf("pending" to pending)) }
                 }
                 }
-                AnimatedContent(
+                Box(Modifier.padding(top = StageTop)) { AnimatedContent(
                     stageForm,
                     transitionSpec = {
                         (fadeIn(motion.defaultEffectsSpec<Float>()) + slideInVertically(motion.defaultSpatialSpec<IntOffset>()) { it / 24 }) togetherWith
@@ -406,8 +413,13 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                         // the outgoing form, fading after Cancel or Save, is no longer the one being added
                         active = form == adding,
                     )
+                } }
                 }
                 }
+                // a task keeps to its page: no period to step through under it
+                // the section on screen may put its own control there (Transactions' search); a task keeps the row empty
+                val lead = if (task == null && destination == null && selected in Sections) Sections.getOrNull(pager.currentPage)?.let { leads.byPage[it] } else null
+                StageHeader(period = monthly && task == null, home = onDashboard, unread = unread, onBell = { route = "notifications" }, bell = task == null, modifier = Modifier.padding(top = StageInset), lead = lead)
                 }
             }
             

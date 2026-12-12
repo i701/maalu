@@ -273,7 +273,7 @@ fun DashboardScreen(api: Api, month: String, range: Span? = null, greeting: Stri
                     LazyColumn(
                         Modifier.fillMaxSize().fadingEdges(listState),
                         state = listState,
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 26.dp, end = 22.dp, top = 6.dp, bottom = 24.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 26.dp, end = 22.dp, top = app.maalu.ui.components.LocalStageTop.current + 6.dp, bottom = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         item(key = "end") {

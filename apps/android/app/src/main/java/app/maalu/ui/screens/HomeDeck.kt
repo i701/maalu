@@ -2,6 +2,8 @@
 
 package app.maalu.ui.screens
 
+import androidx.compose.foundation.layout.heightIn
+import app.maalu.ui.components.LocalStageTop
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -552,24 +554,31 @@ internal fun PartFrame(
     scrolls: Boolean = false,
     visual: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().padding(start = 26.dp, end = 22.dp, top = 6.dp, bottom = 24.dp)) {
+    val top = LocalStageTop.current + 6.dp
+    val head: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth(0.9f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             above?.invoke()
             Sentence(sentence)
             below?.invoke()
         }
-        if (scrolls) {
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 16.dp)) { visual() }
+    }
+    // a part with a list that may not fit scrolls whole, up under the header to the stage's own edge; when it fits, it is laid out
+    // as any part, the list between the sentence and the figure
+    if (scrolls) BoxWithConstraints(Modifier.fillMaxSize()) {
+        val room = maxHeight
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Column(Modifier.heightIn(min = room).padding(start = 26.dp, end = 22.dp, top = top, bottom = 24.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                head()
+                Column(Modifier.fillMaxWidth().padding(vertical = 16.dp)) { visual() }
+                if (heroLabel != null && hero != null) PartHero(heroLabel, hero)
             }
-            // room between a list cut off at its edge and the figure under it
-            Spacer(Modifier.height(12.dp))
         }
-        else {
-            Spacer(Modifier.weight(1f))
-            visual()
-            Spacer(Modifier.weight(1f))
-        }
+    }
+    else Column(Modifier.fillMaxSize().padding(start = 26.dp, end = 22.dp, top = top, bottom = 24.dp)) {
+        head()
+        Spacer(Modifier.weight(1f))
+        visual()
+        Spacer(Modifier.weight(1f))
         if (heroLabel != null && hero != null) PartHero(heroLabel, hero)
     }
 }
@@ -650,7 +659,7 @@ private fun Chip(text: String) {
 
 @Composable
 internal fun PartPill(label: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(20.dp), color = frost(), border = BorderStroke(1.dp, frostEdge())) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(20.dp), color = frost(), border = frostBorder()) {
         Text(label, Modifier.padding(horizontal = 16.dp, vertical = 10.dp), style = MaterialTheme.typography.labelLarge)
     }
 }
@@ -680,7 +689,7 @@ internal fun toneFor(percent: Int, warn: Int, over: Int = 100): Color = when {
 /** A transaction as a see-through row: its name and a line under it, its amount on the right. */
 @Composable
 private fun PartRow(t: Transaction, under: String, underColor: Color, onOpen: (Transaction) -> Unit) {
-    Surface(onClick = { onOpen(t) }, shape = RoundedCornerShape(20.dp), color = glass(), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))) {
+    Surface(onClick = { onOpen(t) }, shape = RoundedCornerShape(20.dp), color = frost(), border = frostBorder()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(t.title(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -784,10 +793,10 @@ internal fun hatchInk() = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f
 internal fun frost(): Color =
     if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.62f)
 
-/** A frosted pill's faint edge: light on the dark stage, a hairline of ink in light mode. */
+/** A frosted pill's edge: on the dark stage a very faint, thin light line; in light mode a hairline of ink. */
 @Composable
-internal fun frostEdge(): Color =
-    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.06f)
+internal fun frostBorder(): BorderStroke =
+    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) BorderStroke(0.5.dp, Color.White.copy(alpha = 0.08f)) else BorderStroke(1.dp, Color.Black.copy(alpha = 0.06f))
 
 /** A see-through panel over the gradient. */
 @Composable

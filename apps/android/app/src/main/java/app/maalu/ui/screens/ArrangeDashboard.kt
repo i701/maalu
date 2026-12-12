@@ -82,7 +82,7 @@ fun ArrangeDashboard(
 
     StageTask("Arrange", onDone = { onSave(order, off); onClose() }, onCancel = onClose, active = active)
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 22.dp, end = 18.dp, top = 6.dp, bottom = 24.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 22.dp, end = 18.dp, top = app.maalu.ui.components.LocalStageTop.current + 6.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Column(Modifier.padding(start = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -2,6 +2,9 @@
 
 package app.maalu.ui.screens
 
+import androidx.compose.foundation.border
+import app.maalu.ui.components.underStageHeader
+import app.maalu.ui.components.LocalStageTop
 import app.maalu.data.periodOf
 import app.maalu.data.accountGoalSentence
 import app.maalu.data.heroExact
@@ -275,7 +278,7 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
             val spent = cats?.let { c -> spendingRows(c.categories, top = 2).takeIf { it.isNotEmpty() }?.let { c.currency to it } }
             val linked = cardsOf(cards, acc.id)
             // one calm page that scrolls: on Accounts a swipe moves to the next account, so here it only reads on down
-            LazyColumn(Modifier.fillMaxSize(), state = pageState, contentPadding = PaddingValues(start = 26.dp, end = 22.dp, top = 6.dp, bottom = 40.dp)) {
+            LazyColumn(Modifier.fillMaxSize().underStageHeader(pageState.canScrollBackward), state = pageState, contentPadding = PaddingValues(start = 26.dp, end = 22.dp, top = LocalStageTop.current + 6.dp, bottom = 40.dp)) {
                 item("head") {
                     AccountHead(acc, base, history, range, { range = it }, onRetry = if (partFailed) ({ reload++ }) else null)
                 }
@@ -320,7 +323,7 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
                     PageSection(latestWords(acc, latest, latestTotal, latestFailed)) {
                         // a preview that failed to refresh may hold a row since deleted, so it shows only once it loads again
                         latest.takeUnless { latestFailed }.orEmpty().forEach { t ->
-                            Surface(onClick = { selected = t }, shape = RoundedCornerShape(20.dp), color = glass(), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))) {
+                            Surface(onClick = { selected = t }, shape = RoundedCornerShape(20.dp), color = frost(), border = frostBorder()) {
                                 AccountTransactionRow(t, acc, balances[t.id])
                             }
                         }
@@ -479,7 +482,7 @@ internal fun PageSection(words: String, content: @Composable ColumnScope.() -> U
 /** A card's statement figures on a see-through panel. */
 @Composable
 private fun StatementFigures(s: CardStatement) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(glass()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(frost()).border(frostBorder(), RoundedCornerShape(20.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         StatementFigure("Statement balance", s.statementBalance, s.currency)
         StatementFigure("Paid since", s.paidSince, s.currency)
         StatementFigure("Spent since (next statement)", s.spentSince, s.currency)
@@ -510,7 +513,7 @@ private fun latestWords(a: Account, latest: List<Transaction>?, total: Int, fail
 /** What the account is: bank, number, currency, whether it counts toward Available to spend, a card's limit and days. */
 @Composable
 private fun AccountDetails(a: Account, base: String?) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(glass()).padding(horizontal = 18.dp, vertical = 6.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(frost()).border(frostBorder(), RoundedCornerShape(20.dp)).padding(horizontal = 18.dp, vertical = 6.dp)) {
         accountDetails(a, base).forEach { (label, value) ->
             Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

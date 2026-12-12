@@ -1,5 +1,8 @@
 package app.maalu.ui.screens
 
+import app.maalu.ui.components.StageLead
+import app.maalu.ui.components.underStageHeader
+import app.maalu.ui.components.LocalStageTop
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalFocusManager
 import app.maalu.ui.components.fadingEdges
@@ -257,20 +260,25 @@ fun TransactionsScreen(api: Api, initial: TxFilters? = null, onInitialUsed: () -
     val focus = LocalFocusManager.current
     LaunchedEffect(listState) { snapshotFlow { listState.isScrollInProgress }.collect { if (it) focus.clearFocus() } }
 
+    // the search sits in the stage's header, left of the bell, while Transactions is showing
+    StageLead { TransactionSearchField(query, { query = it.take(100) }, filters, { filters = it }, onOpenFilters = { showFilters = true }) }
+
     Box(Modifier.fillMaxSize()) {
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; reload++ }, modifier = Modifier.fillMaxSize()) {
-        if (loading && !refreshing && items.isNotEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter).zIndex(1f))
+        val stageTop = LocalStageTop.current
+        if (loading && !refreshing && items.isNotEmpty()) LinearProgressIndicator(Modifier.padding(top = stageTop).fillMaxWidth().align(Alignment.TopCenter).zIndex(1f))
         val groups by remember { derivedStateOf { groupByDay(items.toList()) } }
         if (shownDay != null) {
             val shown = java.time.LocalDate.parse(shownDay)
             // only the day shown, so the day just left never shows under the new one while it loads
             val dayItems = items.filter { it.date == shownDay }
             val dayList = rememberLazyListState()
-            Column(Modifier.fillMaxSize()) {
-                // the day's own line says its totals, so the card does not
-                TransactionSearchCard(query, { query = it.take(100) }, filters, { filters = it }, null, onOpenFilters = { showFilters = true })
-                Row(Modifier.weight(1f)) {
-                    LazyColumn(Modifier.weight(1f).fillMaxHeight(), state = dayList, contentPadding = PaddingValues(bottom = 16.dp)) {
+            // the search is in the stage's header, so the day scrolls up under it to the stage's own edge, fading out as it goes
+            Box(Modifier.fillMaxSize()) {
+                Row(Modifier.fillMaxSize()) {
+                    LazyColumn(Modifier.weight(1f).fillMaxHeight().underStageHeader(dayList.canScrollBackward), state = dayList, contentPadding = PaddingValues(top = stageTop, bottom = 16.dp)) {
+                        // the day's own line says its totals, so only the filters show here
+                        item(key = "narrowing") { TransactionNarrowing(filters, { filters = it }, null) }
                         item(key = "day-head") { TimelineHead(shown, today, totals.takeIf { !loading }) }
                         when {
                             dayItems.isEmpty() && loading -> item(key = "loading") { Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
@@ -289,14 +297,12 @@ fun TransactionsScreen(api: Api, initial: TxFilters? = null, onInitialUsed: () -
                             )
                         }
                     }
-                    // the day picker is Home's wheel, run down the stage's whole right side
-                    DayWheel(today, days.first(), days.last(), onPick = { day = it.toString() }, opensOn = shown, modifier = Modifier.fillMaxHeight().padding(end = 6.dp))
+                    // the day picker is Home's wheel, run down the stage's right side under the search card
+                    DayWheel(today, days.first(), days.last(), onPick = { day = it.toString() }, opensOn = shown, modifier = Modifier.fillMaxHeight().padding(top = stageTop, end = 6.dp))
                 }
             }
-        } else LazyColumn(Modifier.fillMaxSize().fadingEdges(listState), state = listState, contentPadding = PaddingValues(bottom = 16.dp)) {
-            item(key = "search") {
-                TransactionSearchCard(query, { query = it.take(100) }, filters, { filters = it }, totals, onOpenFilters = { showFilters = true })
-            }
+        } else LazyColumn(Modifier.fillMaxSize().fadingEdges(listState).underStageHeader(listState.canScrollBackward), state = listState, contentPadding = PaddingValues(top = stageTop, bottom = 16.dp)) {
+            item(key = "narrowing") { TransactionNarrowing(filters, { filters = it }, totals) }
             when {
                 loading && items.isEmpty() -> item(key = "loading") { Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
                 error != null -> item(key = "error") {

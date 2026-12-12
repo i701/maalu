@@ -2,6 +2,10 @@
 
 package app.maalu.ui.screens
 
+import androidx.compose.ui.graphics.lerp
+import app.maalu.ui.components.underStageHeader
+import androidx.compose.foundation.layout.heightIn
+import app.maalu.ui.components.LocalStageTop
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -235,14 +239,13 @@ internal fun BudgetDeck(b: Budget, goals: List<Goal>, startAt: String?, onOpen: 
 private fun OverviewPart(b: Budget, today: LocalDate, onSettings: () -> Unit, onOpen: (key: String, name: String) -> Unit, onFixed: (FixedLine) -> Unit) {
     val running = fixedInPeriod(b)
     StackFrame(budgetSentence(b, today), above = { SettingsPill(budgetSettingsShort(b), onSettings) }) {
-        val looks = TileLooks()
         b.lines.forEachIndexed { i, l ->
             val share = limitTileShare(dec(l.activity), l.allowed())
-            StackTile(i, "${l.percent}%", limitCaption(l.name, l.available, b.currency), looks.next(l.status), share) { onOpen(lineKey(l.id), l.name) }
+            StackTile(i, "${l.percent}%", limitCaption(l.name, l.available, b.currency), tileLook(l.status), share) { onOpen(lineKey(l.id), l.name) }
         }
         running.forEachIndexed { i, f ->
             val share = limitTileShare(dec(f.activity), dec(f.amount))
-            StackTile(b.lines.size + i, "${f.percent}%", limitCaption(f.name, f.available, b.currency), looks.next(f.status), share) { onFixed(f) }
+            StackTile(b.lines.size + i, "${f.percent}%", limitCaption(f.name, f.available, b.currency), tileLook(f.status), share) { onFixed(f) }
         }
     }
 }
@@ -251,9 +254,8 @@ private fun OverviewPart(b: Budget, today: LocalDate, onSettings: () -> Unit, on
 @Composable
 private fun GoalsPart(goals: List<Goal>, onOpen: (key: String, name: String) -> Unit) {
     StackFrame(goalsSentence(goals), above = null) {
-        val looks = TileLooks()
         goals.forEachIndexed { i, g ->
-            StackTile(i, "${g.percent}%", goalCaption(g), looks.next("goal"), TileShare((g.percent / 100f).coerceIn(0f, 1f), over = false)) { onOpen(goalKey(g.id), g.name) }
+            StackTile(i, "${g.percent}%", goalCaption(g), tileLook("goal"), TileShare((g.percent / 100f).coerceIn(0f, 1f), over = false)) { onOpen(goalKey(g.id), g.name) }
         }
     }
 }
@@ -264,71 +266,71 @@ private fun GoalsPart(goals: List<Goal>, onOpen: (key: String, name: String) -> 
  */
 @Composable
 private fun StackFrame(sentence: String, above: (@Composable () -> Unit)?, tiles: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().padding(top = 6.dp)) {
-        Column(Modifier.padding(start = 26.dp, end = 22.dp).fillMaxWidth(0.9f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            above?.invoke()
-            Sentence(sentence)
-        }
-        Box(Modifier.weight(1f).fillMaxWidth().padding(top = 16.dp), contentAlignment = Alignment.BottomCenter) {
-            // scrolled, the tiles fade out under the sentence rather than stop at a hard edge
-            val scroll = rememberScrollState()
-            val fade by animateDpAsState(if (scroll.value > 0) 40.dp else 0.dp, label = "stack fade")
-            // each tile lies over the foot of the one before it; the room around the stack (its side margins and the space under the
-            // last tile) is inside the scroll and the fade, which clip at their edges, so no shadow is cut off
-            Column(
-                Modifier.fillMaxWidth().fadeTop(fade).verticalScroll(scroll).padding(start = 26.dp, end = 22.dp, top = 16.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy((-22).dp), content = tiles,
-            )
+    // the whole part scrolls, up under the header to the stage's own edge; when it fits, the stack sits at the foot of the stage
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val room = maxHeight
+        // fading out just before it goes under the header, as the lists do
+        val scroll = rememberScrollState()
+        Column(Modifier.fillMaxSize().underStageHeader(scroll.value > 0).verticalScroll(scroll)) {
+            Column(Modifier.heightIn(min = room).padding(top = LocalStageTop.current + 6.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.padding(start = 26.dp, end = 22.dp).fillMaxWidth(0.9f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    above?.invoke()
+                    Sentence(sentence)
+                }
+                // each tile lies over the foot of the one before it; the space under the last is inside the scroll, so its shadow
+                // is not cut off
+                Column(
+                    Modifier.fillMaxWidth().padding(start = 26.dp, end = 22.dp, top = 32.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy((-22).dp), content = tiles,
+                )
+            }
         }
     }
 }
 
 /** A tile's colours: its block, the ink on it, and its stripes (faint, as the mocks have them). */
-private class TileLook(val base: Color, val ink: Color, val stripe: Color)
+/** A tile's colours: the full colour that fills it for what is used, its half tone (the rest), and its ink. */
+private class TileLook(val fill: Color, val half: Color, val ink: Color)
 
 /**
- * The palette's tiles by status, alternating shades when two of a kind meet: coral and deep coral for over, amber and deep amber for
- * close, lime and pale lime on track; goals go lime, pale lime, chalk.
+ * A tile's colours by status: coral over, amber close, the accent on track and for goals. The half tone is the colour at half strength
+ * over white, so it stays light, and the ink reads on it, on the dark stage too.
  */
-private class TileLooks {
-    private val seen = mutableMapOf<String, Int>()
-    fun next(status: String): TileLook {
-        val n = seen.getOrDefault(status, 0).also { seen[status] = it + 1 }
-        val coral = GlowFamily.Coral; val amber = GlowFamily.Amber; val lime = GlowFamily.Lime
-        return when (status) {
-            "over" -> if (n % 2 == 0) TileLook(coral.main, coral.night, coral.night.copy(alpha = 0.09f)) else TileLook(coral.deep, Chalk, coral.pale.copy(alpha = 0.09f))
-            "warning" -> if (n % 2 == 0) TileLook(amber.main, amber.night, amber.night.copy(alpha = 0.07f)) else TileLook(amber.deep, amber.night, amber.night.copy(alpha = 0.07f))
-            "goal" -> when (n % 3) {
-                0 -> TileLook(lime.main, OnLime, OnLime.copy(alpha = 0.06f))
-                1 -> TileLook(lime.pale, OnLime, OnLime.copy(alpha = 0.055f))
-                else -> TileLook(Chalk, OnLime, OnLime.copy(alpha = 0.045f))
-            }
-            else -> if (n % 2 == 0) TileLook(lime.main, OnLime, OnLime.copy(alpha = 0.06f)) else TileLook(lime.pale, OnLime, OnLime.copy(alpha = 0.055f))
-        }
+private fun tileLook(status: String): TileLook {
+    val coral = GlowFamily.Coral; val amber = GlowFamily.Amber; val lime = GlowFamily.Lime
+    return when (status) {
+        "over" -> TileLook(coral.main, lerp(coral.main, Color.White, 0.5f), coral.night)
+        "warning" -> TileLook(amber.main, lerp(amber.main, Color.White, 0.5f), amber.night)
+        else -> TileLook(lime.main, lerp(lime.main, Color.White, 0.5f), OnLime)
     }
 }
 
-private val Chalk = Color(0xFFF4F6EF)
+/** The stripes on what was spent past a limit: the palette's coral ink, clear on the coral fill. */
+private val OverStripe = GlowFamily.Coral.dim.copy(alpha = 0.6f)
 private val TileFigure = TextStyle(fontFamily = Sora, fontWeight = FontWeight.Light, fontSize = 46.sp, lineHeight = 50.sp, letterSpacing = (-0.04).em, fontFeatureSettings = "tnum")
 
 /**
- * One tile of a stack: the block in its colour, solid for what was used and striped past it (past a limit, solid to where the limit
- * ends, and the overrun quieter and striped), the stripes fading out before the frosted ↗. The big figure is the percent, the caption
- * the name and what is left or over. A tap opens it.
+ * One tile of a stack, which is its own progress: the half tone, filled in full colour from the left for what was used. Past a limit
+ * the whole tile is filled and the overrun, from where the limit ends, is striped red, the stripes fading out before the frosted ↗.
+ * The big figure is the percent, the caption the name and what is left or over. A tap opens it.
  */
 @Composable
 private fun StackTile(index: Int, figure: String, caption: String, look: TileLook, share: TileShare, onClick: () -> Unit) {
     val shape = RoundedCornerShape(30.dp)
+    // the shadow that lifts each tile off the one under it: deep on the dark stage, light on the white one
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val shade = if (dark) Color.Black else Color.Black.copy(alpha = 0.35f)
     Surface(
-        onClick = onClick, shape = shape, color = look.base, contentColor = look.ink,
-        modifier = Modifier.zIndex(index.toFloat()).fillMaxWidth().height(112.dp).shadow(18.dp, shape, ambientColor = Color.Black, spotColor = Color.Black),
+        onClick = onClick, shape = shape, color = look.half, contentColor = look.ink,
+        modifier = Modifier.zIndex(index.toFloat()).fillMaxWidth().height(112.dp).shadow(if (dark) 18.dp else 8.dp, shape, ambientColor = shade, spotColor = shade),
     ) {
-        // past a limit the overrun is the same tile, quieter: its colour faded toward the stage behind it, in place of a dividing line
-        val ground = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFF121410) else Color.White
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val from = maxWidth * share.solid
-            if (share.over) Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(maxWidth - from).background(ground.copy(alpha = 0.3f)))
-            Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(maxWidth - from).fadingStripes(look.stripe))
+            val to = maxWidth * share.solid
+            if (share.over) {
+                Box(Modifier.fillMaxSize().background(look.fill))
+                Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(maxWidth - to).fadingStripes(OverStripe, width = 2.dp, step = 7.dp))
+            }
+            else Box(Modifier.fillMaxHeight().width(to).background(look.fill))
             // centred in what shows: the next tile lies over this one's last 22dp
             Row(Modifier.fillMaxSize().padding(start = 22.dp, end = 18.dp, top = 4.dp, bottom = 22.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -349,16 +351,10 @@ private fun StackTile(index: Int, figure: String, caption: String, look: TileLoo
     }
 }
 
-/** The top [height] of what this draws fades to nothing, so a scrolled list does not stop at a hard edge. */
-private fun Modifier.fadeTop(height: Dp) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-    drawContent()
-    if (height > 0.dp) drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = 0f, endY = height.toPx()), blendMode = BlendMode.DstIn)
-}
-
-/** Fine diagonal stripes, every 5dp, that fade out toward the right edge (from 92dp before it to 56dp), so the ↗ stands on plain colour. */
-private fun Modifier.fadingStripes(ink: Color) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-    val step = 5.dp.toPx()
-    val width = 1.5.dp.toPx()
+/** Diagonal stripes, [width] thick every [step], that fade out toward the right edge (from 92dp before it to 56dp), so the ↗ stands on plain colour. */
+private fun Modifier.fadingStripes(ink: Color, width: Dp, step: Dp) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    val step = step.toPx()
+    val width = width.toPx()
     var x = -size.height
     while (x < size.width) {
         drawLine(ink, Offset(x, size.height), Offset(x + size.height, 0f), strokeWidth = width)
@@ -534,7 +530,8 @@ internal fun LimitPage(
     val end = b.period?.takeIf { it.isCurrent }?.end?.let(LocalDate::parse)
     val perDayLeft = end?.let { e -> dec(l.available).takeIf { it.signum() > 0 }?.let { perDay(it, today, e) } }
 
-    LazyColumn(Modifier.fillMaxSize(), state = rememberLazyListState(), contentPadding = PaddingValues(start = 26.dp, end = 22.dp, top = 6.dp, bottom = 40.dp)) {
+    val list = rememberLazyListState()
+    LazyColumn(Modifier.fillMaxSize().underStageHeader(list.canScrollBackward), state = list, contentPadding = PaddingValues(start = 26.dp, end = 22.dp, top = LocalStageTop.current + 6.dp, bottom = 40.dp)) {
         item("head") {
             Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                 ItemLine(l.name, limitLine(l))
@@ -555,7 +552,7 @@ internal fun LimitPage(
             ) {
                 if (failed) TextButton(onClick = { reload++ }, shapes = ButtonDefaults.shapes()) { Text("Try again") }
                 c?.latest?.forEach { t ->
-                    Surface(onClick = { selected = t }, shape = RoundedCornerShape(20.dp), color = glass(), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))) {
+                    Surface(onClick = { selected = t }, shape = RoundedCornerShape(20.dp), color = frost(), border = frostBorder()) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             QuietRow(t, below = shortDate(t.date))
                         }
@@ -570,7 +567,7 @@ internal fun LimitPage(
         item("moves") {
             PageSection(if (moves.isEmpty()) "Nothing was moved in or out of [${l.name}] this period." else "[${moves.size} ${if (moves.size == 1) "move" else "moves"}] touched [${l.name}] this period.") {
                 moves.forEach { m ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(glass()).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(frost()).border(frostBorder(), RoundedCornerShape(20.dp)).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(m.text, style = MaterialTheme.typography.bodyMedium)
                             m.note?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -618,7 +615,8 @@ internal fun GoalPage(g: Goal, onMoney: () -> Unit, onEdit: () -> Unit, onDelete
     val report = LocalStageGlow.current
     LaunchedEffect(Unit) { report(Glow(GlowFamily.Lime, GlowShape.Quiet)) }
     val months = goalMonths(g, LocalDate.now())
-    LazyColumn(Modifier.fillMaxSize(), state = rememberLazyListState(), contentPadding = PaddingValues(start = 26.dp, end = 22.dp, top = 6.dp, bottom = 40.dp)) {
+    val list = rememberLazyListState()
+    LazyColumn(Modifier.fillMaxSize().underStageHeader(list.canScrollBackward), state = list, contentPadding = PaddingValues(start = 26.dp, end = 22.dp, top = LocalStageTop.current + 6.dp, bottom = 40.dp)) {
         item("head") {
             Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                 ItemLine(g.name, goalLine(g))
@@ -682,7 +680,7 @@ internal fun GoalPage(g: Goal, onMoney: () -> Unit, onEdit: () -> Unit, onDelete
 /** Label and value rows on a see-through panel, as an account's details are. */
 @Composable
 private fun DetailRows(rows: List<Pair<String, String>>) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(glass()).padding(horizontal = 18.dp, vertical = 6.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(frost()).border(frostBorder(), RoundedCornerShape(20.dp)).padding(horizontal = 18.dp, vertical = 6.dp)) {
         rows.forEach { (label, value) ->
             Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

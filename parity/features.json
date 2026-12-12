@@ -1504,7 +1504,7 @@
           "apps/android/app/src/main/java/app/maalu/ui/screens/BudgetDeck.kt",
           "apps/android/app/src/main/java/app/maalu/data/BudgetDeckLogic.kt"
         ],
-        "note": "A deck of full-stage parts, as on Accounts: the whole budget first (what is over or left with the days to go, and a stack of overlapping tiles, one per limit, in its status' colour, solid for what was used and finely striped past it, with its percent and ↗ to open it), then one monthly limit a part (spent against it, an even pace through the period marked, what is left), and a limit's own page with what it counted this period, its moves and its details. The bar's + adds a limit or a goal; the settings open from a pill on the first part."
+        "note": "A deck of full-stage parts, as on Accounts: the whole budget first (what is over or left with the days to go, and a stack of overlapping tiles, one per limit, in its status' colour, filled for what was used over a half tone for what is left and striped red past the limit, with its percent and ↗ to open it), then one monthly limit a part (spent against it, an even pace through the period marked, what is left), and a limit's own page with what it counted this period, its moves and its details. The bar's + adds a limit or a goal; the settings open from a pill on the first part."
       },
       "ios": {
         "status": "done",
@@ -1609,7 +1609,7 @@
           "apps/android/app/src/main/java/app/maalu/ui/screens/BudgetDeck.kt",
           "apps/android/app/src/main/java/app/maalu/data/BudgetDeckLogic.kt"
         ],
-        "note": "The goals together as a stack of tiles in the accent's family, then one goal a part, saying what it needs a month to be full by its date; a tile or Open shows its page: the months still to go, the account it follows or Add or take out money, and its details."
+        "note": "The goals together as a stack of tiles in the accent, then one goal a part, saying what it needs a month to be full by its date; a tile or Open shows its page: the months still to go, the account it follows or Add or take out money, and its details."
       },
       "ios": {
         "status": "done",
@@ -1625,6 +1625,24 @@
         "/api/v1/goals/{goal_id}/entries",
         "/api/v1/goals/{goal_id}/entries/{entry_id}"
       ]
+    },
+    {
+      "id": "budget-search",
+      "area": "planning",
+      "name": "Search limits and goals",
+      "summary": "Find a limit or a savings goal by its name or the categories it counts, for a budget with many of them.",
+      "web": {
+        "status": "planned",
+        "note": "Waits for search in the API: GET /budget and GET /goals take only the period. Once the API has it, a search on the budget's first part (and the web's budget page) finds a limit or goal by its name or the categories it counts."
+      },
+      "android": {
+        "status": "planned",
+        "note": "Waits for search in the API: GET /budget and GET /goals take only the period. Once the API has it, a search on the budget's first part (and the web's budget page) finds a limit or goal by its name or the categories it counts."
+      },
+      "ios": {
+        "status": "planned",
+        "note": "Waits for search in the API: GET /budget and GET /goals take only the period. Once the API has it, a search on the budget's first part (and the web's budget page) finds a limit or goal by its name or the categories it counts."
+      }
     },
     {
       "id": "month-plan",

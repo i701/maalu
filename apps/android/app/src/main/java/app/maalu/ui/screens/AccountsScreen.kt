@@ -2,6 +2,7 @@
 
 package app.maalu.ui.screens
 
+import app.maalu.ui.components.LocalStageTop
 import app.maalu.ui.components.StageAdd
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
@@ -244,7 +245,7 @@ private fun AccountsDeck(data: AccountsData, startAt: String?, onOpen: (Account)
         if (data.archived.isNotEmpty()) add(AccountsPart.Archived)
     }
     if (parts.isEmpty()) {
-        Text("No accounts yet. Add your first one with +.", Modifier.padding(start = 26.dp, end = 22.dp, top = 16.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("No accounts yet. Add your first one with +.", Modifier.padding(start = 26.dp, end = 22.dp, top = LocalStageTop.current + 16.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
     val deck = rememberPagerState { parts.size }
@@ -297,8 +298,8 @@ private fun WorthPart(s: AccountSummary, accounts: List<Account>, onPick: (Accou
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             accounts.forEach { a ->
                 Surface(
-                    onClick = { onPick(a) }, shape = RoundedCornerShape(16.dp), color = glass(),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    onClick = { onPick(a) }, shape = RoundedCornerShape(16.dp), color = frost(),
+                    border = frostBorder(),
                     modifier = Modifier.fillMaxWidth().semantics { onClick(label = "Show ${a.name}") { onPick(a); true } },
                 ) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -410,7 +411,7 @@ private fun ArchivedPart(archived: List<Account>, onUnarchive: (Account) -> Unit
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             archived.forEach { a ->
-                Surface(shape = RoundedCornerShape(20.dp), color = glass(), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))) {
+                Surface(shape = RoundedCornerShape(20.dp), color = frost(), border = frostBorder()) {
                     Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Column(Modifier.weight(1f)) {
                             Text(a.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
