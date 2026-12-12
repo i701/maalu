@@ -10,6 +10,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -598,7 +599,7 @@ private fun tokens(sentence: String): List<Token> {
 
 /** The part's sentence, its figures in chips, read as one sentence by screen readers. */
 @Composable
-private fun Sentence(text: String) {
+internal fun Sentence(text: String) {
     FlowRow(
         Modifier.semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -674,30 +675,35 @@ private fun PartRow(t: Transaction, under: String, underColor: Color, onOpen: (T
 }
 
 /**
- * The period's days as a wheel, later ones above, the one in the middle large: scroll or tap to pick a day, which [onPick] hears.
- * It opens on [today].
+ * The days from [start] to [end] as a wheel, later ones above, the one in the middle large: scroll or tap to pick a day, which
+ * [onPick] hears. It opens on [opensOn]; [today] is marked in the accent. Seven rows tall unless [modifier] gives it another height
+ * (the timeline runs it down the whole stage).
  */
 @Composable
-private fun DayWheel(today: LocalDate, start: LocalDate, end: LocalDate, onPick: (LocalDate) -> Unit) {
+internal fun DayWheel(
+    today: LocalDate, start: LocalDate, end: LocalDate, onPick: (LocalDate) -> Unit, opensOn: LocalDate = today,
+    modifier: Modifier = Modifier.height(34.dp * 7),
+) {
     val days = remember(start, end) { generateSequence(end) { d -> d.minusDays(1).takeIf { it >= start } }.toList() }
     val row = 34.dp
     val rowPx = with(LocalDensity.current) { row.toPx() }
-    val list = rememberLazyListState(initialFirstVisibleItemIndex = days.indexOf(today).coerceAtLeast(0))
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = days.indexOf(opensOn).coerceAtLeast(0))
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
-    // three rows of padding above and below, so the first and last days can come to the middle
     val middle by remember(days) { derivedStateOf { (list.firstVisibleItemIndex + Math.round(list.firstVisibleItemScrollOffset / rowPx)).coerceIn(0, days.lastIndex) } }
     // keyed on the day, not its row: when a refresh moves the period's dates, the same row is another day
     val atMiddle = days.getOrNull(middle)
     LaunchedEffect(atMiddle) { atMiddle?.let(onPick) }
     LaunchedEffect(list, days) { snapshotFlow { middle }.drop(1).collect { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) } }
+    BoxWithConstraints(modifier.width(52.dp)) {
     LazyColumn(
-        Modifier.width(64.dp).height(row * 7).semantics {
+        Modifier.fillMaxSize().semantics {
             contentDescription = "Day"
             stateDescription = days.getOrNull(middle)?.let { dayName(it) }.orEmpty()
         },
         state = list,
-        contentPadding = PaddingValues(vertical = row * 3),
+        // half the height less half a row above and below, so the first and last days can come to the middle
+        contentPadding = PaddingValues(vertical = ((maxHeight - row) / 2).coerceAtLeast(0.dp)),
         flingBehavior = rememberSnapFlingBehavior(list, SnapPosition.Center),
         horizontalAlignment = Alignment.End,
     ) {
@@ -716,10 +722,11 @@ private fun DayWheel(today: LocalDate, start: LocalDate, end: LocalDate, onPick:
             }
         }
     }
+    }
 }
 
 /** "Tue 9 Dec". */
-private fun dayName(d: LocalDate): String = "${d.dayOfWeek.getDisplayName(DateStyle.SHORT, Locale.ENGLISH)} ${shortDate(d.toString())}"
+internal fun dayName(d: LocalDate): String = "${d.dayOfWeek.getDisplayName(DateStyle.SHORT, Locale.ENGLISH)} ${shortDate(d.toString())}"
 
 /** A named thick slab on a hatched track: [pieces] are shares of the whole width, drawn one after another. */
 @Composable
@@ -740,7 +747,7 @@ private fun Slab(name: String, figure: String, pieces: List<Pair<Float, Color>>)
 }
 
 /** Diagonal hatching, for what is left over or ran short. */
-private fun Modifier.hatch(ink: Color) = drawBehind {
+internal fun Modifier.hatch(ink: Color) = drawBehind {
     val step = 7.dp.toPx()
     var x = -size.height
     while (x < size.width) {
@@ -750,11 +757,11 @@ private fun Modifier.hatch(ink: Color) = drawBehind {
 }
 
 @Composable
-private fun hatchInk() = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
+internal fun hatchInk() = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
 
 /** A see-through panel over the gradient. */
 @Composable
-private fun glass(): Color =
+internal fun glass(): Color =
     if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.62f)
 
 /** "2026-11" as "November". */

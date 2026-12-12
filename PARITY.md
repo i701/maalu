@@ -9,9 +9,9 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 
 | | Web | Android | iOS |
 |---|---:|---:|---:|
-| ✅ done | 80 | 75 | 73 |
+| ✅ done | 80 | 76 | 73 |
 | 🟡 partial | 0 | 0 | 1 |
-| ❌ missing | 3 | 5 | 4 |
+| ❌ missing | 3 | 4 | 4 |
 | ➖ n/a | 4 | 7 | 8 |
 | 🗓 planned | 0 | 0 | 1 |
 
@@ -21,9 +21,8 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 - ❌ **Category history** (Categories, tags and vendors).
 - ❌ **Search places** (Dashboard and reports).
 
-## Still to build on Android (5)
+## Still to build on Android (4)
 
-- ❌ **Day timeline** (Transactions).
 - ❌ **Export to Excel** (Transactions).
 - ❌ **Category history** (Categories, tags and vendors).
 - ❌ **Push notifications** (Notifications). Needs a push channel in the API first.
@@ -84,7 +83,7 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 |---|:---:|:---:|:---:|
 | **Quiet list and detail sheet**<br>Rows show only the title, category and method and the amount, grouped by day; everything else and the actions are in a detail sheet. | ✅ done | ✅ done | ✅ done |
 | **Transactions list**<br>The list by day with search, the type chips, paging and the totals line. | ✅ done | ✅ done | ✅ done |
-| **Day timeline**<br>A second look for the list, chosen in Settings: one day picked from a strip, its spending and income, and its transactions in order of time. | ❌ missing | ❌ missing | ✅ done |
+| **Day timeline**<br>A second look for the list, chosen in Settings: one day picked from a strip, its spending and income, and its transactions in order of time. | ❌ missing | ✅ done | ✅ done |
 | **Filters**<br>Dates, account, card, category, tags with any or all, payment method, need or want and an amount range. | ✅ done | ✅ done | ✅ done |
 | **Add and edit a transaction**<br>Expense, income or transfer with account, rate, category, vendor, date and time, way of paying, tags, note and planned. | ✅ done | ✅ done | ✅ done |
 | **Save and add another, and duplicate**<br>Keep the form open for the next entry, or copy a transaction. | ✅ done | ✅ done | ✅ done |
@@ -103,6 +102,7 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 | **Transfer as two slabs**<br>A transfer is entered as two slabs, what you send and what arrives, with an arrow that swaps the accounts and a slab that grows into the account list. | ✅ done | ✅ done | ✅ done |
 
 - **Transactions list** (Android): Search, filters and totals sit in one card, as on iOS: the type is chosen in the Filters sheet, not with chips under the search.
+- **Day timeline** (Android): Chosen in Settings > Transactions: one day at a time on the stage, picked on Home's day wheel run down the right side, the day's spending in a sentence, then an hour ruler (night at the top, on the twelve-hour clock) whose line bows out to a dot of each transaction's type colour beside its time badge, the one place its time is shown, with cards washed in that colour, hatched rest bands for empty hours, and runs of them folded into one quiet break.
 - **Add and edit a transaction** (Android): Adding from the bar's + draws the form on the stage, named on the dial and lit in its type's colour (coral, lime, a quiet amber), with Cancel and Save on the bar (it rides above the keyboard); editing and the other ways in keep the full-screen form.
 - **Trash** (iOS): Restore and delete for good one by one; bulk actions wait for tx-bulk.
 - **Import a bank statement** (Android): Web only, by choice: importing a statement is done on the web, where the rows are easier to review.

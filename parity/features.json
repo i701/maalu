@@ -701,7 +701,12 @@
         "status": "missing"
       },
       "android": {
-        "status": "missing"
+        "status": "done",
+        "note": "Chosen in Settings > Transactions: one day at a time on the stage, picked on Home's day wheel run down the right side, the day's spending in a sentence, then an hour ruler (night at the top, on the twelve-hour clock) whose line bows out to a dot of each transaction's type colour beside its time badge, the one place its time is shown, with cards washed in that colour, hatched rest bands for empty hours, and runs of them folded into one quiet break.",
+        "evidence": [
+          "apps/android/app/src/main/java/app/maalu/ui/screens/TransactionTimeline.kt",
+          "apps/android/app/src/main/java/app/maalu/data/TimelineLogic.kt"
+        ]
       },
       "ios": {
         "status": "done",

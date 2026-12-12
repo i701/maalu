@@ -221,8 +221,10 @@ fun signed(t: Transaction) = when (t.type) {
 
 @Composable
 fun amountColor(t: Transaction) = when (t.type) {
-    // spending is the ordinary case, marked by its sign: red is kept for things that are wrong
+    // money in green and money out in the theme's red (the palette's coral, as on the timeline's dots); a transfer only moves your
+    // own money, so it keeps the ink
     "income" -> incomeInk()
+    "expense" -> MaterialTheme.colorScheme.error
     else -> MaterialTheme.colorScheme.onSurface
 }
 
