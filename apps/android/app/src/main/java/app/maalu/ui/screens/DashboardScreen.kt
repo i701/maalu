@@ -265,7 +265,7 @@ fun DashboardScreen(api: Api, month: String, range: Span? = null, greeting: Stri
                 // available to spend is for the current budget period only, so it is hidden for other dates
                 val available = s.data.available?.takeIf { s.data.isCurrent }
                 val sections = orderSections(order, dashboardSections(hasAvailable = available != null)).filter { it.id !in off }
-                HomeDeck(s.data, greeting, sections, onOpenPlan = onOpenPlan, onOpen = { picked = it }, onSeeAll = onOpenTransactions, onArrange = { arranging = true }, dayNote = dayNote) { covered ->
+                HomeDeck(s.data, greeting, sections, onOpenPlan = onOpenPlan, onOpen = { picked = it }, onSeeAll = onOpenTransactions, onArrange = { arranging = true }, dayNote = dayNote, refresh = attempt) { covered ->
                     // the deck's calm last page: only the cards with no part of their own
                     val figures = s.data.figures
                     val onShow = sections.filter { it !in covered && !it.isSummary && (figures != null || it !in DatedSections) }

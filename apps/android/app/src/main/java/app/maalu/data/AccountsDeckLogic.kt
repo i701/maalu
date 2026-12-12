@@ -20,9 +20,10 @@ private fun count(n: Int, one: String, many: String) = "$n ${if (n == 1) one els
  */
 fun netWorthSentence(summary: AccountSummary, accounts: List<Account>): String {
     val owed = dec(summary.liabilities)
-    val over = accounts.count { it.isOverdrawn() }
-    val counted = accounts.count { !it.excludeFromStats }
-    return "You're worth [${formatMoney(summary.total, summary.currency)}] across [${count(counted, "account", "accounts")}]." +
+    // both counts are of the accounts net worth is made of; the deck still shows the others
+    val counted = accounts.filterNot { it.excludeFromStats }
+    val over = counted.count { it.isOverdrawn() }
+    return "You're worth [${formatMoney(summary.total, summary.currency)}] across [${count(counted.size, "account", "accounts")}]." +
         (if (owed.signum() > 0) " You owe [${formatMoney(owed.toPlainString(), summary.currency)}]." else "") +
         (if (over > 0) " [$over] ${if (over == 1) "is" else "are"} overdrawn." else "")
 }
@@ -93,8 +94,11 @@ fun accountLine(a: Account, base: String?): String = listOfNotNull(
 /** An account number to read: all digits in fours ("7770 0000 0000 1"), anything else as it was typed. Copying takes the number as typed. */
 fun spacedNumber(number: String): String = number.trim().let { n -> if (n.isNotEmpty() && n.all { it.isDigit() }) n.chunked(4).joinToString(" ") else n }
 
-/** How much a balance moved over the trend's days, from its first point to its last; null without two points. */
-fun trendChange(trend: List<String>?): BigDecimal? = trend?.takeIf { it.size >= 2 }?.let { dec(it.last()) - dec(it.first()) }
+/**
+ * How far the balance now is from where the trend starts, 30 days back; null without a trend. It is measured from the balance the
+ * sentence states, not the trend's last point, which leaves out a posted transaction dated ahead.
+ */
+fun balanceChange(a: Account, trend: List<String>?): BigDecimal? = trend?.takeIf { it.size >= 2 }?.let { dec(a.balance) - dec(it.first()) }
 
 /**
  * An account's part on Accounts: what it holds, owes or is overdrawn by, then the goal it follows or how it moved in 30 days. An empty
@@ -105,13 +109,13 @@ fun accountPartSentence(a: Account, base: String?, trend: List<String>?, goal: G
     val head = accountBalanceSentence(a, base)
     if (base != null && a.currency != base) return head
     if (goal != null && !goal.reached) return "$head That's [${goal.percent}%] of [${goal.name}]."
-    val change = trendChange(trend) ?: return head
+    val change = balanceChange(a, trend) ?: return head
     val money = formatMoney(change.abs().toPlainString(), a.currency)
     return head + when {
         change.signum() == 0 -> " It hasn't moved in 30 days."
         // on a card or a loan that was and still is in debt, the balance is what's owed, below zero; a credit or a move across zero
         // reads as the plain change in the balance
-        a.isLiability && trend.orEmpty().let { dec(it.first()).signum() <= 0 && dec(it.last()).signum() <= 0 } ->
+        a.isLiability && dec(trend?.first()).signum() <= 0 && dec(a.balance).signum() <= 0 ->
             if (change.signum() < 0) " That's [$money] more than 30 days ago." else " That's [$money] less than 30 days ago."
         change.signum() > 0 -> " It's up [$money] in 30 days."
         else -> " It's down [$money] in 30 days."
@@ -138,7 +142,7 @@ fun accountFacts(a: Account, base: String?, trend: List<String>?, goal: Goal?): 
         add(Fact("Rate", "${tidyRate(a.exchangeRate)} $base"))
     }
     // a balance that didn't move is already said in the sentence
-    trendChange(trend)?.takeIf { it.signum() != 0 }?.let { c ->
+    balanceChange(a, trend)?.takeIf { it.signum() != 0 }?.let { c ->
         add(Fact("30 days ago", formatMoney(dec(trend?.first()).toPlainString(), a.currency)))
         add(Fact("Change", (if (c.signum() > 0) "+" else "") + formatMoney(c.toPlainString(), a.currency), when (c.signum()) { 1 -> FactTone.Good; -1 -> FactTone.Bad; else -> FactTone.Plain }))
     }

@@ -177,6 +177,8 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
     var total by remember { mutableStateOf<Int?>(null) }
     var loadingList by remember { mutableStateOf(true) }
     var listFailed by remember { mutableStateOf(false) }
+    // the search and type the rows in [items] were loaded for, so rows of another filter never show as this one's
+    var itemsFor by remember { mutableStateOf<Pair<String, String?>?>(null) }
     var loadingMore by remember { mutableStateOf(false) }
     var generation by remember { mutableIntStateOf(0) }
 
@@ -238,7 +240,7 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
         generation++
         if (!refreshing) loadingList = true
         when (val r = api.get<List<Transaction>>("transactions", params() + mapOf("limit" to "$PAGE", "offset" to "0"))) {
-            is ApiResult.Ok -> { items.clear(); items.addAll(r.data); total = r.total ?: r.data.size; listFailed = false }
+            is ApiResult.Ok -> { items.clear(); items.addAll(r.data); total = r.total ?: r.data.size; listFailed = false; itemsFor = committed to type }
             is ApiResult.Failed -> listFailed = true
         }
         loadingList = false
@@ -316,7 +318,8 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
                 }
                 item("latest") {
                     PageSection(latestWords(acc, latest, latestTotal, latestFailed)) {
-                        latest.orEmpty().forEach { t ->
+                        // a preview that failed to refresh may hold a row since deleted, so it shows only once it loads again
+                        latest.takeUnless { latestFailed }.orEmpty().forEach { t ->
                             Surface(onClick = { selected = t }, shape = RoundedCornerShape(20.dp), color = glass(), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))) {
                                 AccountTransactionRow(t, acc, balances[t.id])
                             }
@@ -362,18 +365,21 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
         AccountSheet.All -> if (acc != null) ModalBottomSheet(
             onDismissRequest = { closeSheet() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         ) {
-            val groups = groupByDay(items.toList())
+            // rows loaded for another search or type wait for this one's answer rather than show under it
+            val current = !listFailed && itemsFor == (committed to type)
+            val groups = if (current) groupByDay(items.toList()) else emptyList()
             SearchPill(query, { query = it.take(100) }, Modifier.padding(horizontal = 16.dp, vertical = 6.dp), placeholder = "Search this account")
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TYPES.forEach { (value, label) -> ChoiceChip(type == value, { type = value }, { Text(label) }) }
             }
             LazyColumn(Modifier.fillMaxSize().fadingEdges(listState), state = listState, contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
-                if (!loadingList && listFailed && items.isEmpty()) item {
+                if (!loadingList && listFailed) item {
                     Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Couldn't load this account's transactions.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         TextButton(onClick = { reload++ }, shapes = ButtonDefaults.shapes()) { Text("Try again") }
                     }
                 }
+                else if (loadingList && !current) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
                 else if (!loadingList && items.isEmpty()) item {
                     Text(if (committed.isNotEmpty() || type != null) "Nothing matches." else "No transactions in this account yet.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp))
                 }
@@ -493,8 +499,9 @@ private fun StatementFigure(label: String, amount: String, currency: String) {
 private fun latestWords(a: Account, latest: List<Transaction>?, total: Int, failed: Boolean): String {
     val first = latest?.firstOrNull()
     return when {
-        first != null -> "[${a.name}] has [$total ${if (total == 1) "transaction" else "transactions"}]. The latest was [${first.title()}] on [${dayName(LocalDate.parse(first.date))}]."
+        // a failed refresh comes first: the rows kept from before may name one since deleted
         failed -> "Couldn't load what went through [${a.name}]. All transactions tries again."
+        first != null -> "[${a.name}] has [$total ${if (total == 1) "transaction" else "transactions"}]. The latest was [${first.title()}] on [${dayName(LocalDate.parse(first.date))}]."
         latest == null -> "Loading what went through [${a.name}]…"
         else -> "Nothing has gone through [${a.name}] yet."
     }

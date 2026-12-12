@@ -19,8 +19,9 @@ class AccountsDeckLogicTest {
         assertEquals("You're worth [MVR 3,800.00] across [1 account]. You owe [MVR 1,200.00].", netWorthSentence(owing, listOf(mib)))
         val credit = AccountSummary(assets = "5000", liabilities = "-200", total = "5200", currency = "MVR")
         assertEquals("You're worth [MVR 5,200.00] across [1 account].", netWorthSentence(credit, listOf(mib)))
-        // an account left out of the stats is not in the count
+        // an account left out of the stats is in neither count
         assertEquals("You're worth [MVR 3,800.00] across [1 account]. You owe [MVR 1,200.00].", netWorthSentence(owing, listOf(mib, mib.copy(id = "x", excludeFromStats = true))))
+        assertEquals("You're worth [MVR 3,800.00] across [1 account]. You owe [MVR 1,200.00].", netWorthSentence(owing, listOf(mib, current.copy(excludeFromStats = true))))
     }
 
     @Test fun anAccountSaysItsBalance() {
@@ -64,6 +65,11 @@ class AccountsDeckLogicTest {
         val overpaid = acc("Visa", "card", "100", liability = true, limit = "5000").copy(transactionCount = 3)
         assertEquals("[Visa] holds [MVR 100.00]. It's down [MVR 100.00] in 30 days.", accountPartSentence(overpaid, "MVR", listOf("200", "100"), null))
         assertEquals(true, visa.owes()); assertEquals(false, overpaid.owes())
+        // a repayment dated ahead is in the balance but not yet in the line: the change is from the balance stated
+        assertEquals(
+            "You owe [MVR 3,000.00] on [Visa]. That's [60%] of its limit. That's [MVR 500.00] less than 30 days ago.",
+            accountPartSentence(visa.copy(balance = "-3000", baseBalance = "-3000", transactionCount = 3), "MVR", listOf("-3500", "-4000"), null),
+        )
     }
 
     @Test fun anAccountShowsUpToThreeFacts() {

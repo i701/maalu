@@ -159,6 +159,8 @@ internal fun HomeDeck(
     onSeeAll: () -> Unit,
     onArrange: () -> Unit,
     dayNote: suspend (LocalDate) -> String?,
+    // counts Home's reloads, so the day note asks again after an edit even when the totals come back the same
+    refresh: Int,
     rest: @Composable (covered: Set<DashboardSection>) -> Unit,
 ) {
     val today = LocalDate.now()
@@ -219,7 +221,7 @@ internal fun HomeDeck(
     // holding a part anywhere its own buttons and rows are not, or a dot, opens "Arrange the dashboard"
     PartDeck(pages, glowOf, onHold = onArrange, holdLabel = "Arrange the dashboard", key = { parts.getOrNull(it)?.name ?: "rest" }) { page ->
         when (parts.getOrNull(page)) {
-            DeckPart.Available -> available?.let { AvailablePart(it, greeting, today, dayNote, onOpenPlan) { sheet = DeckPart.Available } }
+            DeckPart.Available -> available?.let { AvailablePart(it, greeting, today, dayNote, refresh, onOpenPlan) { sheet = DeckPart.Available } }
             DeckPart.Kept -> figures?.let { KeptPart(it.totals.income, it.totals.expense, currency) }
             DeckPart.Spent -> figures?.let { SpentPart(spendingRows(it.categories, top = 2), currency) { sheet = DeckPart.Spent } }
             DeckPart.Budget -> budget?.let { BudgetPart(it, today) { sheet = DeckPart.Budget } }
@@ -258,7 +260,7 @@ internal fun HomeDeck(
 
 @Composable
 private fun AvailablePart(
-    a: AvailableToSpend, greeting: String?, today: LocalDate, dayNote: suspend (LocalDate) -> String?, onOpenPlan: () -> Unit, onWorking: () -> Unit,
+    a: AvailableToSpend, greeting: String?, today: LocalDate, dayNote: suspend (LocalDate) -> String?, refresh: Int, onOpenPlan: () -> Unit, onWorking: () -> Unit,
 ) {
     val amount = a.available.toBigDecimalOrNull() ?: BigDecimal.ZERO
     val end = LocalDate.parse(a.periodEnd)
@@ -282,7 +284,7 @@ private fun AvailablePart(
         var picked by remember { mutableStateOf(today) }
         // what the picked day holds: spent on it, or due on it; null while it is asked for, or when it could not be had
         // asked again when the figures come back new from a refresh, so the same day reads afresh
-        val note by produceState<String?>(null, picked, a) { value = null; value = dayNote(picked) }
+        val note by produceState<String?>(null, picked, a, refresh) { value = null; value = dayNote(picked) }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(if (picked == today) "Today" else dayName(picked), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

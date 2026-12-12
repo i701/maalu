@@ -193,6 +193,8 @@ fun TransactionsScreen(api: Api, initial: TxFilters? = null, onInitialUsed: () -
                     // the timeline shows a whole day by the hour, so a day of more than one page loads the rest now rather than on scroll
                     while (shownDay != null && items.size < (total ?: 0)) {
                         val more = api.get<List<Transaction>>("transactions", f + mapOf("limit" to "$DAY", "offset" to "${items.size}"))
+                        // a failure says so with Try again, rather than pass off part of the day as all of it
+                        if (more is ApiResult.Failed) { error = "Couldn't load all of this day's transactions. ${more.message.lines().first()}"; break }
                         if (more !is ApiResult.Ok || more.data.isEmpty()) break
                         items.addAll(more.data)
                     }
