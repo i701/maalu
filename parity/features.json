@@ -1862,7 +1862,7 @@
       },
       "android": {
         "status": "done",
-        "note": "An experiment: Home is a deck of full-stage parts (Available, Kept, Where it went, Budget, Goals, Six months, Spending by month, Needs and wants, Credit used, Coming up, Latest) in the arranged order, that fade into one another on a vertical swipe, each on its own gradient; a calm last page holds the cards with no part yet (Money flow). Holding a part or the dots beside them opens Arrange the dashboard. Available's day wheel picks a day of the period to show what was spent on it or is due on it. A part that sums up a fuller report opens it in a sheet (every limit and goal, twelve months of spending, the 50/30/20 split).",
+        "note": "An experiment: Home is a deck of full-stage parts (Available, Kept, Where it went, Budget, Goals, Six months, Spending by month, Needs and wants, Credit used, Coming up, Latest) in the arranged order, that fade into one another on a vertical swipe, each on its own gradient; a calm last page holds the cards with no part yet (Money flow). Holding a part or the dots beside them opens Arrange the dashboard. Available's day wheel picks a day of the period to show what was spent on it or is due on it. A part that sums up a fuller report opens it in a sheet (every category, limit and goal, the cash flow and spending month by month, the 50/30/20 split).",
         "evidence": [
           "apps/android/app/src/main/java/app/maalu/ui/screens/HomeDeck.kt",
           "apps/android/app/src/main/java/app/maalu/ui/screens/DashboardScreen.kt",

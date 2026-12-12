@@ -44,11 +44,10 @@ class HomeDeckLogicTest {
     @Test fun pickedDaysSayWhatTheyHold() {
         assertEquals("Nothing spent", spentWords(BigDecimal("0.0000"), "MVR"))
         assertEquals("Spent MVR 120.50", spentWords(BigDecimal("120.5000"), "MVR"))
-        assertEquals("Nothing due", dueWords(emptyList()))
+        assertEquals("Nothing due", dueWords(null, 0))
         val rent = Transaction("1", "expense", "3200", "MVR", "Housing", date = "2026-12-15", description = "Rent")
-        val pay = Transaction("2", "income", "9000", "MVR", "Salary", date = "2026-12-15")
-        assertEquals("Nothing due", dueWords(listOf(pay)))
-        assertEquals("Rent due, MVR 3,200.00", dueWords(listOf(rent, pay)))
-        assertEquals("Rent due, MVR 3,200.00, and 1 more", dueWords(listOf(rent, rent.copy(id = "3"))))
+        assertEquals("Rent due, MVR 3,200.00", dueWords(rent, 1))
+        // the count is every match, not only the page that came back
+        assertEquals("Rent due, MVR 3,200.00, and 50 more", dueWords(rent, 51))
     }
 }

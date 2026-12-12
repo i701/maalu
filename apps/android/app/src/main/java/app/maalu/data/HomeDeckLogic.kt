@@ -57,10 +57,9 @@ fun whenWas(date: LocalDate, today: LocalDate): String = when (ChronoUnit.DAYS.b
 fun spentWords(expense: BigDecimal, currency: String): String =
     if (expense.signum() == 0) "Nothing spent" else "Spent ${formatMoney(expense.toPlainString(), currency)}"
 
-/** What a day to come holds under the day wheel: the planned spending due on it. */
-fun dueWords(planned: List<Transaction>): String {
-    val out = planned.filter { it.type == "expense" }
-    val first = out.firstOrNull() ?: return "Nothing due"
+/** What a day to come holds under the day wheel: the [first] planned expense due on it, of [count] in all. */
+fun dueWords(first: Transaction?, count: Int): String {
+    first ?: return "Nothing due"
     val lead = "${first.title()} due, ${formatMoney(first.amount, first.currency)}"
-    return if (out.size == 1) lead else "$lead, and ${out.size - 1} more"
+    return if (count <= 1) lead else "$lead, and ${count - 1} more"
 }

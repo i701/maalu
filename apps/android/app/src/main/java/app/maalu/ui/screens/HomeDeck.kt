@@ -232,10 +232,10 @@ internal fun HomeDeck(
                 when (parts.getOrNull(page)) {
                     DeckPart.Available -> available?.let { AvailablePart(it, greeting, today, dayNote, onOpenPlan) { sheet = DeckPart.Available } }
                     DeckPart.Kept -> figures?.let { KeptPart(it.totals.income, it.totals.expense, currency) }
-                    DeckPart.Spent -> figures?.let { SpentPart(spendingRows(it.categories, top = 2), currency) }
+                    DeckPart.Spent -> figures?.let { SpentPart(spendingRows(it.categories, top = 2), currency) { sheet = DeckPart.Spent } }
                     DeckPart.Budget -> budget?.let { BudgetPart(it, today) { sheet = DeckPart.Budget } }
                     DeckPart.Goals -> GoalsPart(data.goals) { sheet = DeckPart.Goals }
-                    DeckPart.Months -> MonthsPart(data.monthly)
+                    DeckPart.Months -> MonthsPart(data.monthly) { sheet = DeckPart.Months }
                     DeckPart.Trend -> trend?.let { TrendPart(it, data.categoryMonths?.currency ?: currency) { sheet = DeckPart.Trend } }
                     // the 50/30/20 split needs income to measure against
                     DeckPart.Needs -> shares?.let { NeedsPart(it, onMore = figures?.takeIf { f -> incomeRule(f.categories) != null }?.let { { sheet = DeckPart.Needs } }) }
@@ -264,13 +264,15 @@ internal fun HomeDeck(
             }
         }
     }
-    // the fuller report behind a part: what a part leaves out (every limit and goal, twelve months, the 50/30/20 split) stays a tap away
+    // the fuller report behind a part: what a part leaves out (every category, limit and goal, twelve months, the 50/30/20 split) stays a tap away
     sheet?.let { which ->
         ModalBottomSheet(onDismissRequest = { sheet = null }) {
             // scrolls, for a long list of bills or limits
             Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
                 when (which) {
                     DeckPart.Available -> available?.let { Column(Modifier.padding(horizontal = 8.dp)) { Working(it) } }
+                    DeckPart.Spent -> figures?.let { SpendingCard(it.categories, it.totals.currency) }
+                    DeckPart.Months -> CashFlowCard(data.monthly, currency)
                     DeckPart.Budget, DeckPart.Goals -> BudgetGoalsCard(budget, data.goals)
                     DeckPart.Trend -> data.categoryMonths?.let { SpendingTrendCard(it, data.monthly) }
                     DeckPart.Needs -> figures?.let { NeedsWantsCard(kindShares(it.categories), it.totals.currency, incomeRule(it.categories)) }
@@ -345,11 +347,11 @@ private fun KeptPart(income: String, expense: String, currency: String) {
 }
 
 @Composable
-private fun SpentPart(rows: List<SpendingRow>, currency: String) {
+private fun SpentPart(rows: List<SpendingRow>, currency: String, onMore: () -> Unit) {
     val top = rows.first()
     val next = rows.getOrNull(1)?.takeIf { it.name != "Other" }
     val sentence = "[${top.name}] took the most, [${formatMoney(top.total.toPlainString(), currency)}]." + (next?.let { " ${it.name} came next." } ?: "")
-    PartFrame(sentence, "of the spending went to ${top.name.lowercase()}", "${Math.round(top.share * 100)}%") {
+    PartFrame(sentence, "of the spending went to ${top.name.lowercase()}", "${Math.round(top.share * 100)}%", below = { PartPill("Every category", onMore) }) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             rows.forEachIndexed { i, row ->
                 val first = i == 0
@@ -492,13 +494,13 @@ private fun CreditPart(cards: List<Pair<Account, CreditUsage>>) {
 }
 
 @Composable
-private fun MonthsPart(monthly: List<MonthlyPoint>) {
+private fun MonthsPart(monthly: List<MonthlyPoint>, onMore: () -> Unit) {
     val rows = netRows(monthly.takeLast(6))
     val good = rows.count { it.kept.signum() > 0 }
     val shortMonth = rows.lastOrNull { it.kept.signum() < 0 }
     val sentence = "You kept money in [$good of ${rows.size}] months." +
         (shortMonth?.let { " ${monthName(it.month)} ran short." } ?: "")
-    PartFrame(sentence, "months you kept money", "$good/${rows.size}") {
+    PartFrame(sentence, "months you kept money", "$good/${rows.size}", below = { PartPill("Cash flow", onMore) }) {
         val most = rows.maxOf { it.kept.abs() }.takeIf { it.signum() > 0 } ?: BigDecimal.ONE
         Row(Modifier.align(Alignment.End).width(208.dp).height(170.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
             rows.forEachIndexed { i, r ->
@@ -683,9 +685,11 @@ private fun DayWheel(today: LocalDate, start: LocalDate, end: LocalDate, onPick:
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     // three rows of padding above and below, so the first and last days can come to the middle
-    val middle by remember { derivedStateOf { (list.firstVisibleItemIndex + Math.round(list.firstVisibleItemScrollOffset / rowPx)).coerceIn(0, days.lastIndex) } }
-    LaunchedEffect(middle) { days.getOrNull(middle)?.let(onPick) }
-    LaunchedEffect(list) { snapshotFlow { middle }.drop(1).collect { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) } }
+    val middle by remember(days) { derivedStateOf { (list.firstVisibleItemIndex + Math.round(list.firstVisibleItemScrollOffset / rowPx)).coerceIn(0, days.lastIndex) } }
+    // keyed on the day, not its row: when a refresh moves the period's dates, the same row is another day
+    val atMiddle = days.getOrNull(middle)
+    LaunchedEffect(atMiddle) { atMiddle?.let(onPick) }
+    LaunchedEffect(list, days) { snapshotFlow { middle }.drop(1).collect { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) } }
     LazyColumn(
         Modifier.width(64.dp).height(row * 7).semantics {
             contentDescription = "Day"

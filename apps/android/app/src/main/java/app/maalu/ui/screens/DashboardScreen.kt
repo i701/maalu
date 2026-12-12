@@ -175,7 +175,9 @@ fun DashboardScreen(api: Api, month: String, range: Span? = null, greeting: Stri
     // what a day picked on Available's day wheel holds: what was spent on it, or what is due on it; null when it could not be had
     val dayNote: suspend (LocalDate) -> String? = { d ->
         val day = mapOf("date_from" to "$d", "date_to" to "$d")
-        if (d > LocalDate.now()) (api.get<List<Transaction>>("transactions", day + ("planned" to "true")) as? ApiResult.Ok)?.data?.let(::dueWords)
+        // only the planned spending, and only the first of it: the server counts the rest, however many there are
+        if (d > LocalDate.now()) (api.get<List<Transaction>>("transactions", day + mapOf("planned" to "true", "type" to "expense", "limit" to "1")) as? ApiResult.Ok)
+            ?.let { dueWords(it.data.firstOrNull(), it.total ?: it.data.size) }
         else (api.get<Totals>("transactions/summary", day) as? ApiResult.Ok)?.data?.let { spentWords(it.expense.toBigDecimalOrNull() ?: BigDecimal.ZERO, it.currency) }
     }
 
@@ -364,7 +366,7 @@ internal fun Working(a: AvailableToSpend) {
 /** What was kept, how spending moved, and the income split into kept and spent with the last six months' bars. */
 /** Ranked bars: the six biggest categories and the rest as Other. */
 @Composable
-private fun SpendingCard(categories: List<CategoryTotal>, currency: String) {
+internal fun SpendingCard(categories: List<CategoryTotal>, currency: String) {
     val rows = spendingRows(categories)
     Surface(modifier = Modifier.elevation(2, MaterialTheme.shapes.extraLarge), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

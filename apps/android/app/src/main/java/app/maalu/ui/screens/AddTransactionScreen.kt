@@ -222,9 +222,11 @@ fun AddTransactionScreen(
             // a new transaction starts in the default account (or the first one), with its currency's rate and usual way of
             // paying; an edit keeps what the transaction has
             val start = list.firstOrNull { it.id == me.data.defaultAccountId } ?: list.firstOrNull { !it.isLiability } ?: list.firstOrNull()
-            if (editing == null && initial == null && start != null) form = form.copy(accountId = start.id, rate = tidyRate(start.exchangeRate), method = suggestedMethod(start.group))
-            // a form started from somewhere (repaying a card) that has no source account yet takes an everyday one
-            if (editing == null && initial != null && initial.accountId == null) {
+            // a form seeded with only what it is (a type from the bar, a template with no accounts) starts as a blank one does
+            val bare = initial == null || (initial.accountId == null && initial.toAccountId == null)
+            if (editing == null && bare && start != null) form = form.copy(accountId = start.id, rate = tidyRate(start.exchangeRate), method = suggestedMethod(start.group))
+            // a form started from somewhere (repaying a card) that has no source account yet takes an everyday one, never the card it pays
+            if (editing == null && initial != null && initial.accountId == null && initial.toAccountId != null) {
                 list.firstOrNull { !it.isLiability && it.id != initial.toAccountId }?.let { form = form.copy(accountId = it.id, rate = tidyRate(it.exchangeRate), method = suggestedMethod(it.group)) }
             }
         } else {
@@ -316,6 +318,7 @@ fun AddTransactionScreen(
                     o, "Save", form, { errorField = null; form = it }, error, errorField, busy, Modifier.weight(1f),
                     extra = { PendingReceipts(pendingFiles, pendingLinks, busy, onProblem = { m -> scope.launch { snackbar.showSnackbar(m) } }, onAddLink = { addingLink = true }) },
                     onSave = { save(o, false) },
+                    onSaveAnother = if (editing == null) ({ save(o, true) }) else null,
                     floating = false,
                 )
             }

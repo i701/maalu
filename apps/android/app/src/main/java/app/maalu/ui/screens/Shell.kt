@@ -316,7 +316,8 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                     label = "screen",
                 ) { (r, tab) ->
                 val dest = destinationById(r)
-                    if (dest != null) androidx.compose.runtime.CompositionLocalProvider(LocalStagePage provides dest.id) { when (dest.id) {
+                    // keyed on what the bar has added, like the sections below, so a page from More shows a save at once
+                    if (dest != null) androidx.compose.runtime.key(added) { androidx.compose.runtime.CompositionLocalProvider(LocalStagePage provides dest.id) { when (dest.id) {
                         "categories" -> CategoriesScreen(api, on, onOpenTransactions = { txSeed = it.toJson(); selected = TRANSACTIONS; route = null })
                         "tags" -> TagsScreen(api)
                         "vendors" -> VendorsScreen(api)
@@ -333,7 +334,7 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                         "notifications" -> NotificationsScreen(api, onChanged = { bellTick++ }, onOpen = openTarget)
                         "docs" -> DocsScreen(slug = docSlug, onSlug = { docSlug = it }, onOpenApp = openTarget)
                         "plan" -> PlanScreen(api, onOpenAccount = { id, name -> openAccountId = id; openAccountName = name; selected = ACCOUNTS; route = null })
-                    } }
+                    } } }
                     else if (tab == null) androidx.compose.runtime.key(added) {
                         HorizontalPager(pager, Modifier.fillMaxSize(), key = { Sections[it] }, userScrollEnabled = task == null) { page ->
                             androidx.compose.runtime.CompositionLocalProvider(LocalStagePage provides Sections[page]) { when (Sections[page]) {
@@ -361,6 +362,8 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                     if (type != null) AddTransactionScreen(
                         api, onClose = { adding = null }, initial = app.maalu.data.AddForm(type = type),
                         onSaved = { adding = null; added++; scope.launch { snackbar.showSnackbar("Transaction added") } },
+                        // "Save and add another" keeps the form and refreshes what is under it
+                        onAdded = { added++ },
                         onStage = true,
                         onType = { addingType = it },
                         // the outgoing form, fading after Cancel or Save, is no longer the one being added
@@ -381,8 +384,11 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
         }
         // "+" leads with the page's own thing, or with a first account while there is none (a transaction needs one)
         val page: Any? = destination?.id ?: Sections.getOrNull(pager.currentPage)?.takeIf { selected in Sections }
-        val lead = if (hasAccounts == false) PageAdd("Your first account", "Transactions need one") { firstAccount = true }
-            else page?.let { adds.byPage[it] }
+        // with no account yet, a first one leads (transactions need it), but the page keeps its own Add, which may need none;
+        // on Accounts the page's own Add is that same account, so it is not offered twice
+        val own = page?.let { adds.byPage[it] }
+        val leads = if (hasAccounts == false) listOfNotNull(PageAdd("Your first account", "Transactions need one") { firstAccount = true }, own.takeIf { page != ACCOUNTS })
+            else listOfNotNull(own)
         StageBar(
             adding = adderOpen,
             onMore = { moreOpen = true },
@@ -393,7 +399,7 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
             modifier = Modifier.align(Alignment.BottomCenter),
             back = back,
             task = task,
-        ) { AddPanel(lead, onLead = { adderOpen = false; lead?.open?.invoke() }, onPick = { type -> adderOpen = false; addingType = type; adding = type }) }
+        ) { AddPanel(leads, onLead = { adderOpen = false; it.open() }, onPick = { type -> adderOpen = false; addingType = type; adding = type }) }
         }
         }
     if (pickingRange) RangeDialog(
@@ -423,14 +429,15 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
 }
 
 /**
- * What the bar grows up to show on Add: the page's own thing first and loudest when it has one ([lead]), then the three kinds of
+ * What the bar grows up to show on Add: the page's own things first ([leads]; the first of them loudest), then the three kinds of
  * transaction, the everyday expense leading them when nothing else does.
  */
 @Composable
-private fun AddPanel(lead: PageAdd?, onLead: () -> Unit, onPick: (String) -> Unit) {
+private fun AddPanel(leads: List<PageAdd>, onLead: (PageAdd) -> Unit, onPick: (String) -> Unit) {
+    val lead = leads.firstOrNull()
     Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Add", Modifier.padding(bottom = 4.dp), style = MaterialTheme.typography.headlineSmall)
-        if (lead != null) AddChoice(lead.label, lead.note, Modifier.fillMaxWidth().height(76.dp), loud = true, onClick = onLead)
+        leads.forEach { add -> AddChoice(add.label, add.note, Modifier.fillMaxWidth().height(76.dp), loud = add === lead) { onLead(add) } }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AddChoice("Expense", if (lead == null) "Most used" else null, Modifier.weight(if (lead == null) 1.4f else 1f), loud = lead == null) { onPick("expense") }
             AddChoice("Income", null, Modifier.weight(1f)) { onPick("income") }
