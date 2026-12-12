@@ -6,6 +6,7 @@ import app.maalu.ui.components.SecondaryButton
 import app.maalu.ui.components.SaveButtonRoom
 import app.maalu.ui.components.FloatingSave
 import app.maalu.ui.components.StageTask
+import app.maalu.ui.components.BarAction
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.BorderStroke
@@ -302,7 +303,11 @@ fun AddTransactionScreen(
     if (onStage) androidx.compose.runtime.CompositionLocalProvider(LocalApi provides api) {
         LaunchedEffect(form.type) { onType?.invoke(form.type) }
         val o = options
-        StageTask(title, done = if (busy) "Saving…" else "Save", onDone = { if (!busy && o != null) save(o, false) }, onCancel = { if (!busy) onClose() }, active = active)
+        StageTask(
+            title, done = if (busy) "Saving…" else "Save", onDone = { if (!busy && o != null) save(o, false) }, onCancel = { if (!busy) onClose() }, active = active,
+            // saving and starting the next one sits on the bar beside Save, not at the foot of the form
+            more = if (editing == null && onAdded != null) BarAction("Add another", "Save and add another") { if (!busy && o != null) save(o, true) } else null,
+        )
         // an empty handler still takes every touch, so the page under the form gets none while it loads
         Column(Modifier.fillMaxSize().pointerInput(Unit) {}) {
             if (editing == null && o != null) Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -318,7 +323,6 @@ fun AddTransactionScreen(
                     o, "Save", form, { errorField = null; form = it }, error, errorField, busy, Modifier.weight(1f),
                     extra = { PendingReceipts(pendingFiles, pendingLinks, busy, onProblem = { m -> scope.launch { snackbar.showSnackbar(m) } }, onAddLink = { addingLink = true }) },
                     onSave = { save(o, false) },
-                    onSaveAnother = if (editing == null) ({ save(o, true) }) else null,
                     floating = false,
                 )
             }

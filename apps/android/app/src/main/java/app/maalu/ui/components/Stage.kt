@@ -25,6 +25,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.Button
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -151,8 +153,14 @@ fun StageAdd(label: String, open: () -> Unit) {
     }
 }
 
-/** A task a page is in the middle of, holding the bar: its [title] on the dial, Cancel on the left, [done] on the right. */
-class BarTask(val title: String, val done: String, val onDone: () -> Unit, val onCancel: () -> Unit)
+/**
+ * A task a page is in the middle of, holding the bar: its [title] on the dial, Cancel on the left, [done] on the right, and [more]
+ * (a second way to finish, such as saving and adding another) just left of it.
+ */
+class BarTask(val title: String, val done: String, val onDone: () -> Unit, val onCancel: () -> Unit, val more: BarAction? = null)
+
+/** A second action on a task's bar: its [label], what a screen reader says for it ([spoken]), and what it does. */
+class BarAction(val label: String, val spoken: String, val onClick: () -> Unit)
 
 /** Where a page on the stage puts the [BarTask] it is in the middle of, for the bar to show. */
 class StageTasks {
@@ -168,15 +176,16 @@ val LocalStageTasks = staticCompositionLocalOf<StageTasks?> { null }
  * longer save what was cancelled.
  */
 @Composable
-fun StageTask(title: String, done: String = "Done", onDone: () -> Unit, onCancel: () -> Unit, active: Boolean = true) {
+fun StageTask(title: String, done: String = "Done", onDone: () -> Unit, onCancel: () -> Unit, active: Boolean = true, more: BarAction? = null) {
     val tasks = LocalStageTasks.current ?: return
     val finish by rememberUpdatedState(onDone)
     val cancel by rememberUpdatedState(onCancel)
     val live by rememberUpdatedState(active)
-    DisposableEffect(tasks, title, done, active) {
+    val moreClick by rememberUpdatedState(more?.onClick)
+    DisposableEffect(tasks, title, done, active, more?.label) {
         if (!active) return@DisposableEffect onDispose {}
         // checked again on the tap, for a tap that lands between closing and the bar catching up
-        val mine = BarTask(title, done, { if (live) finish() }, { if (live) cancel() })
+        val mine = BarTask(title, done, { if (live) finish() }, { if (live) cancel() }, more?.let { m -> BarAction(m.label, m.spoken) { if (live) moreClick?.invoke() } })
         tasks.current = mine
         onDispose { if (tasks.current === mine) tasks.current = null }
     }
@@ -444,17 +453,28 @@ fun StageBar(
                         Icon(painterResource(R.drawable.maalu_mark), "Home", Modifier.size(40.dp))
                     }
                 }
-                AnimatedContent(task?.done, transitionSpec = { fadeIn(motion.fastEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()) }, label = "right button") { done ->
-                    if (done == null) IconButton(onClick = onAdd, enabled = !adding, modifier = Modifier.size(56.dp)) {
+                AnimatedContent(task?.let { it.done to it.more?.label }, transitionSpec = { fadeIn(motion.fastEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()) }, label = "right buttons") { labels ->
+                    if (labels == null) IconButton(onClick = onAdd, enabled = !adding, modifier = Modifier.size(56.dp)) {
                         Icon(Icons.Rounded.Add, "Add", Modifier.size(30.dp))
                     }
-                    else Button(
-                        onClick = { task?.onDone?.invoke() },
-                        shapes = ButtonDefaults.shapes(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = OnLime),
-                        contentPadding = PaddingValues(horizontal = 32.dp),
-                        modifier = Modifier.height(52.dp),
-                    ) { Text(done, style = MaterialTheme.typography.titleMedium) }
+                    else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        // the second way to finish sits beside Done, quieter than it
+                        val more = task?.more
+                        if (labels.second != null && more != null) OutlinedButton(
+                            onClick = { more.onClick() },
+                            shapes = ButtonDefaults.shapes(),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            contentPadding = PaddingValues(horizontal = 18.dp),
+                            modifier = Modifier.height(52.dp).semantics { contentDescription = more.spoken },
+                        ) { Text(labels.second.orEmpty(), style = MaterialTheme.typography.titleSmall, maxLines = 1) }
+                        Button(
+                            onClick = { task?.onDone?.invoke() },
+                            shapes = ButtonDefaults.shapes(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = OnLime),
+                            contentPadding = PaddingValues(horizontal = 32.dp),
+                            modifier = Modifier.height(52.dp),
+                        ) { Text(labels.first, style = MaterialTheme.typography.titleMedium) }
+                    }
                 }
             }
         }
