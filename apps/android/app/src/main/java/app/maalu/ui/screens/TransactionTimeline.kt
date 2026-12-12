@@ -54,6 +54,7 @@ import app.maalu.data.hourLabel
 import app.maalu.data.hourOf
 import app.maalu.data.timelineHours
 import app.maalu.data.timelineSentence
+import app.maalu.ui.components.MoneyText
 import java.math.BigDecimal
 import java.time.LocalDate
 
@@ -107,7 +108,7 @@ internal fun LazyListScope.timelineItems(
                     item(key = t.id) {
                         TimelineRow(
                             joinsAbove = !(i == 0 && firstLine), joinsBelow = !(i == hour.items.lastIndex && lastLine), bowTo = typeInk(t.type),
-                            rail = { clockLabel(t.time)?.let { TimeBadge(it, isNow) } },
+                            rail = { clockLabel(t.time)?.let { TimeBadge(it) } },
                         ) { TimelineCard(t, picked, onTap, onHold) }
                     }
                 }
@@ -193,11 +194,11 @@ private fun HourLabel(label: String, isNow: Boolean) {
 
 /** A transaction's time, in a small box beside its dot, on one line: the clock and its half of the day. The one place the time is shown. */
 @Composable
-private fun TimeBadge(clock: Pair<String, String>, isNow: Boolean) {
+private fun TimeBadge(clock: Pair<String, String>) {
     val shape = RoundedCornerShape(8.dp)
     Row(
         Modifier.clip(shape).background(glass())
-            .border(1.dp, if (isNow) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f), shape)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f), shape)
             .padding(horizontal = 5.dp, vertical = 4.dp),
     ) {
         // on one baseline, so the smaller half of the day sits level with the clock's foot
@@ -243,7 +244,10 @@ private fun RowScope.TimelineCard(t: Transaction, picked: Set<String>, onTap: (T
         if (picked.isNotEmpty()) {
             if (isPicked) PickedBadge() else Icon(Icons.Outlined.RadioButtonUnchecked, "Not selected", Modifier.padding(4.dp), tint = MaterialTheme.colorScheme.outline)
         }
-        QuietRow(t)
+        QuietRow(t, amount = {
+            // the currency under the figure, small and faint, so the name beside it has the room
+            MoneyText(t.amount, t.currency, prefix = signPrefix(t), style = MaterialTheme.typography.bodyMedium, color = amountColor(t), currencyBelow = true)
+        })
     }
 }
 
