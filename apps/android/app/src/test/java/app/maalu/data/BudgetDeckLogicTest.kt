@@ -27,8 +27,8 @@ class BudgetDeckLogicTest {
     }
 
     @Test fun aLimitSaysWhereItStands() {
-        assertEquals("Monthly limit · a need · Groceries", limitLine(groceries))
-        assertEquals("Monthly limit · a want · 3 categories", limitLine(line("Fun", "275", "900", "625", 30, "ok", kind = "want", cats = listOf("a", "b", "c"))))
+        assertEquals("a need · Groceries", limitLine(groceries))
+        assertEquals("a want · 3 categories", limitLine(line("Fun", "275", "900", "625", 30, "ok", kind = "want", cats = listOf("a", "b", "c"))))
         assertEquals("[Groceries] is over its limit by [MVR 2,003.34], with [16 days] to go.", limitSentence("Groceries", "-2003.34", "over", "MVR", 16, null))
         assertEquals(
             "[Getting around] is close to its limit, with [MVR 145.00] left. That's about [MVR 9.06] a day.",
@@ -50,22 +50,22 @@ class BudgetDeckLogicTest {
             id = "h", name = "Holiday", currency = "MVR", saved = "4000", targetAmount = "12000", percent = 33, remaining = "8000",
             account = IdName("b", "BML Savings"), targetDate = "2027-05-26", monthsLeft = 6, neededPerMonth = "1333.33",
         )
-        assertEquals("Savings goal · follows BML Savings", goalLine(holiday))
-        assertEquals("Savings goal · by 25 Jul 2027", goalLine(holiday.copy(account = null, targetDate = "2027-07-25")))
+        assertEquals("follows BML Savings", goalLine(holiday))
+        assertEquals("by 25 Jul 2027", goalLine(holiday.copy(account = null, targetDate = "2027-07-25")))
         assertEquals("Your [Holiday] needs [MVR 1,333.33] a month to be full by [26 May].", goalSentence(holiday))
         assertEquals("Your [Holiday] is [33%] of the way, with [MVR 8,000.00] to go.", goalSentence(holiday.copy(targetDate = null)))
         assertEquals("You've reached your [Holiday] goal.", goalSentence(holiday.copy(reached = true)))
         assertEquals(listOf("Dec", "Jan", "Feb", "Mar", "Apr", "May"), goalMonths(holiday, today))
-        assertEquals("Holiday · by 26 May", goalCaption(holiday))
-        assertEquals("Holiday · MVR 8,000.00 to go", goalCaption(holiday.copy(targetDate = null)))
+        assertEquals("by 26 May", goalCaption(holiday))
+        assertEquals("MVR 8,000.00 to go", goalCaption(holiday.copy(targetDate = null)))
         val fund = holiday.copy(id = "e", name = "Emergency fund", saved = "8500", targetAmount = "30000", targetDate = null, neededPerMonth = null, account = null)
         assertEquals("Your goals hold [MVR 12,500.00] of [MVR 42,000.00]. [Holiday] needs [MVR 1,333.33] a month to be full by [26 May].", goalsSentence(listOf(fund, holiday)))
         assertEquals("Your [Holiday] needs [MVR 1,333.33] a month to be full by [26 May].", goalsSentence(listOf(holiday)))
     }
 
     @Test fun aTileSaysHowMuchIsSolid() {
-        assertEquals("Groceries · over by MVR 2,003.34", limitCaption("Groceries", "-2003.34", "MVR"))
-        assertEquals("Getting around · MVR 145.00 left", limitCaption("Getting around", "145", "MVR"))
+        assertEquals("over by MVR 2,003.34", limitCaption("-2003.34", "MVR"))
+        assertEquals("MVR 145.00 left", limitCaption("145", "MVR"))
         // past the limit the solid part ends where the limit does, along what was spent
         assertEquals(TileShare(0.444f, over = true), limitTileShare(BigDecimal("3603.34"), BigDecimal("1600")).let { it.copy(solid = Math.round(it.solid * 1000) / 1000f) })
         assertEquals(TileShare(0.71f, over = false), limitTileShare(BigDecimal("355"), BigDecimal("500")))

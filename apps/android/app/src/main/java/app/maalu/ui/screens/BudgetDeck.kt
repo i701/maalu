@@ -2,6 +2,7 @@
 
 package app.maalu.ui.screens
 
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.lerp
 import app.maalu.ui.components.underStageHeader
 import androidx.compose.foundation.layout.heightIn
@@ -21,7 +22,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.Dp
 import androidx.compose.animation.core.animateDpAsState
@@ -33,6 +33,7 @@ import app.maalu.data.goalsSentence
 import app.maalu.data.limitCaption
 import app.maalu.data.limitTileShare
 import app.maalu.ui.theme.OnLime
+import app.maalu.ui.theme.LimeMid
 import app.maalu.ui.theme.Sora
 import app.maalu.ui.theme.InstrumentSerif
 import androidx.compose.foundation.Canvas
@@ -242,11 +243,11 @@ private fun OverviewPart(b: Budget, today: LocalDate, onSettings: () -> Unit, on
     StackFrame("Budget", budgetSentence(b, today), above = { SettingsPill(budgetSettingsShort(b), onSettings) }) {
         b.lines.forEachIndexed { i, l ->
             val share = limitTileShare(dec(l.activity), l.allowed())
-            StackTile(i, "${l.percent}%", limitCaption(l.name, l.available, b.currency), tileLook(l.status), share) { onOpen(lineKey(l.id), l.name) }
+            StackTile(i, "${l.percent}%", l.name, limitCaption(l.available, b.currency), tileLook(l.status), share) { onOpen(lineKey(l.id), l.name) }
         }
         running.forEachIndexed { i, f ->
             val share = limitTileShare(dec(f.activity), dec(f.amount))
-            StackTile(b.lines.size + i, "${f.percent}%", limitCaption(f.name, f.available, b.currency), tileLook(f.status), share) { onFixed(f) }
+            StackTile(b.lines.size + i, "${f.percent}%", f.name, limitCaption(f.available, b.currency), tileLook(f.status), share) { onFixed(f) }
         }
     }
 }
@@ -256,7 +257,7 @@ private fun OverviewPart(b: Budget, today: LocalDate, onSettings: () -> Unit, on
 private fun GoalsPart(goals: List<Goal>, onOpen: (key: String, name: String) -> Unit) {
     StackFrame("Goals", goalsSentence(goals), above = null) {
         goals.forEachIndexed { i, g ->
-            StackTile(i, "${g.percent}%", goalCaption(g), tileLook("goal"), TileShare((g.percent / 100f).coerceIn(0f, 1f), over = false)) { onOpen(goalKey(g.id), g.name) }
+            StackTile(i, "${g.percent}%", g.name, goalCaption(g), tileLook("goal"), TileShare((g.percent / 100f).coerceIn(0f, 1f), over = false)) { onOpen(goalKey(g.id), g.name) }
         }
     }
 }
@@ -298,14 +299,21 @@ private class TileLook(val fill: Color, val half: Color, val ink: Color)
  * A tile's colours by status: coral over, amber close, the accent on track and for goals. The half tone is the colour at half strength
  * over white, so it stays light, and the ink reads on it, on the dark stage too.
  */
+@Composable
 private fun tileLook(status: String): TileLook {
     val coral = GlowFamily.Coral; val amber = GlowFamily.Amber; val lime = GlowFamily.Lime
+    // pure lime vanishes into the lime light of the light stage: there a tile takes lime's in-between step, still under dark ink
+    val green = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) lime.main else LimeMid
     return when (status) {
         "over" -> TileLook(coral.main, lerp(coral.main, Color.White, 0.5f), coral.night)
         "warning" -> TileLook(amber.main, lerp(amber.main, Color.White, 0.5f), amber.night)
-        else -> TileLook(lime.main, lerp(lime.main, Color.White, 0.5f), OnLime)
+        else -> TileLook(green, lerp(green, Color.White, 0.5f), OnLime)
     }
 }
+
+/** An overrun on a limit's bar, as [overrun] draws one: a faint coral wash and fainter deeper-coral stripes. */
+private val OverWash = GlowFamily.Coral.main.copy(alpha = 0.14f)
+private val OverHatch = GlowFamily.Coral.deep.copy(alpha = 0.32f)
 
 /** The stripes on what was spent past a limit: the palette's coral ink, clear on the coral fill. */
 private val OverStripe = GlowFamily.Coral.dim.copy(alpha = 0.6f)
@@ -318,7 +326,7 @@ private val TileFigure = TextStyle(fontFamily = InstrumentSerif, fontWeight = Fo
  * The big figure is the percent, the caption the name and what is left or over. A tap opens it.
  */
 @Composable
-private fun StackTile(index: Int, figure: String, caption: String, look: TileLook, share: TileShare, onClick: () -> Unit) {
+private fun StackTile(index: Int, figure: String, name: String, caption: String, look: TileLook, share: TileShare, onClick: () -> Unit) {
     val shape = RoundedCornerShape(30.dp)
     // the shadow that lifts each tile off the one under it: deep on the dark stage, light on the white one
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
@@ -338,11 +346,12 @@ private fun StackTile(index: Int, figure: String, caption: String, look: TileLoo
             Row(Modifier.fillMaxSize().padding(start = 22.dp, end = 18.dp, top = 4.dp, bottom = 22.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(figure, style = TileFigure, maxLines = 1)
-                    // one line, a little smaller when the name and figure are long
-                    Text(
-                        caption.uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.08.em), maxLines = 1,
-                        autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = MaterialTheme.typography.labelSmall.fontSize),
-                    )
+                    // one line: what is left or over is laid out first and always shown whole, and a long name gives way to it in "…"
+                    val style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.08.em)
+                    Row {
+                        Text(name.uppercase(), Modifier.weight(1f, fill = false), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(" · ${caption.uppercase()}", style = style, maxLines = 1, softWrap = false)
+                    }
                 }
                 // frosted: a light veil and a faint light edge, on the tile's own colour since the stripes have faded out under it
                 Box(
@@ -384,23 +393,18 @@ private fun SettingsPill(text: String, onClick: () -> Unit) {
 
 /** The line above a limit or goal: a round mark with its initial, and what it is. */
 @Composable
-private fun ItemLine(name: String, line: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
-            Text(name.firstOrNull()?.uppercase() ?: "?", style = MaterialTheme.typography.labelLargeEmphasized, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
+private fun ItemLine(line: String) {
+    if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 /** One monthly limit: what it counts, where it stands, spent against it with an even pace marked, a few facts, Open, and what is left. */
 @Composable
 private fun LimitPart(l: BudgetLine, currency: String, days: Long?, perDayLeft: BigDecimal?, pace: Pace?, onOpen: () -> Unit) {
     PartFrame(
-        null,
+        "Monthly limit",
         limitSentence(l.name, l.available, l.status, currency, days, perDayLeft),
         "left this period, $currency", heroExact(dec(l.available)),
-        above = { ItemLine(l.name, limitLine(l)) },
+        above = { ItemLine(limitLine(l)) },
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             LimitBar(dec(l.activity), l.allowed(), barFill(l.status), currency, pace)
@@ -415,10 +419,10 @@ private fun LimitPart(l: BudgetLine, currency: String, days: Long?, perDayLeft: 
 private fun FixedPart(f: FixedLine, currency: String, onOpen: () -> Unit) {
     val days = f.daysLeft?.toLong()?.takeIf { f.state == "active" }
     PartFrame(
-        null,
+        "Limit for set dates",
         limitSentence(f.name, f.available, f.status, currency, days, null),
         "left of it, $currency", heroExact(dec(f.available)),
-        above = { ItemLine(f.name, fixedLine(f)) },
+        above = { ItemLine(fixedLine(f)) },
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             LimitBar(dec(f.activity), dec(f.amount), barFill(f.status), currency, null)
@@ -431,7 +435,7 @@ private fun FixedPart(f: FixedLine, currency: String, onOpen: () -> Unit) {
 /** A savings goal: what it follows, what it needs, how far along it is, a few facts, Open, and what is saved. */
 @Composable
 private fun GoalPart(g: Goal, onOpen: () -> Unit) {
-    PartFrame(null, goalSentence(g), "saved, ${g.currency}", heroExact(dec(g.saved)), above = { ItemLine(g.name, goalLine(g)) }) {
+    PartFrame("Goal", goalSentence(g), "saved, ${g.currency}", heroExact(dec(g.saved)), above = { ItemLine(goalLine(g)) }) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             GoalBar(g.percent)
             FactsRow(goalFacts(g))
@@ -453,24 +457,28 @@ private fun LimitBar(spent: BigDecimal, limit: BigDecimal, fill: Color, currency
     val within = of(s.min(lim))
     val over = of((s - lim).max(BigDecimal.ZERO))
     val paceAmount = pace?.let { lim.multiply(it.share).setScale(2, RoundingMode.HALF_EVEN) }
-    val error = MaterialTheme.colorScheme.error
     val mark = MaterialTheme.colorScheme.onSurface
-    val gap = MaterialTheme.colorScheme.surface
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row {
             Text("Spent ${formatMoney(s.toPlainString(), currency)}", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             Text("of ${formatMoney(lim.toPlainString(), currency)}", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Box(
-            Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(14.dp)).hatch(hatchInk())
+            // hatched where the spending has not reached; over the limit the bar fills the track, so its overrun is not hatched twice
+            Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(14.dp)).then(if (s > lim) Modifier else Modifier.hatch(hatchInk()))
                 .semantics { contentDescription = "${formatMoney(s.toPlainString(), currency)} spent of ${formatMoney(lim.toPlainString(), currency)}" },
         ) {
             Canvas(Modifier.fillMaxSize()) {
                 drawRect(fill, size = size.copy(width = size.width * within))
-                if (over > 0f) {
-                    drawRect(error, topLeft = Offset(size.width * within, 0f), size = size.copy(width = size.width * over))
-                    // where the limit ends, in the coral run
-                    drawLine(gap, Offset(size.width * within, 0f), Offset(size.width * within, size.height), strokeWidth = 2.dp.toPx())
+                // past the limit, the faint coral wash striped in deeper coral that every overrun takes, not a slab of red
+                if (over > 0f) clipRect(left = size.width * within) {
+                    drawRect(OverWash, topLeft = Offset(size.width * within, 0f), size = size.copy(width = size.width * over))
+                    val step = 7.dp.toPx()
+                    var x = size.width * within - size.height
+                    while (x < size.width) {
+                        drawLine(OverHatch, Offset(x, size.height), Offset(x + size.height, 0f), strokeWidth = 2.dp.toPx())
+                        x += step
+                    }
                 }
                 paceAmount?.let { p ->
                     val x = size.width * of(p)
@@ -539,7 +547,8 @@ internal fun LimitPage(
     LazyColumn(Modifier.fillMaxSize().underStageHeader(list.canScrollBackward), state = list, contentPadding = PaddingValues(start = 26.dp, end = 22.dp, top = LocalStageTop.current + 6.dp, bottom = 40.dp)) {
         item("head") {
             Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                ItemLine(l.name, limitLine(l))
+                PartTitle("Monthly limit")
+                ItemLine(limitLine(l))
                 PartHero("left this period, ${b.currency}", heroExact(dec(l.available)))
                 Box(Modifier.fillMaxWidth(0.94f)) { Sentence(limitSentence(l.name, l.available, l.status, b.currency, days, perDayLeft)) }
                 LimitBar(dec(l.activity), l.allowed(), barFill(l.status), b.currency, paceOf(b, today))
@@ -624,7 +633,8 @@ internal fun GoalPage(g: Goal, onMoney: () -> Unit, onEdit: () -> Unit, onDelete
     LazyColumn(Modifier.fillMaxSize().underStageHeader(list.canScrollBackward), state = list, contentPadding = PaddingValues(start = 26.dp, end = 22.dp, top = LocalStageTop.current + 6.dp, bottom = 40.dp)) {
         item("head") {
             Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                ItemLine(g.name, goalLine(g))
+                PartTitle("Goal")
+                ItemLine(goalLine(g))
                 PartHero("saved, ${g.currency}", heroExact(dec(g.saved)))
                 Box(Modifier.fillMaxWidth(0.94f)) { Sentence(goalSentence(g)) }
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -47,13 +47,13 @@ private fun counts(categories: List<IdName>): String? = when (categories.size) {
     else -> "${categories.size} categories"
 }
 
-/** The line above a limit: "Monthly limit · a need · Groceries". */
+/** The line above a limit, under its title: "a need · Groceries". */
 fun limitLine(l: BudgetLine): String = listOfNotNull(
-    "Monthly limit", when (l.kind) { "need" -> "a need"; "want" -> "a want"; else -> null }, counts(l.categories),
+    when (l.kind) { "need" -> "a need"; "want" -> "a want"; else -> null }, counts(l.categories),
 ).joinToString(" · ")
 
-/** The line above a limit for set dates: "For set dates · 1 Nov – 30 Nov". */
-fun fixedLine(f: FixedLine): String = listOfNotNull("For set dates", "${shortDate(f.startDate)} – ${shortDate(f.endDate)}", counts(f.categories)).joinToString(" · ")
+/** The line above a limit for set dates, under its title: "1 Nov – 30 Nov · 2 categories". */
+fun fixedLine(f: FixedLine): String = listOfNotNull("${shortDate(f.startDate)} – ${shortDate(f.endDate)}", counts(f.categories)).joinToString(" · ")
 
 /**
  * A limit's sentence: how far over it is, or whether it's close or on track with what is left; in the current period, what that comes
@@ -84,7 +84,6 @@ fun limitFacts(available: String, percent: Int, status: String, movedIn: String,
 
 /** The line above a goal: the account it follows, or the date it is for. */
 fun goalLine(g: Goal): String = listOfNotNull(
-    "Savings goal",
     g.account?.let { "follows ${it.name}" } ?: g.targetDate?.let { "by ${shortDate(it)} ${LocalDate.parse(it).year}" },
 ).joinToString(" · ")
 
@@ -108,17 +107,17 @@ fun goalFacts(g: Goal): List<Fact> = listOfNotNull(
 fun goalMonths(g: Goal, today: LocalDate): List<String> =
     (0 until (g.monthsLeft ?: 0).coerceAtMost(12)).map { today.plusMonths(it.toLong()).month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH) }
 
-/** A limit's tile caption: "Groceries · over by MVR 2,003.34" or "Getting around · MVR 145.00 left". */
-fun limitCaption(name: String, available: String, currency: String): String {
+/** What a limit's tile says after its name: "over by MVR 2,003.34" or "MVR 145.00 left". */
+fun limitCaption(available: String, currency: String): String {
     val left = dec(available)
-    return if (left.signum() < 0) "$name · over by ${formatMoney(left.abs().toPlainString(), currency)}" else "$name · ${formatMoney(left.toPlainString(), currency)} left"
+    return if (left.signum() < 0) "over by ${formatMoney(left.abs().toPlainString(), currency)}" else "${formatMoney(left.toPlainString(), currency)} left"
 }
 
-/** A goal's tile caption: reached, the date it is for, or what is still to go. */
+/** What a goal's tile says after its name: reached, the date it is for, or what is still to go. */
 fun goalCaption(g: Goal): String = when {
-    g.reached -> "${g.name} · reached"
-    g.targetDate != null -> "${g.name} · by ${shortDate(g.targetDate)}"
-    else -> "${g.name} · ${formatMoney(g.remaining, g.currency)} to go"
+    g.reached -> "reached"
+    g.targetDate != null -> "by ${shortDate(g.targetDate)}"
+    else -> "${formatMoney(g.remaining, g.currency)} to go"
 }
 
 /**

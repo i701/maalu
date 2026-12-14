@@ -20,6 +20,11 @@ val Lime = Color(0xFFEDFE56)
 val Olive = Color(0xFF5A6400)
 /** Ink on lime. */
 val OnLime = Color(0xFF151A08)
+/**
+ * Lime's in-between step, halfway from [Lime] to the ramp's deep #9DAA12 (added 2026-12-14): a lime that still reads as lime but
+ * stands off the lime light of the light stage, where pure lime vanished and the deep shade went muddy. Under [OnLime] ink (10:1).
+ */
+val LimeMid = Color(0xFFC5D434)
 
 val LightColors: ColorScheme = lightColorScheme(
     primary = Olive,
