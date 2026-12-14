@@ -351,14 +351,15 @@ internal fun spentWords(rows: List<SpendingRow>, currency: String): String {
 internal fun SpendingBars(rows: List<SpendingRow>) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         rows.forEachIndexed { i, row ->
-            val first = i == 0
+            // the first row is the filled lead one, unless it is the hatched Everything else
+            val lead = i == 0 && row.name != "Other"
             Row(
                 Modifier.fillMaxWidth().height((56 - 6 * i).dp).clip(RoundedCornerShape(20.dp))
-                    .then(if (row.name == "Other") Modifier.hatch(hatchInk()) else Modifier.background(if (first) leadInk() else restInk()))
+                    .then(if (row.name == "Other") Modifier.hatch(hatchInk()) else Modifier.background(if (lead) leadInk() else restInk()))
                     .padding(horizontal = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val ink = if (first) onLeadInk() else MaterialTheme.colorScheme.onSurface
+                val ink = if (lead) onLeadInk() else MaterialTheme.colorScheme.onSurface
                 Text(if (row.name == "Other") "Everything else" else row.name, Modifier.weight(1f), color = ink, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                 Text("${Math.round(row.share * 100)}%", color = ink, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             }
@@ -388,7 +389,8 @@ internal fun GoalsPart(goals: List<Goal>, onMore: (() -> Unit)?) {
         (lead.remaining.toBigDecimalOrNull()?.takeIf { it.signum() > 0 }?.let { " [${formatMoney(it.toPlainString(), lead.currency)}] to go." } ?: "")
     PartFrame("Goals", sentence, if (lead == null) "of your goals reached" else "saved toward ${lead.name}", "${lead?.percent ?: 100}%", below = onMore?.let { { PartPill("Every goal", it) } }) {
         BarsThatFit(goals.sortedWith(compareBy<Goal> { it.reached }.thenByDescending { it.percent })) { g ->
-            PartBar(g.name, if (g.reached) "Reached" else "${g.percent}%", g.percent, leadInk())
+            // a goal saved past its target is full, not over: only a limit runs over
+            PartBar(g.name, if (g.reached) "Reached" else "${g.percent}%", g.percent.coerceAtMost(100), leadInk())
         }
     }
 }

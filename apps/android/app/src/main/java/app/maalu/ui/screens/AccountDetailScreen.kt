@@ -297,7 +297,7 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
                 }
                 goals.forEach { g ->
                     item("goal-${g.id}") {
-                        PageSection(accountGoalSentence(g)) { PartBar(g.name, if (g.reached) "Reached" else "${g.percent}%", g.percent, leadInk()) }
+                        PageSection(accountGoalSentence(g)) { PartBar(g.name, if (g.reached) "Reached" else "${g.percent}%", g.percent.coerceAtMost(100), leadInk()) }
                     }
                 }
                 st?.let { s ->
