@@ -56,4 +56,32 @@ class HomeDeckLogicTest {
         // the count is every match, not only the page that came back
         assertEquals("Rent due, MVR 3,200.00, and 50 more", dueWords(rent, 51))
     }
+
+    @Test fun aSentenceMarksMoneyNamesAndCounts() {
+        val runs = sentenceRuns("Over the last [3 months] you spent [MVR 43.86K]. [Renovation] took the most, [MVR 9.1K].")
+        assertEquals(
+            listOf(
+                SentenceRun("Over the last "), SentenceRun("3 months", MarkKind.Count), SentenceRun(" you spent "),
+                SentenceRun("MVR 43.86K", MarkKind.Money, lead = true), SentenceRun(". "), SentenceRun("Renovation", MarkKind.Name),
+                SentenceRun(" took the most, "), SentenceRun("MVR 9.1K", MarkKind.Money), SentenceRun("."),
+            ),
+            runs,
+        )
+        assertEquals(MarkKind.Money, markKind("-MVR 10.15K"))
+        assertEquals(MarkKind.Count, markKind("1"))
+        // the first figure leads, a percentage as much as money
+        assertEquals(listOf(true, false, false), sentenceRuns("You're [63%] of the way to [New phone]. [MVR 5.5K] to go.").filter { it.kind != null }.map { it.lead })
+        assertEquals(listOf(SentenceRun("Nothing marked.")), sentenceRuns("Nothing marked."))
+    }
+
+    @Test fun aPartShowsTheRowsThatFit() {
+        // 400 of room, 80% used: 320 holds five 48-high rows 20 apart (5 * 48 + 4 * 20 = 320) and not six (388)
+        assertEquals(5, rowsThatFit(400f, 48f, 20f, count = 15))
+        assertEquals(4, rowsThatFit(380f, 48f, 20f, count = 15))
+        assertEquals(2, rowsThatFit(400f, 48f, 20f, count = 2))
+        assertEquals(1, rowsThatFit(40f, 48f, 20f, count = 15))
+        assertEquals(0, rowsThatFit(400f, 48f, 20f, count = 0))
+        // an unbounded room (a scrolling part) shows them all
+        assertEquals(9, rowsThatFit(Float.POSITIVE_INFINITY, 48f, 20f, count = 9))
+    }
 }

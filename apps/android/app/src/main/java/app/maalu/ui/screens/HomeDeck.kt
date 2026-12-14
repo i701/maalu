@@ -2,6 +2,12 @@
 
 package app.maalu.ui.screens
 
+import app.maalu.data.rowsThatFit
+import androidx.compose.ui.draw.clipToBounds
+import app.maalu.data.sentenceRuns
+import app.maalu.data.MarkKind
+import app.maalu.ui.theme.InstrumentSerif
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.foundation.layout.heightIn
 import app.maalu.ui.components.LocalStageTop
 import androidx.compose.animation.core.animateDpAsState
@@ -203,8 +209,8 @@ internal fun HomeDeck(
         DeckPart.Spent, DeckPart.Trend -> Glow(GlowFamily.Amber, GlowShape.Rising)
         DeckPart.Budget -> budget?.let { b ->
             when {
-                b.totals.percent >= 100 -> Glow(GlowFamily.Coral, GlowShape.Full)
-                b.attention > 0 || b.totals.percent >= b.warnPercent -> Glow(GlowFamily.Amber, GlowShape.Full)
+                // the colour says how it is going; the light stays low as on the other parts, or it washes over the bars
+                b.totals.percent >= 100 -> Glow(GlowFamily.Coral, GlowShape.Rising)
                 else -> Glow(GlowFamily.Amber, GlowShape.Rising)
             }
         }
@@ -272,6 +278,7 @@ private fun AvailablePart(
     else "${hi}You have [${formatMoney(amount.toPlainString(), a.currency)}] to spend until ${shortDate(a.periodEnd)}. " +
         "That's [${formatMoney(perDay(amount, today, end).toPlainString(), a.currency)}] a day."
     PartFrame(
+        title = "Available to spend",
         sentence = sentence,
         heroLabel = if (short) "short until ${shortDate(a.periodEnd)}, ${a.currency}" else "available to spend, ${a.currency}",
         hero = heroNumber(amount),
@@ -304,7 +311,7 @@ private fun KeptPart(income: String, expense: String, currency: String) {
     val sentence = if (k.signum() >= 0) {
         "You kept [${formatMoney(k.toPlainString(), currency)}] this period." + (share?.let { " That's [${Math.round(it * 100)}%] of what came in." } ?: "")
     } else "You spent [${formatMoney(k.abs().toPlainString(), currency)}] more than came in this period."
-    PartFrame(sentence, "kept this period, $currency", heroNumber(k)) { InOutSlabs(income, expense, currency) }
+    PartFrame("In and out", sentence, "kept this period, $currency", heroNumber(k)) { InOutSlabs(income, expense, currency) }
 }
 
 /** What came in against what went out, on one scale: a gap left over is what was kept, a run past it what was overspent. */
@@ -316,10 +323,10 @@ internal fun InOutSlabs(income: String, expense: String, currency: String) {
     fun of(v: BigDecimal) = v.divide(most, 4, RoundingMode.HALF_EVEN).toFloat()
     val within = inc.min(out)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Slab("Came in", formatMoney(inc.toPlainString(), currency), listOf(of(inc) to MaterialTheme.colorScheme.primary))
+        Slab("Came in", formatMoney(inc.toPlainString(), currency), listOf(of(inc) to Modifier.background(leadInk())))
         Slab(
             "Went out", formatMoney(out.toPlainString(), currency),
-            listOf(of(within) to MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f), of(out - within) to MaterialTheme.colorScheme.error),
+            listOf(of(within) to Modifier.background(secondInk(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f))), of(out - within) to overrun()),
         )
     }
 }
@@ -327,7 +334,7 @@ internal fun InOutSlabs(income: String, expense: String, currency: String) {
 @Composable
 internal fun SpentPart(rows: List<SpendingRow>, currency: String, onMore: () -> Unit) {
     val top = rows.first()
-    PartFrame(spentWords(rows, currency), "of the spending went to ${top.name.lowercase()}", "${Math.round(top.share * 100)}%", below = { PartPill("Every category", onMore) }) {
+    PartFrame("Where it went", spentWords(rows, currency), "of the spending went to ${top.name.lowercase()}", "${Math.round(top.share * 100)}%", below = { PartPill("Every category", onMore) }) {
         SpendingBars(rows)
     }
 }
@@ -347,11 +354,11 @@ internal fun SpendingBars(rows: List<SpendingRow>) {
             val first = i == 0
             Row(
                 Modifier.fillMaxWidth().height((56 - 6 * i).dp).clip(RoundedCornerShape(20.dp))
-                    .then(if (row.name == "Other") Modifier.hatch(hatchInk()) else Modifier.background(if (first) Lime else MaterialTheme.colorScheme.surfaceContainerHigh))
+                    .then(if (row.name == "Other") Modifier.hatch(hatchInk()) else Modifier.background(if (first) leadInk() else restInk()))
                     .padding(horizontal = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val ink = if (first) OnLime else MaterialTheme.colorScheme.onSurface
+                val ink = if (first) onLeadInk() else MaterialTheme.colorScheme.onSurface
                 Text(if (row.name == "Other") "Everything else" else row.name, Modifier.weight(1f), color = ink, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                 Text("${Math.round(row.share * 100)}%", color = ink, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             }
@@ -365,11 +372,9 @@ private fun BudgetPart(b: Budget, today: LocalDate, onMore: () -> Unit) {
     val left = b.period?.end?.let { daysLeft(today, LocalDate.parse(it)) }
     val sentence = "You've used [$p%] of the budget" + (left?.let { ", with [$it ${if (it == 1L) "day" else "days"}] to go" } ?: "") + "." +
         (if (b.attention > 0) " [${b.attention}] ${if (b.attention == 1) "limit needs" else "limits need"} a look." else "")
-    PartFrame(sentence, "of the budget used", "$p%", below = { PartPill("Every limit", onMore) }) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            b.lines.sortedByDescending { it.percent }.take(2).forEach { line ->
-                PartBar(line.name, "${line.percent}%", line.percent, toneFor(line.percent, warn = b.warnPercent))
-            }
+    PartFrame("Budget", sentence, "of the budget used", "$p%", below = { PartPill("Every limit", onMore) }) {
+        BarsThatFit(b.lines.sortedByDescending { it.percent }) { line ->
+            PartBar(line.name, "${line.percent}%", line.percent, toneFor(line.percent, warn = b.warnPercent))
         }
     }
 }
@@ -381,11 +386,9 @@ internal fun GoalsPart(goals: List<Goal>, onMore: (() -> Unit)?) {
     val sentence = if (lead == null) "You've reached [${if (goals.size == 1) "your goal" else "all ${goals.size} goals"}]."
     else "You're [${lead.percent}%] of the way to [${lead.name}]." +
         (lead.remaining.toBigDecimalOrNull()?.takeIf { it.signum() > 0 }?.let { " [${formatMoney(it.toPlainString(), lead.currency)}] to go." } ?: "")
-    PartFrame(sentence, if (lead == null) "of your goals reached" else "saved toward ${lead.name}", "${lead?.percent ?: 100}%", below = onMore?.let { { PartPill("Every goal", it) } }) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            goals.sortedWith(compareBy<Goal> { it.reached }.thenByDescending { it.percent }).take(3).forEach { g ->
-                PartBar(g.name, if (g.reached) "Reached" else "${g.percent}%", g.percent, MaterialTheme.colorScheme.primary)
-            }
+    PartFrame("Goals", sentence, if (lead == null) "of your goals reached" else "saved toward ${lead.name}", "${lead?.percent ?: 100}%", below = onMore?.let { { PartPill("Every goal", it) } }) {
+        BarsThatFit(goals.sortedWith(compareBy<Goal> { it.reached }.thenByDescending { it.percent })) { g ->
+            PartBar(g.name, if (g.reached) "Reached" else "${g.percent}%", g.percent, leadInk())
         }
     }
 }
@@ -397,10 +400,10 @@ private fun TrendPart(stack: SpendingStack, currency: String, onMore: () -> Unit
     val top = stack.names.first()
     val sentence = "Over the last [${months.size} months] you spent [${formatMoney(total.toPlainString(), currency)}]. " +
         "[$top] took the most, [${formatMoney(stack.total(top).toPlainString(), currency)}]."
-    PartFrame(sentence, "spent over ${months.size} months, $currency", heroNumber(total), below = { PartPill("Month by month", onMore) }) {
+    PartFrame("Spending by month", sentence, "spent over ${months.size} months, $currency", heroNumber(total), below = { PartPill("Month by month", onMore) }) {
         val most = months.maxOf { it.total }.takeIf { it.signum() > 0 } ?: BigDecimal.ONE
-        val lead = MaterialTheme.colorScheme.primary
-        val rest = MaterialTheme.colorScheme.surfaceContainerHigh
+        val lead = leadInk()
+        val rest = restInk()
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(
                 Modifier.fillMaxWidth().height(180.dp).semantics(mergeDescendants = true) {
@@ -446,8 +449,8 @@ private fun NeedsPart(shares: List<KindShare>, onMore: (() -> Unit)?) {
     val unsorted = pc(Kind.Unsorted)
     val sentence = "Needs took [${pc(Kind.Need)}%] of your spending, wants [${pc(Kind.Want)}%]." +
         (if (unsorted > 0) " [$unsorted%] isn't sorted yet." else "")
-    PartFrame(sentence, "of the spending was needs", "${pc(Kind.Need)}%", below = onMore?.let { { PartPill("Against 50/30/20", it) } }) {
-        val tones = mapOf(Kind.Need to MaterialTheme.colorScheme.primary, Kind.Want to MaterialTheme.colorScheme.tertiary)
+    PartFrame("Needs and wants", sentence, "of the spending was needs", "${pc(Kind.Need)}%", below = onMore?.let { { PartPill("Against 50/30/20", it) } }) {
+        val tones = mapOf(Kind.Need to leadInk(), Kind.Want to secondInk(MaterialTheme.colorScheme.tertiary))
         val shown = shares.filter { it.share > 0 }
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -475,7 +478,7 @@ private fun CreditPart(cards: List<Pair<Account, CreditUsage>>) {
     val (top, use) = cards.first()
     val sentence = "[${top.name}] is at [${use.percent}%] of its limit, " +
         "[${formatMoney(use.owed.toPlainString(), top.currency)}] of ${formatMoney(use.limit.toPlainString(), top.currency)}."
-    PartFrame(sentence, "of ${top.name}'s limit used", "${use.percent}%") {
+    PartFrame("Credit used", sentence, "of ${top.name}'s limit used", "${use.percent}%") {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             cards.take(3).forEach { (a, u) -> PartBar(a.name, "${u.percent}%", u.percent, toneFor(u.percent, warn = 50, over = 80)) }
         }
@@ -489,7 +492,7 @@ private fun MonthsPart(monthly: List<MonthlyPoint>, onMore: () -> Unit) {
     val shortMonth = rows.lastOrNull { it.kept.signum() < 0 }
     val sentence = "You kept money in [$good of ${rows.size}] months." +
         (shortMonth?.let { " ${monthName(it.month)} ran short." } ?: "")
-    PartFrame(sentence, "months you kept money", "$good/${rows.size}", below = { PartPill("Cash flow", onMore) }) {
+    PartFrame("Six months", sentence, "months you kept money", "$good/${rows.size}", below = { PartPill("Cash flow", onMore) }) {
         val most = rows.maxOf { it.kept.abs() }.takeIf { it.signum() > 0 } ?: BigDecimal.ONE
         Row(Modifier.align(Alignment.End).width(208.dp).height(170.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
             rows.forEachIndexed { i, r ->
@@ -499,8 +502,8 @@ private fun MonthsPart(monthly: List<MonthlyPoint>, onMore: () -> Unit) {
                         Modifier.fillMaxWidth().fillMaxHeight(frac * 0.86f).clip(RoundedCornerShape(10.dp)).then(
                             when {
                                 r.kept.signum() < 0 -> Modifier.hatch(hatchInk())
-                                i == rows.lastIndex -> Modifier.background(MaterialTheme.colorScheme.primary)
-                                else -> Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                i == rows.lastIndex -> Modifier.background(leadInk())
+                                else -> Modifier.background(restInk())
                             },
                         ),
                     )
@@ -519,7 +522,7 @@ private fun UpcomingPart(items: List<Transaction>, currency: String, today: Loca
     val overdue = out.count { LocalDate.parse(it.date) < today }
     val sentence = "[${formatMoney(sum.toPlainString(), currency)}] is planned to go out next." +
         (if (overdue > 0) " [$overdue] ${if (overdue == 1) "is" else "are"} overdue." else "")
-    PartFrame(sentence, "planned, $currency", heroNumber(sum)) {
+    PartFrame("Coming up", sentence, "planned, $currency", heroNumber(sum)) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             out.take(3).forEach { t ->
                 val late = LocalDate.parse(t.date) < today
@@ -533,7 +536,7 @@ private fun UpcomingPart(items: List<Transaction>, currency: String, today: Loca
 private fun LatestPart(items: List<Transaction>, today: LocalDate, onOpen: (Transaction) -> Unit, onSeeAll: () -> Unit) {
     val last = items.first()
     val sentence = "The latest was [${last.title()}], [${formatMoney(last.amount, last.currency)}] ${whenWas(LocalDate.parse(last.date), today)}."
-    PartFrame(sentence, below = { PartPill("See all", onSeeAll) }) {
+    PartFrame("Latest", sentence, below = { PartPill("See all", onSeeAll) }) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items.take(4).forEach { t ->
                 PartRow(t, whenWas(LocalDate.parse(t.date), today).removePrefix("on ").replaceFirstChar { it.uppercase() }, MaterialTheme.colorScheme.onSurfaceVariant, onOpen)
@@ -547,6 +550,8 @@ private fun LatestPart(items: List<Transaction>, today: LocalDate, onOpen: (Tran
 /** A part's layout: the sentence at the top (and anything [below] it), the visual in the middle, the big figure at the bottom. */
 @Composable
 internal fun PartFrame(
+    // what the part is, in a small label over it, so it can be told at a glance
+    title: String?,
     sentence: String, heroLabel: String? = null, hero: String? = null, below: (@Composable () -> Unit)? = null,
     // a line over the sentence, such as an account's bank and number
     above: (@Composable () -> Unit)? = null,
@@ -557,6 +562,7 @@ internal fun PartFrame(
     val top = LocalStageTop.current + 6.dp
     val head: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth(0.9f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            title?.let { PartTitle(it) }
             above?.invoke()
             Sentence(sentence)
             below?.invoke()
@@ -576,18 +582,27 @@ internal fun PartFrame(
     }
     else Column(Modifier.fillMaxSize().padding(start = 26.dp, end = 22.dp, top = top, bottom = 24.dp)) {
         head()
-        Spacer(Modifier.weight(1f))
-        visual()
-        Spacer(Modifier.weight(1f))
+        // the visual is centred in the room between the sentence and the figure, and given that room, so a list can fill it
+        Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center) { visual() }
         if (heroLabel != null && hero != null) PartHero(heroLabel, hero)
     }
+}
+
+/** What a part is, over its sentence: Instrument Serif's italic, quiet beside the sentence's Sora. */
+@Composable
+internal fun PartTitle(title: String) {
+    Text(
+        title, Modifier.semantics { heading() }, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = TextStyle(fontFamily = InstrumentSerif, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Normal, fontSize = 24.sp, lineHeight = 28.sp),
+    )
 }
 
 /** A part's big figure with what it is above it. */
 @Composable
 internal fun PartHero(label: String, figure: String) {
     Column {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // the figure's own ink, a little softer: the muted grey vanished where the light is brightest, right under the figure
+        Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f))
         // an exact figure ("-2,712.00", never a short "143.4K") keeps its cents at half size on the same line; a long one shrinks to fit
         val cents = Regex("""^-?[\d,]+(\.\d{2})$""").find(figure)?.groups?.get(1)?.value
         val text = if (cents == null) AnnotatedString(figure) else buildAnnotatedString {
@@ -601,60 +616,35 @@ internal fun PartHero(label: String, figure: String) {
     }
 }
 
-private val HeroStyle = TextStyle(fontFamily = Sora, fontWeight = FontWeight.Light, fontSize = 84.sp, lineHeight = 90.sp, letterSpacing = (-0.04).em, fontFeatureSettings = "tnum")
-private val SentenceStyle = TextStyle(fontFamily = Sora, fontWeight = FontWeight.Medium, fontSize = 20.sp, lineHeight = 30.sp)
+private val HeroStyle = TextStyle(fontFamily = InstrumentSerif, fontWeight = FontWeight.Normal, fontSize = 88.sp, lineHeight = 92.sp, letterSpacing = (-0.01).em)
+private val SentenceStyle = TextStyle(fontFamily = Sora, fontWeight = FontWeight.Medium, fontSize = 20.sp, lineHeight = 34.sp)
 
-/** A word or a chip of the sentence, with any punctuation that follows a chip kept on it. */
-private data class Token(val text: String, val chip: Boolean, val tail: String = "")
-
-/** Splits a sentence into words and `[chips]`. */
-private fun tokens(sentence: String): List<Token> {
-    val out = mutableListOf<Token>()
-    Regex("""\[([^\]]+)]|(\S+)""").findAll(sentence).forEach { m ->
-        val chip = m.groupValues[1]
-        val word = m.groupValues[2]
-        val last = out.lastOrNull()
-        when {
-            chip.isNotEmpty() -> out += Token(chip, chip = true)
-            last != null && last.chip && last.tail.isEmpty() && word.all { it in ".,;:!?" } -> out[out.lastIndex] = last.copy(tail = word)
-            else -> out += Token(word, chip = false)
-        }
-    }
-    return out
-}
-
-/** The part's sentence, its figures in chips, read as one sentence by screen readers. */
+/**
+ * The part's sentence, in Sora. What it marks with `[brackets]` follows one rule ([sentenceRuns]): money and percentages are
+ * figures, upright in Instrument Serif a size up; a name (an account, a category, a goal) is the serif's italic; a count or a span
+ * of time ("3 months") stays in Sora, only bolder. The lead figure, the one the big figure repeats, takes the accent.
+ */
 @Composable
 internal fun Sentence(text: String) {
-    FlowRow(
-        Modifier.semantics(mergeDescendants = true) {},
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        tokens(text).forEach { t ->
-            if (t.chip) Row(verticalAlignment = Alignment.CenterVertically) {
-                Chip(t.text)
-                if (t.tail.isNotEmpty()) Text(t.tail, style = SentenceStyle)
-            } else Text(t.text, style = SentenceStyle)
+    val accent = MaterialTheme.colorScheme.primary
+    val marked = buildAnnotatedString {
+        sentenceRuns(text).forEach { r ->
+            // a mark is one word: "MVR 169.94K" or "3 months" never breaks inside
+            val word = r.text.replace(' ', '\u00A0')
+            when (r.kind) {
+                null -> append(r.text)
+                MarkKind.Count -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(word) }
+                else -> withStyle(
+                    SpanStyle(
+                        fontFamily = InstrumentSerif, fontWeight = FontWeight.Normal, fontSize = 1.4.em,
+                        fontStyle = if (r.kind == MarkKind.Name) FontStyle.Italic else FontStyle.Normal,
+                        color = if (r.lead) accent else Color.Unspecified,
+                    ),
+                ) { append(word) }
+            }
         }
     }
-}
-
-@Composable
-private fun Chip(text: String) {
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = if (dark) Color.White.copy(alpha = 0.09f) else Color.White.copy(alpha = 0.62f),
-        border = BorderStroke(1.dp, if (dark) Color.White.copy(alpha = 0.16f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)),
-    ) {
-        Text(
-            text.uppercase(),
-            Modifier.padding(horizontal = 8.dp, vertical = 1.dp),
-            style = TextStyle(fontFamily = Sora, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 26.sp, letterSpacing = 0.04.em, fontFeatureSettings = "tnum"),
-        )
-    }
+    Text(marked, style = SentenceStyle)
 }
 
 @Composable
@@ -672,18 +662,36 @@ internal fun PartBar(name: String, figure: String, percent: Int, tone: Color) {
             Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(figure, color = tone, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
         }
-        Box(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)).hatch(hatchInk())) {
-            Box(Modifier.fillMaxWidth((percent / 100f).coerceIn(0.02f, 1f)).fillMaxHeight().clip(RoundedCornerShape(7.dp)).background(tone))
+        // the track is hatched where the bar has not reached; a bar over 100 fills it, so its overrun is not hatched twice
+        Box(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)).then(if (percent > 100) Modifier else Modifier.hatch(hatchInk()))) {
+            // past 100 the bar is solid up to the limit and striped for the overrun, as Budget's tiles are, not a slab of red
+            if (percent > 100) Row(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))) {
+                val within = 100f / percent
+                Box(Modifier.weight(within).fillMaxHeight().background(leadInk()))
+                Box(Modifier.weight(1f - within).fillMaxHeight().then(overrun()))
+            }
+            else Box(Modifier.fillMaxWidth((percent / 100f).coerceIn(0.02f, 1f)).fillMaxHeight().clip(RoundedCornerShape(7.dp)).background(tone))
         }
     }
 }
 
-/** Over the limit in error, past the warning in tertiary, otherwise primary. */
+/** The first of [items] as [PartBar]s, as many as fit the part's room ([rowsThatFit]); the sentence and its pill speak for the rest. */
+@Composable
+private fun <T> BarsThatFit(items: List<T>, bar: @Composable (T) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // a bar is its name's line, a 10dp gap and the 14dp bar; the name grows with the font size
+        val row = 24.dp * LocalDensity.current.fontScale + 24.dp
+        val shown = rowsThatFit(maxHeight.value, row.value, 20f, items.size)
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) { items.take(shown).forEach { bar(it) } }
+    }
+}
+
+/** Over the limit in error, past the warning in tertiary, otherwise the part's lead mark. */
 @Composable
 internal fun toneFor(percent: Int, warn: Int, over: Int = 100): Color = when {
     percent >= over -> MaterialTheme.colorScheme.error
     percent >= warn -> MaterialTheme.colorScheme.tertiary
-    else -> MaterialTheme.colorScheme.primary
+    else -> leadInk()
 }
 
 /** A transaction as a see-through row: its name and a line under it, its amount on the right. */
@@ -756,21 +764,26 @@ internal fun dayName(d: LocalDate): String = "${d.dayOfWeek.getDisplayName(DateS
 
 /** A named thick slab on a hatched track: [pieces] are shares of the whole width, drawn one after another. */
 @Composable
-internal fun Slab(name: String, figure: String, pieces: List<Pair<Float, Color>>) {
+internal fun Slab(name: String, figure: String, pieces: List<Pair<Float, Modifier>>) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row {
             Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             Text(figure, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
         }
-        Row(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(14.dp)).hatch(hatchInk())) {
+        Row(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(14.dp))) {
             // weighted, so each piece is its share of the whole track and not of what the one before left
             val shown = pieces.filter { it.first > 0f }
-            shown.forEach { (share, fill) -> Box(Modifier.weight(share).fillMaxHeight().background(fill)) }
+            shown.forEach { (share, fill) -> Box(Modifier.weight(share).fillMaxHeight().then(fill)) }
+            // only the empty end is hatched (what was kept, or fell short): under a see-through piece the hatching showed through it
             val rest = 1f - shown.sumOf { it.first.toDouble() }.toFloat()
-            if (rest > 0.001f) Spacer(Modifier.weight(rest))
+            if (rest > 0.001f) Box(Modifier.weight(rest).fillMaxHeight().clipToBounds().hatch(hatchInk()))
         }
     }
 }
+
+/** What ran past a limit or past what came in: a coral wash striped in deeper coral, which sits on any light where solid red shouted. */
+// clipped to its own piece: the hatching starts its lines left of the box, and unclipped they ran over the mark before it
+internal fun overrun(): Modifier = Modifier.clipToBounds().background(GlowFamily.Coral.main.copy(alpha = 0.14f)).hatch(GlowFamily.Coral.deep.copy(alpha = 0.32f))
 
 /** Diagonal hatching, for what is left over or ran short. */
 internal fun Modifier.hatch(ink: Color) = drawBehind {
@@ -784,6 +797,28 @@ internal fun Modifier.hatch(ink: Color) = drawBehind {
 
 @Composable
 internal fun hatchInk() = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
+
+/**
+ * A part's marks carry no hue of their own on the light stage, so they hold up over lime, amber and coral light alike: the lead mark
+ * is the accent on the dark stage and the ink on the light one (olive went muddy over amber), the rest a dark step or a wash of ink.
+ */
+@Composable
+internal fun leadInk(): Color = if (darkStage()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+
+/** Text on a [leadInk] mark. */
+@Composable
+internal fun onLeadInk(): Color = if (darkStage()) MaterialTheme.colorScheme.onPrimary else Color.White
+
+/** The marks behind the lead one. */
+@Composable
+internal fun restInk(): Color = if (darkStage()) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+
+/** A second series beside the lead one (what went out, wants): its own [dark] colour on the dark stage, a lighter ink on the light one. */
+@Composable
+internal fun secondInk(dark: Color): Color = if (darkStage()) dark else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+
+@Composable
+private fun darkStage() = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
 /**
  * A frosted pill's veil, as the mocks draw it: over a smooth gradient a blur would change nothing, so the frost is a light veil that

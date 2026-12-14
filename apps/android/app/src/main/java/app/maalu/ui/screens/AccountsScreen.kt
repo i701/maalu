@@ -2,6 +2,9 @@
 
 package app.maalu.ui.screens
 
+import app.maalu.ui.theme.Iosevka
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
 import app.maalu.ui.components.LocalStageTop
 import app.maalu.ui.components.StageAdd
 import androidx.compose.foundation.BorderStroke
@@ -12,7 +15,6 @@ import app.maalu.data.isOverdrawn
 import app.maalu.data.netWorthSentence
 import app.maalu.data.heroExact
 import app.maalu.data.owes
-import app.maalu.data.spacedNumber
 import android.content.ClipData
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -294,7 +296,7 @@ internal fun accountGlow(a: Account, overdue: Boolean = false): Glow {
 /** What you're worth, with a row for each account and its balance; a row takes you to that account's part. */
 @Composable
 private fun WorthPart(s: AccountSummary, accounts: List<Account>, onPick: (Account) -> Unit) {
-    PartFrame(netWorthSentence(s, accounts), "net worth, ${s.currency}", heroExact(s.total.toBigDecimalOrNull() ?: BigDecimal.ZERO), scrolls = true) {
+    PartFrame("Net worth", netWorthSentence(s, accounts), "net worth, ${s.currency}", heroExact(s.total.toBigDecimalOrNull() ?: BigDecimal.ZERO), scrolls = true) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             accounts.forEach { a ->
                 Surface(
@@ -323,6 +325,7 @@ private fun WorthPart(s: AccountSummary, accounts: List<Account>, onPick: (Accou
 private fun AccountPart(a: Account, base: String?, trend: List<String>?, goal: Goal?, onOpen: () -> Unit) {
     val bal = a.balance.toBigDecimalOrNull() ?: BigDecimal.ZERO
     PartFrame(
+        null,
         accountPartSentence(a, base, trend, goal),
         "${if (a.owes()) "owed" else "balance"}, ${a.currency}",
         heroExact(if (a.owes()) bal.abs() else bal),
@@ -352,7 +355,7 @@ internal fun accountInk(a: Account): Color = when (accountGlow(a).family) {
 }
 
 /**
- * The lines above an account: its bank's mark (or its initial), "BML · Bank account", and its number in full under that. A tap on the
+ * The lines above an account: its bank's mark (or its initial), "BML · Bank account", and its number in full under that, as typed, in Iosevka. A tap on the
  * number copies it, as you'd give it to someone paying you.
  */
 @Composable
@@ -378,7 +381,7 @@ internal fun AccountLine(a: Account, base: String?) {
                 },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(spacedNumber(number), style = MaterialTheme.typography.titleMedium.merge(MoneyStyle), letterSpacing = 0.06.em)
+                Text(number, style = TextStyle(fontFamily = Iosevka, fontWeight = FontWeight.Medium, fontSize = 17.sp, lineHeight = 22.sp))
                 Icon(Icons.Outlined.ContentCopy, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -406,6 +409,7 @@ internal fun FactsRow(facts: List<Fact>) {
 @Composable
 private fun ArchivedPart(archived: List<Account>, onUnarchive: (Account) -> Unit, onDelete: (Account) -> Unit) {
     PartFrame(
+        "Archived",
         "[${archived.size}] ${if (archived.size == 1) "account is" else "accounts are"} archived. They're left out of your totals and new transactions, and their history is kept.",
         scrolls = true,
     ) {

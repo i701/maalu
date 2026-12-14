@@ -34,6 +34,7 @@ import app.maalu.data.limitCaption
 import app.maalu.data.limitTileShare
 import app.maalu.ui.theme.OnLime
 import app.maalu.ui.theme.Sora
+import app.maalu.ui.theme.InstrumentSerif
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -168,13 +169,13 @@ private fun statusGlow(status: String): Glow = when (status) {
 
 /** A limit bar's fill up to the limit: the accent when it is over (the run past it is coral), else its status' colour. */
 @Composable
-private fun barFill(status: String): Color = if (status == "over") MaterialTheme.colorScheme.primary else statusInk(status)
+private fun barFill(status: String): Color = if (status == "over") leadInk() else statusInk(status)
 
 @Composable
 private fun statusInk(status: String): Color = when (status) {
     "over" -> MaterialTheme.colorScheme.error
     "warning" -> MaterialTheme.colorScheme.tertiary
-    else -> MaterialTheme.colorScheme.primary
+    else -> leadInk()
 }
 
 private fun dec(s: String?): BigDecimal = s?.toBigDecimalOrNull() ?: BigDecimal.ZERO
@@ -238,7 +239,7 @@ internal fun BudgetDeck(b: Budget, goals: List<Goal>, startAt: String?, onOpen: 
 @Composable
 private fun OverviewPart(b: Budget, today: LocalDate, onSettings: () -> Unit, onOpen: (key: String, name: String) -> Unit, onFixed: (FixedLine) -> Unit) {
     val running = fixedInPeriod(b)
-    StackFrame(budgetSentence(b, today), above = { SettingsPill(budgetSettingsShort(b), onSettings) }) {
+    StackFrame("Budget", budgetSentence(b, today), above = { SettingsPill(budgetSettingsShort(b), onSettings) }) {
         b.lines.forEachIndexed { i, l ->
             val share = limitTileShare(dec(l.activity), l.allowed())
             StackTile(i, "${l.percent}%", limitCaption(l.name, l.available, b.currency), tileLook(l.status), share) { onOpen(lineKey(l.id), l.name) }
@@ -253,7 +254,7 @@ private fun OverviewPart(b: Budget, today: LocalDate, onSettings: () -> Unit, on
 /** The goals together: what they hold of what they aim for, and a stack of tiles in the accent's family; a tile opens its goal. */
 @Composable
 private fun GoalsPart(goals: List<Goal>, onOpen: (key: String, name: String) -> Unit) {
-    StackFrame(goalsSentence(goals), above = null) {
+    StackFrame("Goals", goalsSentence(goals), above = null) {
         goals.forEachIndexed { i, g ->
             StackTile(i, "${g.percent}%", goalCaption(g), tileLook("goal"), TileShare((g.percent / 100f).coerceIn(0f, 1f), over = false)) { onOpen(goalKey(g.id), g.name) }
         }
@@ -265,7 +266,7 @@ private fun GoalsPart(goals: List<Goal>, onOpen: (key: String, name: String) -> 
  * taller than the room between them.
  */
 @Composable
-private fun StackFrame(sentence: String, above: (@Composable () -> Unit)?, tiles: @Composable ColumnScope.() -> Unit) {
+private fun StackFrame(title: String, sentence: String, above: (@Composable () -> Unit)?, tiles: @Composable ColumnScope.() -> Unit) {
     // the whole part scrolls, up under the header to the stage's own edge; when it fits, the stack sits at the foot of the stage
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val room = maxHeight
@@ -274,6 +275,7 @@ private fun StackFrame(sentence: String, above: (@Composable () -> Unit)?, tiles
         Column(Modifier.fillMaxSize().underStageHeader(scroll.value > 0).verticalScroll(scroll)) {
             Column(Modifier.heightIn(min = room).padding(top = LocalStageTop.current + 6.dp), verticalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.padding(start = 26.dp, end = 22.dp).fillMaxWidth(0.9f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    PartTitle(title)
                     above?.invoke()
                     Sentence(sentence)
                 }
@@ -307,7 +309,8 @@ private fun tileLook(status: String): TileLook {
 
 /** The stripes on what was spent past a limit: the palette's coral ink, clear on the coral fill. */
 private val OverStripe = GlowFamily.Coral.dim.copy(alpha = 0.6f)
-private val TileFigure = TextStyle(fontFamily = Sora, fontWeight = FontWeight.Light, fontSize = 46.sp, lineHeight = 50.sp, letterSpacing = (-0.04).em, fontFeatureSettings = "tnum")
+// the serif of the big figures elsewhere, a little larger than Sora was, as its figures run narrower
+private val TileFigure = TextStyle(fontFamily = InstrumentSerif, fontWeight = FontWeight.Normal, fontSize = 54.sp, lineHeight = 54.sp, letterSpacing = (-0.01).em)
 
 /**
  * One tile of a stack, which is its own progress: the half tone, filled in full colour from the left for what was used. Past a limit
@@ -394,6 +397,7 @@ private fun ItemLine(name: String, line: String) {
 @Composable
 private fun LimitPart(l: BudgetLine, currency: String, days: Long?, perDayLeft: BigDecimal?, pace: Pace?, onOpen: () -> Unit) {
     PartFrame(
+        null,
         limitSentence(l.name, l.available, l.status, currency, days, perDayLeft),
         "left this period, $currency", heroExact(dec(l.available)),
         above = { ItemLine(l.name, limitLine(l)) },
@@ -411,6 +415,7 @@ private fun LimitPart(l: BudgetLine, currency: String, days: Long?, perDayLeft: 
 private fun FixedPart(f: FixedLine, currency: String, onOpen: () -> Unit) {
     val days = f.daysLeft?.toLong()?.takeIf { f.state == "active" }
     PartFrame(
+        null,
         limitSentence(f.name, f.available, f.status, currency, days, null),
         "left of it, $currency", heroExact(dec(f.available)),
         above = { ItemLine(f.name, fixedLine(f)) },
@@ -426,7 +431,7 @@ private fun FixedPart(f: FixedLine, currency: String, onOpen: () -> Unit) {
 /** A savings goal: what it follows, what it needs, how far along it is, a few facts, Open, and what is saved. */
 @Composable
 private fun GoalPart(g: Goal, onOpen: () -> Unit) {
-    PartFrame(goalSentence(g), "saved, ${g.currency}", heroExact(dec(g.saved)), above = { ItemLine(g.name, goalLine(g)) }) {
+    PartFrame(null, goalSentence(g), "saved, ${g.currency}", heroExact(dec(g.saved)), above = { ItemLine(g.name, goalLine(g)) }) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             GoalBar(g.percent)
             FactsRow(goalFacts(g))
@@ -484,7 +489,7 @@ private fun LimitBar(spent: BigDecimal, limit: BigDecimal, fill: Color, currency
 @Composable
 private fun GoalBar(percent: Int) {
     Box(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(14.dp)).hatch(hatchInk())) {
-        Box(Modifier.fillMaxWidth((percent / 100f).coerceIn(0.02f, 1f)).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
+        Box(Modifier.fillMaxWidth((percent / 100f).coerceIn(0.02f, 1f)).fillMaxHeight().background(leadInk()))
     }
 }
 

@@ -5,6 +5,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
@@ -17,6 +18,15 @@ val Sora = FontFamily(
         Font(R.font.sora, w, variationSettings = FontVariation.Settings(FontVariation.weight(w.weight)))
     },
 )
+
+/** Instrument Serif, for the big figures and the figures and names a sentence picks out: upright and italic. */
+val InstrumentSerif = FontFamily(
+    Font(R.font.instrument_serif, FontWeight.Normal),
+    Font(R.font.instrument_serif_italic, FontWeight.Normal, FontStyle.Italic),
+)
+
+/** Iosevka, monospaced, for account numbers: the Nerd Font build cut down to printable ASCII, so it stays small. */
+val Iosevka = FontFamily(Font(R.font.iosevka_mono, FontWeight.Medium))
 
 /**
  * Material's scale in Sora, the emphasized styles too. Sora runs wider than Roboto, so the small sizes drop Material's open

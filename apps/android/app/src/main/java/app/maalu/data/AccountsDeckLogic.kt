@@ -91,8 +91,7 @@ fun accountLine(a: Account, base: String?): String = listOfNotNull(
     a.bank?.takeIf { it.isNotBlank() }, kindLabel(a.group), a.currency.takeIf { base != null && it != base },
 ).joinToString(" · ")
 
-/** An account number to read: all digits in fours ("7770 0000 0000 1"), anything else as it was typed. Copying takes the number as typed. */
-fun spacedNumber(number: String): String = number.trim().let { n -> if (n.isNotEmpty() && n.all { it.isDigit() }) n.chunked(4).joinToString(" ") else n }
+
 
 /**
  * How far the balance now is from where the trend starts, 30 days back; null without a trend. It is measured from the balance the

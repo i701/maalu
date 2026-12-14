@@ -67,3 +67,38 @@ fun dueWords(first: Transaction?, count: Int): String {
     val lead = "${first.title()} due, ${formatMoney(first.amount, first.currency)}"
     return if (count <= 1) lead else "$lead, and ${count - 1} more"
 }
+
+/** What a sentence marks with `[brackets]` is: money or a percentage (a figure), a count or a span of time, or a name. */
+enum class MarkKind { Money, Percent, Count, Name }
+
+/** A piece of a sentence: plain words ([kind] null) or a mark; [lead] is the one figure the sentence is about. */
+data class SentenceRun(val text: String, val kind: MarkKind? = null, val lead: Boolean = false)
+
+/** "MVR 43.86K" and "-MVR 10.15K" are money, "62%" a percentage, "3 months" a count, anything without a digit a name. */
+fun markKind(text: String): MarkKind = when {
+    Regex("""^[-+−]?[A-Z]{3}\s?[-+−]?\d""").containsMatchIn(text) -> MarkKind.Money
+    text.trimEnd().endsWith("%") && text.any(Char::isDigit) -> MarkKind.Percent
+    text.any(Char::isDigit) -> MarkKind.Count
+    else -> MarkKind.Name
+}
+
+/** A sentence cut into runs, in order. The lead is its first figure, money or a percentage: a count ("3 months") never leads. */
+fun sentenceRuns(sentence: String): List<SentenceRun> {
+    val runs = mutableListOf<SentenceRun>()
+    var at = 0
+    Regex("""\[([^\]]+)]""").findAll(sentence).forEach { m ->
+        if (m.range.first > at) runs += SentenceRun(sentence.substring(at, m.range.first))
+        runs += SentenceRun(m.groupValues[1], markKind(m.groupValues[1]))
+        at = m.range.last + 1
+    }
+    if (at < sentence.length) runs += SentenceRun(sentence.substring(at))
+    val lead = runs.indexOfFirst { it.kind == MarkKind.Money || it.kind == MarkKind.Percent }
+    return runs.mapIndexed { i, r -> if (i == lead) r.copy(lead = true) else r }
+}
+
+/**
+ * How many rows [row] high, [gap] apart, a part shows in the [room] between its sentence and its figure: as many as fit in [share] of
+ * it, so the list uses the room and still breathes, at least one and at most [count].
+ */
+fun rowsThatFit(room: Float, row: Float, gap: Float, count: Int, share: Float = 0.8f): Int =
+    if (count <= 0) 0 else ((room * share + gap) / (row + gap)).toInt().coerceIn(1, count)

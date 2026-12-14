@@ -92,8 +92,6 @@ class AccountsDeckLogicTest {
     @Test fun anAccountsLineAndGoal() {
         assertEquals("Bank account", accountLine(current.copy(accountNumber = "7770000000001"), "MVR"))
         assertEquals("BML · Bank account · USD", accountLine(usd.copy(bank = "BML", accountNumber = "0003"), "MVR"))
-        assertEquals("7770 0000 0000 1", spacedNumber("7770000000001"))
-        assertEquals("MV-12 34", spacedNumber(" MV-12 34 "))
         assertEquals("Your [Emergency fund] follows this account. It's [28%] of the way, [MVR 21,500.00] to go.", accountGoalSentence(goal(28, "21500")))
         assertEquals("Your [Emergency fund] follows this account, and it's [reached].", accountGoalSentence(goal(100, "0", reached = true)))
     }
