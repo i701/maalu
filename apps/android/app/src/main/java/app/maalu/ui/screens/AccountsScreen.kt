@@ -2,6 +2,8 @@
 
 package app.maalu.ui.screens
 
+import androidx.compose.ui.draw.alpha
+import app.maalu.data.leftOutOf
 import app.maalu.ui.theme.Iosevka
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
@@ -272,7 +274,7 @@ private fun AccountsDeck(data: AccountsData, startAt: String?, onOpen: (Account)
     }
     PartDeck(parts.size, glowOf, deck = deck, key = keyOf) { page ->
         when (val part = parts[page]) {
-            AccountsPart.Worth -> data.summary?.let { s -> WorthPart(s, data.accounts) { a -> pageOf(a).takeIf { it >= 0 }?.let { scope.launch { deck.animateScrollToPage(it) } } } }
+            AccountsPart.Worth -> data.summary?.let { s -> WorthPart(s, data.accounts, data.goals.mapNotNull { it.account?.id }.toSet()) { a -> pageOf(a).takeIf { it >= 0 }?.let { scope.launch { deck.animateScrollToPage(it) } } } }
             is AccountsPart.One -> part.account.let { a -> AccountPart(a, base, data.trends[a.id], data.goals.firstOrNull { it.account?.id == a.id }) { onOpen(a) } }
             AccountsPart.Archived -> ArchivedPart(data.archived, onUnarchive, onDeleteArchived)
         }
@@ -295,17 +297,23 @@ internal fun accountGlow(a: Account, overdue: Boolean = false): Glow {
 
 /** What you're worth, with a row for each account and its balance; a row takes you to that account's part. */
 @Composable
-private fun WorthPart(s: AccountSummary, accounts: List<Account>, onPick: (Account) -> Unit) {
+private fun WorthPart(s: AccountSummary, accounts: List<Account>, followed: Set<String>, onPick: (Account) -> Unit) {
     PartFrame("Net worth", netWorthSentence(s, accounts), "net worth, ${s.currency}", heroExact(s.total.toBigDecimalOrNull() ?: BigDecimal.ZERO), scrolls = true) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             accounts.forEach { a ->
+                // a row says what it is left out of, so the rows and the totals can be squared; one not in net worth is dimmed, as it
+                // is not part of the figure under it
+                val out = leftOutOf(a, followed)
                 Surface(
                     onClick = { onPick(a) }, shape = RoundedCornerShape(16.dp), color = frost(),
                     border = frostBorder(),
-                    modifier = Modifier.fillMaxWidth().semantics { onClick(label = "Show ${a.name}") { onPick(a); true } },
+                    modifier = Modifier.fillMaxWidth().alpha(if (a.excludeFromStats) 0.5f else 1f).semantics { onClick(label = "Show ${a.name}") { onPick(a); true } },
                 ) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(a.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Column(Modifier.weight(1f)) {
+                            Text(a.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            out?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        }
                         MoneyText(
                             a.balance, a.currency, style = MaterialTheme.typography.bodyLarge.merge(MoneyStyle),
                             color = if (a.isOverdrawn()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,

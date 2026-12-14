@@ -151,3 +151,16 @@ fun accountFacts(a: Account, base: String?, trend: List<String>?, goal: Goal?): 
 fun accountGoalSentence(g: Goal): String =
     if (g.reached) "Your [${g.name}] follows this account, and it's [reached]."
     else "Your [${g.name}] follows this account. It's [${g.percent}%] of the way, [${formatMoney(g.remaining, g.currency)}] to go."
+
+/**
+ * What an account's row under net worth says it is left out of, as the API counts: an account left out of the stats is in neither
+ * net worth nor Available to spend (which counts only the accounts net worth is made of); one that holds money but isn't spent from,
+ * or that a goal follows ([followed]), is in net worth only. Null when it counts in both, or for what is owed in net worth, which is
+ * never money to spend.
+ */
+fun leftOutOf(a: Account, followed: Set<String>): String? = when {
+    a.excludeFromStats -> if (a.isLiability) "Not in net worth" else "Not in net worth or Available to spend"
+    a.isLiability -> null
+    !(a.spendable ?: spendableByGroup(a.group)) || a.id in followed -> "Not in Available to spend"
+    else -> null
+}

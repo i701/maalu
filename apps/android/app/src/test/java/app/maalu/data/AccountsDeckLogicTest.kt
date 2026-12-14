@@ -95,4 +95,18 @@ class AccountsDeckLogicTest {
         assertEquals("Your [Emergency fund] follows this account. It's [28%] of the way, [MVR 21,500.00] to go.", accountGoalSentence(goal(28, "21500")))
         assertEquals("Your [Emergency fund] follows this account, and it's [reached].", accountGoalSentence(goal(100, "0", reached = true)))
     }
+
+    @Test fun aRowSaysWhatItIsLeftOutOf() {
+        val none = emptySet<String>()
+        assertEquals(null, leftOutOf(mib, none))
+        // savings are not spent from unless the person says so, and a goal keeps the account it follows apart
+        assertEquals("Not in Available to spend", leftOutOf(acc("MIB Savings", "savings", "8500"), none))
+        assertEquals(null, leftOutOf(acc("MIB Savings", "savings", "8500").copy(spendable = true), none))
+        assertEquals("Not in Available to spend", leftOutOf(mib, setOf("MIB Current")))
+        assertEquals("Not in net worth or Available to spend", leftOutOf(mib.copy(excludeFromStats = true), none))
+        // what is owed is never money to spend, so a card says nothing unless it is left out of net worth
+        val card = acc("BML Visa", "card", "-500", liability = true)
+        assertEquals(null, leftOutOf(card, none))
+        assertEquals("Not in net worth", leftOutOf(card.copy(excludeFromStats = true), none))
+    }
 }
