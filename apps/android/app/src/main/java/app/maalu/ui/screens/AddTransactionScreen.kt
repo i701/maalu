@@ -7,6 +7,7 @@ import app.maalu.ui.components.SaveButtonRoom
 import app.maalu.ui.components.FloatingSave
 import app.maalu.ui.components.StageTask
 import app.maalu.ui.components.stageSheet
+import app.maalu.ui.components.LocalStageSheets
 import app.maalu.ui.components.BarAction
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -199,8 +200,9 @@ fun AddTransactionScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var errorField by remember { mutableStateOf<FormField?>(null) }
     val own = remember { SnackbarHostState() }
-    // on the stage the frame's snackbar shows the messages, above the bar
-    val snackbar = (if (onStage) LocalSnackbar.current else null) ?: own
+    // on the stage, the bar's own form or one a page hands it, the frame's snackbar shows the messages above the bar; only the
+    // window off the stage draws its own host
+    val snackbar = (if (onStage || LocalStageSheets.current != null) LocalSnackbar.current else null) ?: own
     var busy by remember { mutableStateOf(false) }
     var pickingTemplate by remember { mutableStateOf(false) }
     var savingTemplate by remember { mutableStateOf(false) }

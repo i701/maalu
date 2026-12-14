@@ -216,7 +216,12 @@ fun StageAdd(label: String, open: () -> Unit) {
  * A task a page is in the middle of, holding the bar: its [title] on the dial, Cancel on the left, [done] on the right, and [more]
  * (a second way to finish, such as saving and adding another) just left of it.
  */
-class BarTask(val title: String, val done: String, val onDone: () -> Unit, val onCancel: () -> Unit, val more: BarAction? = null)
+class BarTask(title: String, done: String, val onDone: () -> Unit, val onCancel: () -> Unit, more: BarAction? = null) {
+    // kept current in place, so a task whose words change keeps its place in the stack
+    var title by mutableStateOf(title)
+    var done by mutableStateOf(done)
+    var more by mutableStateOf(more)
+}
 
 /** A second action on a task's bar: its [label], what a screen reader says for it ([spoken]), and what it does. */
 class BarAction(val label: String, val spoken: String, val onClick: () -> Unit)
@@ -243,10 +248,14 @@ fun StageTask(title: String, done: String = "Done", onDone: () -> Unit, onCancel
     val cancel by rememberUpdatedState(onCancel)
     val live by rememberUpdatedState(active)
     val moreClick by rememberUpdatedState(more?.onClick)
-    DisposableEffect(tasks, title, done, active, more?.label) {
+    // one entry for the task's whole life, its words kept current in place: putting a new one in on every change would move it
+    // above a task opened from it, and the bar would show the wrong one. The taps are checked again, for one that lands between
+    // closing and the bar catching up
+    val mine = remember(tasks) { BarTask(title, done, { if (live) finish() }, { if (live) cancel() }) }
+    val moreAction = remember(more?.label, more?.spoken) { more?.let { m -> BarAction(m.label, m.spoken) { if (live) moreClick?.invoke() } } }
+    SideEffect { mine.title = title; mine.done = done; mine.more = moreAction }
+    DisposableEffect(tasks, active) {
         if (!active) return@DisposableEffect onDispose {}
-        // checked again on the tap, for a tap that lands between closing and the bar catching up
-        val mine = BarTask(title, done, { if (live) finish() }, { if (live) cancel() }, more?.let { m -> BarAction(m.label, m.spoken) { if (live) moreClick?.invoke() } })
         tasks.stack += mine
         onDispose { tasks.stack.remove(mine) }
     }

@@ -2,6 +2,7 @@
 
 package app.maalu.ui.screens
 
+import androidx.compose.foundation.layout.imePadding
 import app.maalu.ui.components.LocalStageLeads
 import app.maalu.ui.components.StageLeads
 import app.maalu.ui.components.StageHeader
@@ -294,7 +295,8 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
             // clear, so the backdrop shows through the page and its top bar
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface,
-            snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) },
+            // lifted with the keyboard, as the bar is, so a form's message is not hidden behind it while typing
+            snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar, Modifier.imePadding()) },
             bottomBar = {
                 Column {
                     AnimatedContent(pageName, label = "dial or page name") { shown ->
@@ -414,18 +416,22 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                         active = form == adding,
                     )
                 } }
-                // a page's form, over everything else on the stage; the page that opened it stays composed under it and holds the bar
-                Box(Modifier.padding(top = StageTop)) { AnimatedContent(
-                    sheet,
-                    transitionSpec = {
-                        (fadeIn(motion.defaultEffectsSpec<Float>()) + slideInVertically(motion.defaultSpatialSpec<IntOffset>()) { it / 24 }) togetherWith
-                            fadeOut(motion.fastEffectsSpec<Float>())
-                    },
-                    label = "page form",
-                ) { s ->
-                    // an empty handler takes every touch, so none reach the page underneath
-                    if (s != null) Box(Modifier.fillMaxSize().pointerInput(Unit) {}) { s.content() }
-                } }
+                // a page's forms, over everything else on the stage; the page that opened one stays composed under it and holds the bar.
+                // Every open form stays composed, the newest on top: a form opened from inside another is composed in that one's
+                // content, so drawing only the newest would take its parent away, and the new form with it
+                Box(Modifier.padding(top = StageTop)) {
+                    sheets.stack.forEach { s ->
+                        androidx.compose.runtime.key(s) {
+                            val top = s === sheet
+                            val shown = remember { androidx.compose.animation.core.Animatable(0f) }
+                            LaunchedEffect(top) { shown.animateTo(if (top) 1f else 0f, motion.defaultEffectsSpec()) }
+                            // the top one takes every touch with an empty handler, so none reach a form or the page underneath
+                            Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown.value }.then(if (top) Modifier.pointerInput(Unit) {} else Modifier.clearAndSetSemantics {})) {
+                                s.content()
+                            }
+                        }
+                    }
+                }
                 }
                 }
                 // a task keeps to its page: no period to step through under it
