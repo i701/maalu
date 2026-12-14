@@ -7,46 +7,30 @@ import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.Spacer
 import app.maalu.data.detailsSummary
 import app.maalu.data.hasDetails
-import app.maalu.ui.components.SaveButtonRoom
 import app.maalu.ui.components.FormSwitchRow
 import app.maalu.ui.components.FormRowStyle
-import app.maalu.ui.components.FloatingSave
 import app.maalu.ui.components.DisclosureRow
 import app.maalu.ui.components.Disclosure
 import app.maalu.ui.components.BigAmountField
-import app.maalu.ui.components.BackdropPage
-import app.maalu.ui.components.glowTopBarColors
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Category
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,8 +42,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import app.maalu.data.Account
 import app.maalu.data.AccountField
 import app.maalu.data.AccountForm
@@ -84,6 +66,7 @@ import app.maalu.data.spendableByGroup
 import app.maalu.data.tidyRate
 import app.maalu.data.toJson
 import app.maalu.ui.components.CompactField
+import app.maalu.ui.components.FormDialog
 import app.maalu.ui.components.PickerField
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -91,7 +74,7 @@ import java.time.LocalDate
 private class Lookups(val base: String, val currencies: List<String>)
 
 /**
- * Add or edit an account as a full-screen form: its kind, name, currency (a foreign one brings a market rate to
+ * Add or edit an account as a form (on the stage, or full screen off it): its kind, name, currency (a foreign one brings a market rate to
  * start from), opening amount, bank and number, a credit limit and statement days for cards, and whether it counts as
  * everyday money or toward totals. Problems show as a snackbar with the field outlined; the form locks while saving.
  */
@@ -125,55 +108,39 @@ fun AccountFormScreen(api: Api, existing: List<Account>, editing: Account?, onCl
         if (r is ApiResult.Ok && !form.rateTouched) form = form.copy(rate = tidyRate(r.data.rate))
     }
 
-    Dialog(onDismissRequest = { if (!busy) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        BackdropPage {
-            Scaffold(
-                containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                // above the floating Save button
-                snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = SaveButtonRoom)) },
-                topBar = {
-                    TopAppBar(
-                        colors = glowTopBarColors(),
-                        title = { Text(if (editing == null) "New account" else "Edit account") },
-                        navigationIcon = { IconButton(onClick = onClose, enabled = !busy) { Icon(Icons.Outlined.Close, "Close") } },
-                    )
-                },
-            ) { padding ->
-                val l = lookups
-                when {
-                    loadError != null -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { Text(loadError ?: "", color = MaterialTheme.colorScheme.error) }
-                    l == null -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                    else -> Box(Modifier.padding(padding).fillMaxSize().imePadding()) {
-                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            AccountFields(form, { errorField = null; form = it }, l, existing, errorField, !busy)
-                            Spacer(Modifier.height(SaveButtonRoom))
-                        }
-                        FloatingSave(if (editing != null) "Save changes" else "Add account", busy, error, onClick = save@{
-                            val problem = form.problem(l.base)
-                            if (problem != null) {
-                                errorField = problem.field; error = null
-                                scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(problem.message) }
-                                return@save
-                            }
-                            val patch = if (editing != null && before != null) form.patchJson(before, l.base) else null
-                            if (patch != null && patch.isEmpty()) { onClose(); return@save }
-                            busy = true; error = null; errorField = null
-                            scope.launch {
-                                val result = if (editing != null && patch != null) api.patchJson<Account>("accounts/${editing.id}", patch.toString())
-                                else api.postJson<Account>("accounts", form.toJson(l.base).toString())
-                                when (val r = result) {
-                                    is ApiResult.Ok -> onSaved()
-                                    is ApiResult.Failed -> {
-                                        error = r.message; busy = false
-                                        snackbar.currentSnackbarData?.dismiss()
-                                        launch { snackbar.showSnackbar(r.message.lines().first()) }
-                                    }
-                                }
-                            }
-                        }, modifier = Modifier.align(Alignment.BottomCenter))
+    FormDialog(
+        title = if (editing == null) "New account" else "Edit account", saveLabel = if (editing != null) "Save changes" else "Add account",
+        busy = busy, error = error, snackbar = snackbar, onClose = onClose,
+        onSave = save@{
+            val l = lookups ?: return@save
+            val problem = form.problem(l.base)
+            if (problem != null) {
+                errorField = problem.field; error = null
+                scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(problem.message) }
+                return@save
+            }
+            val patch = if (editing != null && before != null) form.patchJson(before, l.base) else null
+            if (patch != null && patch.isEmpty()) { onClose(); return@save }
+            busy = true; error = null; errorField = null
+            scope.launch {
+                val result = if (editing != null && patch != null) api.patchJson<Account>("accounts/${editing.id}", patch.toString())
+                else api.postJson<Account>("accounts", form.toJson(l.base).toString())
+                when (val r = result) {
+                    is ApiResult.Ok -> onSaved()
+                    is ApiResult.Failed -> {
+                        error = r.message; busy = false
+                        snackbar.currentSnackbarData?.dismiss()
+                        launch { snackbar.showSnackbar(r.message.lines().first()) }
                     }
                 }
             }
+        },
+    ) {
+        val l = lookups
+        when {
+            loadError != null -> Text(loadError ?: "", Modifier.fillMaxWidth().padding(top = 48.dp), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+            l == null -> Box(Modifier.fillMaxWidth().padding(top = 48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            else -> AccountFields(form, { errorField = null; form = it }, l, existing, errorField, !busy)
         }
     }
 }

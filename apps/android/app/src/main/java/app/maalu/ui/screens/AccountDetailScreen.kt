@@ -2,6 +2,7 @@
 
 package app.maalu.ui.screens
 
+import app.maalu.ui.components.LocalStageSheets
 import androidx.compose.foundation.border
 import app.maalu.ui.components.underStageHeader
 import app.maalu.ui.components.LocalStageTop
@@ -403,8 +404,12 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
 
     val stageEdit = LocalStageEdit.current
     selected?.let { t ->
-        // an edit moves to the stage, so the list sheet it was opened from closes rather than cover the form
-        androidx.compose.runtime.CompositionLocalProvider(LocalStageEdit provides stageEdit?.let { edit -> { tx: Transaction, saved: () -> Unit -> closeSheet(); edit(tx, saved) } }) {
+        // an edit moves to the stage, so the list sheet it was opened from closes rather than cover the form; the other forms (a
+        // refund, a duplicate) keep their own windows while that sheet is up, or it would cover them on the stage
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalStageEdit provides stageEdit?.let { edit -> { tx: Transaction, saved: () -> Unit -> closeSheet(); edit(tx, saved) } },
+            LocalStageSheets provides LocalStageSheets.current.takeIf { sheet != AccountSheet.All },
+        ) {
             TransactionDetailHost(api, t, scope, onClose = { selected = null }, onChanged = { reload++ })
         }
     }

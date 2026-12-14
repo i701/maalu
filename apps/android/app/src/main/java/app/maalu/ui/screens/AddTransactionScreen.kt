@@ -6,6 +6,7 @@ import app.maalu.ui.components.SecondaryButton
 import app.maalu.ui.components.SaveButtonRoom
 import app.maalu.ui.components.FloatingSave
 import app.maalu.ui.components.StageTask
+import app.maalu.ui.components.stageSheet
 import app.maalu.ui.components.BarAction
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -180,14 +181,13 @@ private val TYPES = listOf("expense" to "Expense", "income" to "Income", "transf
  * The new-transaction form as a full-screen dialog: type, amount, account, category, vendor, when, how
  * it was paid, tags and a note. Foreign accounts bring their rate along; a transfer between currencies asks
  * what arrived. The form locks while it saves and stays open, with what was typed, if the server refuses.
- * [onStage] draws it on the stage instead, its name on the dial and Cancel and Save on the bar.
+ * [onStage] (the bar's own Add and Edit) draws it on the stage instead, its name on the dial and Cancel and Save on the bar; opened
+ * by a page on the stage (a duplicate, from an account), it is handed to the stage the same way, and only off the stage is it a window.
  */
 @Composable
 fun AddTransactionScreen(
     api: Api, onClose: () -> Unit, onSaved: () -> Unit, editing: Transaction? = null, initial: AddForm? = null, onAdded: (() -> Unit)? = null,
     onStage: Boolean = false,
-    // hears the form's type as it changes, so the stage can take its colour
-    onType: ((String) -> Unit)? = null,
     // false while the form fades out after closing, so it no longer holds the bar
     active: Boolean = true,
 ) {
@@ -300,14 +300,17 @@ fun AddTransactionScreen(
         )
     }
 
-    if (onStage) androidx.compose.runtime.CompositionLocalProvider(LocalApi provides api) {
-        LaunchedEffect(form.type) { onType?.invoke(form.type) }
+    // the bar is held here, where the form lives, so it lets go the moment the form closes rather than when it has faded out
+    val stageBar: @Composable () -> Unit = {
         val o = options
         StageTask(
             title, done = if (busy) "Saving…" else "Save", onDone = { if (!busy && o != null) save(o, false) }, onCancel = { if (!busy) onClose() }, active = active,
             // saving and starting the next one sits on the bar beside Save, not at the foot of the form
             more = if (editing == null && onAdded != null) BarAction("Add another", "Save and add another") { if (!busy && o != null) save(o, true) } else null,
         )
+    }
+    val stageBody: @Composable () -> Unit = { androidx.compose.runtime.CompositionLocalProvider(LocalApi provides api) {
+        val o = options
         // an empty handler still takes every touch, so the page under the form gets none while it loads
         Column(Modifier.fillMaxSize().pointerInput(Unit) {}) {
             if (editing == null && o != null) Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -329,7 +332,14 @@ fun AddTransactionScreen(
             }
         }
         overlays()
-    } else androidx.compose.runtime.CompositionLocalProvider(LocalApi provides api) { Dialog(onDismissRequest = { if (!busy) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    } }
+
+    if (onStage) {
+        stageBar()
+        stageBody()
+    // opened by a page (a duplicate, from an account or a template): the stage draws it over the page, in Transactions' light
+    } else if (stageSheet(TransactionsGlow, stageBody)) stageBar()
+    else androidx.compose.runtime.CompositionLocalProvider(LocalApi provides api) { Dialog(onDismissRequest = { if (!busy) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         BackdropPage {
             Scaffold(
                  containerColor = androidx.compose.ui.graphics.Color.Transparent,

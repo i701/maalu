@@ -141,6 +141,14 @@ fun BigAmountField(value: String, onChange: (String) -> Unit, currency: String, 
 /** The height the floating Save button and its margin take over the bottom of a form: the room to leave under its last row. */
 val SaveButtonRoom = 104.dp
 
+/** Why a form could not be saved, in the error's container colour. */
+@Composable
+fun FormError(message: String) {
+    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.errorContainer) {
+        Text(message, Modifier.fillMaxWidth().padding(12.dp), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
 /**
  * A form's confirm button, floating over its foot with the deepest layered shadow. The form fades into the page behind it,
  * so rows scrolling under it don't fight it, and a refusal shows just above it.
@@ -154,11 +162,7 @@ fun FloatingSave(label: String, busy: Boolean, error: String?, onClick: () -> Un
             .padding(start = 28.dp, end = 28.dp, top = 24.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        error?.let {
-            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.errorContainer) {
-                Text(it, Modifier.fillMaxWidth().padding(12.dp), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium)
-            }
-        }
+        error?.let { FormError(it) }
         PrimaryButton(
             onClick = onClick, enabled = !busy, modifier = Modifier.fillMaxWidth().height(ButtonDefaults.MediumContainerHeight),
             shapes = ButtonDefaults.shapesFor(ButtonDefaults.MediumContainerHeight),

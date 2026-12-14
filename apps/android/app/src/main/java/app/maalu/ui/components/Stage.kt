@@ -13,6 +13,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
@@ -220,7 +223,9 @@ class BarAction(val label: String, val spoken: String, val onClick: () -> Unit)
 
 /** Where a page on the stage puts the [BarTask] it is in the middle of, for the bar to show. */
 class StageTasks {
-    var current by mutableStateOf<BarTask?>(null)
+    // a stack, so a task opened from inside another (a form from a form) gives the bar back to it when it ends
+    internal val stack = mutableStateListOf<BarTask>()
+    val current: BarTask? get() = stack.lastOrNull()
 }
 
 val LocalStageTasks = staticCompositionLocalOf<StageTasks?> { null }
@@ -242,10 +247,41 @@ fun StageTask(title: String, done: String = "Done", onDone: () -> Unit, onCancel
         if (!active) return@DisposableEffect onDispose {}
         // checked again on the tap, for a tap that lands between closing and the bar catching up
         val mine = BarTask(title, done, { if (live) finish() }, { if (live) cancel() }, more?.let { m -> BarAction(m.label, m.spoken) { if (live) moreClick?.invoke() } })
-        tasks.current = mine
-        onDispose { if (tasks.current === mine) tasks.current = null }
+        tasks.stack += mine
+        onDispose { tasks.stack.remove(mine) }
     }
     BackHandler(enabled = active) { cancel() }
+}
+
+/** A form a page has put on the stage in place of a window of its own, with the gradient it asks for (null keeps the page's). */
+class StageSheet(content: @Composable () -> Unit, glow: Glow?) {
+    var content by mutableStateOf(content)
+    var glow by mutableStateOf(glow)
+}
+
+/** The forms on the stage, newest last: the shell draws the newest over the page. */
+class StageSheets {
+    internal val stack = mutableStateListOf<StageSheet>()
+    val current: StageSheet? get() = stack.lastOrNull()
+}
+
+val LocalStageSheets = staticCompositionLocalOf<StageSheets?> { null }
+
+/**
+ * Hands [content] to the shell to draw on the stage over the page while this is composed, and says whether it could: off the stage
+ * (sign-in, say) it returns false and the caller opens its own window. The caller stays composed underneath and keeps the state;
+ * it should hold the bar itself with [StageTask], so the bar lets go the moment it closes, not when the stage has faded it out.
+ */
+@Composable
+fun stageSheet(glow: Glow? = null, content: @Composable () -> Unit): Boolean {
+    val sheets = LocalStageSheets.current ?: return false
+    val sheet = remember { StageSheet(content, glow) }
+    SideEffect { sheet.content = content; sheet.glow = glow }
+    DisposableEffect(sheets) {
+        sheets.stack += sheet
+        onDispose { sheets.stack.remove(sheet) }
+    }
+    return true
 }
 
 /** True inside a [Stage], so lists there skip their fading edges. */

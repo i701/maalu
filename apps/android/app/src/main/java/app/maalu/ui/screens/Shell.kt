@@ -14,6 +14,9 @@ import app.maalu.ui.components.PeriodControls
 import app.maalu.ui.components.LocalStageAdds
 import app.maalu.ui.components.LocalStagePage
 import app.maalu.ui.components.LocalStageTasks
+import app.maalu.ui.components.LocalStageSheets
+import androidx.compose.ui.input.pointer.pointerInput
+import app.maalu.ui.components.StageSheets
 import app.maalu.ui.components.StageTasks
 import app.maalu.ui.components.PageAdd
 import app.maalu.ui.components.StageAdds
@@ -183,8 +186,6 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
     var editSaved by remember { mutableStateOf<(() -> Unit)?>(null) }
     // what the stage's form is doing: editing a transaction, or adding one of a type from the bar
     val stageForm: Any? = editingTx ?: adding
-    // the type the form on the stage is set to now, which the stage's gradient follows
-    var addingType by remember { mutableStateOf<String?>(null) }
     // bumped after the bar adds something, so the sections load again
     var added by remember { mutableIntStateOf(0) }
     // what each page on the stage offers first under "+"
@@ -193,6 +194,9 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
     // the task a page is in the middle of (arranging Home), which holds the bar while it lasts
     val tasks = remember { StageTasks() }
     val task = tasks.current
+    // a form a page has put on the stage (a limit, an account, a duplicate), drawn over the page like the bar's own
+    val sheets = remember { StageSheets() }
+    val sheet = sheets.current
     // whether there is any account yet (null until known): without one, "+" suggests adding it first
     var hasAccounts by remember { mutableStateOf<Boolean?>(null) }
     var firstAccount by remember { mutableStateOf(false) }
@@ -286,7 +290,7 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
         selected == MORE -> ({ selected = DASHBOARD })
         else -> null
     }
-        androidx.compose.runtime.CompositionLocalProvider(LocalSnackbar provides snackbar, LocalStageAdds provides adds, LocalStageTasks provides tasks, LocalPeriod provides periodControls, LocalStageEdit provides { t, saved -> addingType = t.type; editSaved = saved; editingTx = t }, LocalStageLeads provides leads) { Box(Modifier.fillMaxSize()) { Scaffold(
+        androidx.compose.runtime.CompositionLocalProvider(LocalSnackbar provides snackbar, LocalStageAdds provides adds, LocalStageTasks provides tasks, LocalStageSheets provides sheets, LocalPeriod provides periodControls, LocalStageEdit provides { t, saved -> editSaved = saved; editingTx = t }, LocalStageLeads provides leads) { Box(Modifier.fillMaxSize()) { Scaffold(
             // clear, so the backdrop shows through the page and its top bar
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -308,18 +312,15 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
             },
         ) { padding ->
             // each section's gradient, from the design system's recipes: one family each
-            val glow = when {
-                // a new transaction takes its type's colour: spending coral, income lime, a transfer quietly in amber
-                stageForm != null -> when (addingType ?: adding) {
-                    "income" -> Glow(GlowFamily.Lime, GlowShape.Rising)
-                    "transfer" -> Glow(GlowFamily.Amber, GlowShape.Quiet)
-                    else -> Glow(GlowFamily.Coral, GlowShape.Rising)
-                }
+            // a page's form keeps the page's gradient unless it asks for its own
+            val glow = sheet?.glow ?: when {
+                // a transaction's form keeps Transactions' own light, whatever its type, so adding one doesn't change the colour
+                stageForm != null -> TransactionsGlow
                 !onTab || selected !in Sections -> Glow(GlowFamily.Lime, GlowShape.Quiet)
                 else -> pageGlows[selected] ?: when (selected) {
                     DASHBOARD -> Glow(GlowFamily.Lime, GlowShape.Rising)
                     BUDGET -> Glow(GlowFamily.Amber, GlowShape.Rising)
-                    else -> Glow(GlowFamily.Lime, GlowShape.Quiet)
+                    else -> TransactionsGlow
                 }
             }
             
@@ -334,8 +335,9 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                 Box(Modifier.fillMaxSize()) {
                 val motion = MaterialTheme.motionScheme
                 // the form being added from the bar lies over the page, which stays as it was underneath for when it is cancelled
-                val hidden by androidx.compose.animation.core.animateFloatAsState(if (stageForm != null) 0f else 1f, motion.defaultEffectsSpec(), label = "page under the form")
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = hidden }.then(if (stageForm != null) Modifier.clearAndSetSemantics {} else Modifier)) {
+                val covered = stageForm != null || sheet != null
+                val hidden by androidx.compose.animation.core.animateFloatAsState(if (covered) 0f else 1f, motion.defaultEffectsSpec(), label = "page under the form")
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = hidden }.then(if (covered) Modifier.clearAndSetSemantics {} else Modifier)) {
                 // the key is what is on screen: the outgoing screen keeps its own, so it fades out as itself
                 AnimatedContent(
                     // the sections are one screen, swiped across; a page from Settings, or More, replaces it
@@ -399,7 +401,6 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                         // not added++, which would rebuild the sections and lose the search, filters and day the edit came from
                         onSaved = { editingTx = null; editSaved?.invoke(); editSaved = null; scope.launch { snackbar.showSnackbar("Changes saved") } },
                         onStage = true,
-                        onType = { addingType = it },
                         // the outgoing form, fading after Cancel or Save, is no longer the one being edited
                         active = form == editingTx,
                     )
@@ -409,10 +410,21 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
                         // "Save and add another" keeps the form and refreshes what is under it
                         onAdded = { added++ },
                         onStage = true,
-                        onType = { addingType = it },
                         // the outgoing form, fading after Cancel or Save, is no longer the one being added
                         active = form == adding,
                     )
+                } }
+                // a page's form, over everything else on the stage; the page that opened it stays composed under it and holds the bar
+                Box(Modifier.padding(top = StageTop)) { AnimatedContent(
+                    sheet,
+                    transitionSpec = {
+                        (fadeIn(motion.defaultEffectsSpec<Float>()) + slideInVertically(motion.defaultSpatialSpec<IntOffset>()) { it / 24 }) togetherWith
+                            fadeOut(motion.fastEffectsSpec<Float>())
+                    },
+                    label = "page form",
+                ) { s ->
+                    // an empty handler takes every touch, so none reach the page underneath
+                    if (s != null) Box(Modifier.fillMaxSize().pointerInput(Unit) {}) { s.content() }
                 } }
                 }
                 }
@@ -448,7 +460,11 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
             modifier = Modifier.align(Alignment.BottomCenter),
             back = back,
             task = task,
-        ) { AddPanel(leads, onLead = { adderOpen = false; it.open() }, onPick = { type -> adderOpen = false; addingType = type; adding = type }) }
+        ) { AddPanel(leads, onLead = { adderOpen = false; it.open() }, onPick = { type -> adderOpen = false; adding = type }) }
+        // inside the stage's locals, so the first account is added on the stage too
+        if (firstAccount) AccountFormScreen(api, emptyList(), null, onClose = { firstAccount = false }, onSaved = {
+            firstAccount = false; added++; scope.launch { snackbar.showSnackbar("Account added") }
+        })
         }
         }
     if (pickingRange) RangeDialog(
@@ -472,10 +488,10 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
             MoreScreen(themeMode, onThemeMode, onOpen = { moreOpen = false; route = it.id }, onSignOut = onSignOut, badges = mapOf("pending" to pending))
         }
     }
-    if (firstAccount) AccountFormScreen(api, emptyList(), null, onClose = { firstAccount = false }, onSaved = {
-        firstAccount = false; added++; scope.launch { snackbar.showSnackbar("Account added") }
-    })
 }
+
+/** Transactions' quiet light, which every transaction form keeps too, so adding one never changes the stage's colour. */
+internal val TransactionsGlow = Glow(GlowFamily.Lime, GlowShape.Quiet)
 
 /**
  * What the bar grows up to show on Add: the page's own things first ([leads]; the first of them loudest), then the three kinds of
