@@ -625,10 +625,13 @@ private val SentenceStyle = TextStyle(fontFamily = Sora, fontWeight = FontWeight
  * of time ("3 months") stays in Sora, only bolder. The lead figure, the one the big figure repeats, takes the accent.
  */
 @Composable
-internal fun Sentence(text: String) {
+internal fun Sentence(text: String, tones: List<Color?> = emptyList()) {
     val accent = MaterialTheme.colorScheme.primary
     val marked = buildAnnotatedString {
+        // [tones] colours the marks in order, in place of the accent (the timeline's spent in red, what came in in green)
+        var mark = 0
         sentenceRuns(text).forEach { r ->
+            val tone = if (r.kind != null) tones.getOrNull(mark++) else null
             // a mark is one word: "MVR 169.94K" or "3 months" never breaks inside
             val word = r.text.replace(' ', '\u00A0')
             when (r.kind) {
@@ -638,7 +641,7 @@ internal fun Sentence(text: String) {
                     SpanStyle(
                         fontFamily = InstrumentSerif, fontWeight = FontWeight.Normal, fontSize = 1.4.em,
                         fontStyle = if (r.kind == MarkKind.Name) FontStyle.Italic else FontStyle.Normal,
-                        color = if (r.lead) accent else Color.Unspecified,
+                        color = tone ?: if (r.lead) accent else Color.Unspecified,
                     ),
                 ) { append(word) }
             }

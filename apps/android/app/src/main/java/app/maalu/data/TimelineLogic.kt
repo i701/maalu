@@ -39,7 +39,8 @@ fun timelineSentence(isToday: Boolean, future: Boolean, spent: java.math.BigDeci
         isToday -> "You've spent [${money(spent)}] so far."
         else -> "You spent [${money(spent)}]."
     }
-    return out + if (income.signum() > 0) " [${money(income)}] came in." else ""
+    // what came in is a sentence of its own, on its own line
+    return out + if (income.signum() > 0) "\n[${money(income)}] came in." else ""
 }
 
 /** A line of the ruler: an hour (with transactions, or a lone empty one), or a stretch of empty hours folded into one break. */

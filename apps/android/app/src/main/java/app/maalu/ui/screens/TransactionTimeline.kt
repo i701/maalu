@@ -2,6 +2,7 @@
 
 package app.maalu.ui.screens
 
+import app.maalu.ui.theme.incomeInk
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -71,12 +72,17 @@ internal fun TimelineHead(shown: LocalDate, today: LocalDate, totals: Totals?) {
     Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 8.dp, top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(if (shown == today) "Today" else dayName(shown), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (totals != null) Sentence(
-                timelineSentence(
-                    shown == today, shown > today,
-                    totals.expense.toBigDecimalOrNull() ?: BigDecimal.ZERO, totals.income.toBigDecimalOrNull() ?: BigDecimal.ZERO, totals.currency,
-                ),
-            )
+            if (totals != null) {
+                val spent = totals.expense.toBigDecimalOrNull() ?: BigDecimal.ZERO
+                val income = totals.income.toBigDecimalOrNull() ?: BigDecimal.ZERO
+                // the sentence names what was spent, then what came in, each only when there is some: their figures take the
+                // colours the amounts below them take
+                val tones = if (shown > today) emptyList() else listOfNotNull(
+                    MaterialTheme.colorScheme.error.takeIf { spent.signum() != 0 },
+                    incomeInk().takeIf { income.signum() > 0 },
+                )
+                Sentence(timelineSentence(shown == today, shown > today, spent, income, totals.currency), tones)
+            }
         }
     }
 }

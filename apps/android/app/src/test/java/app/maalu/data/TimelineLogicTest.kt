@@ -32,7 +32,7 @@ class TimelineLogicTest {
     @Test fun theDaySaysWhatWentOutAndCameIn() {
         val z = java.math.BigDecimal.ZERO
         assertEquals("You spent [MVR 120.50].", timelineSentence(false, false, java.math.BigDecimal("120.5"), z, "MVR"))
-        assertEquals("You've spent [MVR 45.00] so far. [MVR 900.00] came in.", timelineSentence(true, false, java.math.BigDecimal("45"), java.math.BigDecimal("900"), "MVR"))
+        assertEquals("You've spent [MVR 45.00] so far.\n[MVR 900.00] came in.", timelineSentence(true, false, java.math.BigDecimal("45"), java.math.BigDecimal("900"), "MVR"))
         assertEquals("Nothing spent so far.", timelineSentence(true, false, z, z, "MVR"))
         assertEquals("Nothing spent.", timelineSentence(false, false, z, z, "MVR"))
         assertEquals("Still to come.", timelineSentence(false, true, z, z, "MVR"))
