@@ -2,7 +2,6 @@
 
 package app.maalu.ui.screens
 
-import androidx.compose.ui.draw.alpha
 import app.maalu.data.leftOutOf
 import app.maalu.ui.theme.Iosevka
 import androidx.compose.ui.text.TextStyle
@@ -301,22 +300,23 @@ private fun WorthPart(s: AccountSummary, accounts: List<Account>, followed: Set<
     PartFrame("Net worth", netWorthSentence(s, accounts), "net worth, ${s.currency}", heroExact(s.total.toBigDecimalOrNull() ?: BigDecimal.ZERO), scrolls = true) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             accounts.forEach { a ->
-                // a row says what it is left out of, so the rows and the totals can be squared; one not in net worth is dimmed, as it
-                // is not part of the figure under it
+                // a row says what it is left out of, so the rows and the totals can be squared; one not in net worth has its name and
+                // balance dimmed, as it is not part of the figure under it, while the note saying why keeps its full contrast
                 val out = leftOutOf(a, followed)
+                val faded = if (a.excludeFromStats) 0.5f else 1f
                 Surface(
                     onClick = { onPick(a) }, shape = RoundedCornerShape(16.dp), color = frost(),
                     border = frostBorder(),
-                    modifier = Modifier.fillMaxWidth().alpha(if (a.excludeFromStats) 0.5f else 1f).semantics { onClick(label = "Show ${a.name}") { onPick(a); true } },
+                    modifier = Modifier.fillMaxWidth().semantics { onClick(label = "Show ${a.name}") { onPick(a); true } },
                 ) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f)) {
-                            Text(a.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(a.name, color = MaterialTheme.colorScheme.onSurface.copy(alpha = faded), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             out?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }
                         MoneyText(
                             a.balance, a.currency, style = MaterialTheme.typography.bodyLarge.merge(MoneyStyle),
-                            color = if (a.isOverdrawn()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                            color = (if (a.isOverdrawn()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface).copy(alpha = faded),
                         )
                     }
                 }
