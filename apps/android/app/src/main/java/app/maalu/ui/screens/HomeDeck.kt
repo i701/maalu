@@ -634,8 +634,9 @@ internal fun Sentence(text: String, tones: List<Color?> = emptyList()) {
         var mark = 0
         sentenceRuns(text).forEach { r ->
             val tone = if (r.kind != null) tones.getOrNull(mark++) else null
-            // a mark is one word: "MVR 169.94K" or "3 months" never breaks inside
-            val word = r.text.replace(' ', '\u00A0')
+            // a figure or a count is one word, so "MVR 169.94K" or "3 months" never breaks inside; a name breaks between its words
+            // like any text, or a long one ("High protein oats and frozen chicken") is wider than the line and splits mid-word
+            val word = if (r.kind == MarkKind.Name) r.text else r.text.replace(' ', '\u00A0')
             when (r.kind) {
                 null -> append(r.text)
                 MarkKind.Count -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(word) }
