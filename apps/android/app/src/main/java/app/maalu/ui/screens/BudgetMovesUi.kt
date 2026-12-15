@@ -1,5 +1,8 @@
 package app.maalu.ui.screens
 
+import app.maalu.ui.components.FormTextRow
+import app.maalu.ui.components.FormRowStyle
+import app.maalu.ui.components.FormNote
 import androidx.compose.material3.BottomSheetDefaults
 import app.maalu.ui.components.GlowDragHandle
 import androidx.compose.foundation.layout.Arrangement
@@ -92,30 +95,25 @@ fun MoveMoneyDialog(api: Api, budget: Budget, line: BudgetLine, onClose: () -> U
             }
         },
     ) {
-        Section("From", Icons.Outlined.SwapHoriz) {
+        // one group of tiles, each field named once inside its tile, as on the transaction form
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             PickerField(
                 title = "From", value = if (from == TOP_UP) Ref(TOP_UP, "Nowhere: just add to this limit") else source?.let { Ref(it.line.id, it.line.name) },
                 placeholder = "Choose where it comes from", anyLabel = null,
                 entries = sources.map { Ref(it.line.id, it.line.name) } + Ref(TOP_UP, "Nowhere: just add to this limit"),
                 detail = { r -> sources.firstOrNull { it.line.id == r.id }?.let { if (it.usable) "${money(it.left)} left" else "nothing left" } },
                 onPick = { r -> val chosen = sources.firstOrNull { it.line.id == r?.id }; if (r?.id == TOP_UP || (chosen != null && chosen.usable)) { from = r?.id ?: TOP_UP; problem = null } },
+                row = FormRowStyle("From", Icons.Outlined.SwapHoriz, first = true),
             )
-            Text(
-                if (source != null) "For this period only. Next period both limits are back to normal." else "Adds to this limit for this period only, without taking from another.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            FormTextRow(
+                FormRowStyle("Amount", Icons.Outlined.Numbers), amount, { amount = cleanAmount(it); problem = null }, hint = "500",
+                keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), enabled = !busy, isError = problem != null, suffix = budget.currency,
+                detail = source?.let { "Up to ${money(it.left)}" },
             )
+            FormTextRow(FormRowStyle("Note", Icons.Outlined.Notes, last = true), note, { note = it.take(200) }, hint = "Optional", enabled = !busy)
         }
-        Section("Amount (${budget.currency})", Icons.Outlined.Numbers) {
-            CompactField(
-                amount, { amount = cleanAmount(it); problem = null }, "Amount", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                enabled = !busy, isError = problem != null,
-            placeholder = "500")
-            if (source != null) Text("Up to ${money(source.left)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-        }
-        Section("Note", Icons.Outlined.Notes) {
-            CompactField(note, { note = it.take(200) }, "Note (optional)", enabled = !busy, placeholder = "Guests over for the weekend")
-        }
+        problem?.let { FormNote(it, isError = true) }
+        FormNote(if (source != null) "For this period only. Next period both limits are back to normal." else "Adds to this limit for this period only, without taking from another.")
     }
 }
 

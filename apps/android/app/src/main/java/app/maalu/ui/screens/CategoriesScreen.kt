@@ -2,6 +2,9 @@
 
 package app.maalu.ui.screens
 
+import app.maalu.ui.components.FormTextRow
+import app.maalu.ui.components.FormRowStyle
+import app.maalu.ui.components.FormNote
 import app.maalu.ui.components.StageAdd
 import app.maalu.data.periodOf
 import app.maalu.data.label
@@ -386,9 +389,23 @@ private fun CategoryFormScreen(api: Api, existing: List<Category>, editing: Cate
             }
         },
     ) {
-        Section("Name", Icons.Outlined.Category) {
-            CompactField(form.name, { nameError = false; form = form.copy(name = it.take(100)) }, "Name", enabled = !busy && editing?.isSalary != true, isError = nameError, placeholder = "For example Groceries")
+        // its name, and the category it sits inside: one group of tiles, each named once inside its tile
+        val nested = editing?.isSalary != true && !(parents.isEmpty() && form.parentId == null)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            FormTextRow(
+                FormRowStyle("Name", Icons.Outlined.Category, first = true, last = !nested), form.name, { nameError = false; form = form.copy(name = it.take(100)) },
+                hint = "For example Groceries", enabled = !busy && editing?.isSalary != true, isError = nameError,
+            )
+            if (nested) PickerField(
+                title = "Inside which category", value = existing.firstOrNull { it.id == form.parentId }?.let { Ref(it.id, it.name) },
+                placeholder = "None: a top-level category", anyLabel = "None: a top-level category", searchable = true,
+                entries = parents.map { Ref(it.id, it.name) }, onPick = { form = form.copy(parentId = it?.id) },
+                row = FormRowStyle("Inside", Icons.Outlined.Category, last = true),
+            )
         }
+        if (editing?.isSalary != true && !nested) FormNote(
+            if (editing != null && editing.childCount > 0) "This category has sub-categories, so it can't go inside another." else "There are no other top-level categories yet, so it can't go inside one.",
+        )
         Section("Colour", Icons.Outlined.Palette) {
             ColorSwatches(AccentNames, form.color, { form = form.copy(color = it) }, enabled = !busy)
             if (editing == null && form.color == null) Text("Left alone, Maalu picks the colour you use least.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -399,16 +416,6 @@ private fun CategoryFormScreen(api: Api, existing: List<Category>, editing: Cate
                 enabled = !busy,
             )
             Text("Reports and budgets can split spending into needs and wants.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (editing?.isSalary != true) Section("Inside", Icons.Outlined.Category) {
-            if (parents.isEmpty() && form.parentId == null) Text(
-                if (editing != null && editing.childCount > 0) "This category has sub-categories, so it can't go inside another." else "There are no other top-level categories yet.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            ) else PickerField(
-                title = "Inside which category", value = existing.firstOrNull { it.id == form.parentId }?.let { Ref(it.id, it.name) },
-                placeholder = "None: a top-level category", anyLabel = "None: a top-level category", searchable = true,
-                entries = parents.map { Ref(it.id, it.name) }, onPick = { form = form.copy(parentId = it?.id) },
-            )
         }
     }
 }

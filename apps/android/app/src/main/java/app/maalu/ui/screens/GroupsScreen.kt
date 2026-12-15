@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Notes
 import app.maalu.ui.components.AlertDialog
 import app.maalu.ui.components.PrimaryButton
 import androidx.compose.material3.ButtonDefaults
@@ -88,6 +89,8 @@ import app.maalu.data.title
 import app.maalu.data.toggled
 import app.maalu.data.updateGroupJson
 import app.maalu.ui.components.CompactField
+import app.maalu.ui.components.FormRowStyle
+import app.maalu.ui.components.FormTextRow
 import app.maalu.ui.components.FormDialog
 import app.maalu.ui.components.MoneyText
 import app.maalu.ui.components.MorphTile
@@ -202,8 +205,13 @@ private fun NewGroupDialog(api: Api, onClose: () -> Unit, onCreated: (String) ->
         },
     ) {
         Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            CompactField(name, { name = it; error = null }, "Name", enabled = !busy, isError = error != null && groupNameProblem(name) != null, placeholder = "For example Trip to Male")
-            CompactField(note, { note = it.take(500) }, "Note (optional)", enabled = !busy, singleLine = false, minHeight = 80.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                FormTextRow(
+                    FormRowStyle("Name", Icons.Outlined.Inventory2, first = true), name, { name = it; error = null },
+                    hint = "For example Trip to Male", enabled = !busy, isError = error != null && groupNameProblem(name) != null,
+                )
+                FormTextRow(FormRowStyle("Note", Icons.Outlined.Notes, last = true), note, { note = it.take(500) }, hint = "Optional", singleLine = false, enabled = !busy)
+            }
             Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (chosen.isEmpty()) "No transactions chosen" else "${chosen.size} ${if (chosen.size == 1) "transaction" else "transactions"} chosen", style = MaterialTheme.typography.bodyLarge)

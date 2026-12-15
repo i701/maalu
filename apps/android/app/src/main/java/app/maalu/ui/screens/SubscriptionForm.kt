@@ -2,6 +2,11 @@
 
 package app.maalu.ui.screens
 
+import app.maalu.ui.components.FormTextRow
+import app.maalu.ui.components.FormRowStyle
+import app.maalu.ui.components.FormRow
+import app.maalu.ui.components.FormSwitchRow
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -123,42 +128,40 @@ fun SubscriptionFormScreen(api: Api, editing: Subscription?, onClose: () -> Unit
             }
         },
     ) {
-        Section("Name", Icons.Outlined.EventRepeat) {
-            CompactField(form.name, { set(form.copy(name = it.take(100))) }, "Name", enabled = !busy, isError = errorField == SubField.Name, placeholder = "For example Netflix")
-        }
-        Section("Amount", Icons.Outlined.Numbers) {
-            CompactField(
-                form.amount, { set(form.copy(amount = cleanAmount(it))) }, "Amount",
+        // what it is, one group of tiles, each field named once inside its tile
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            FormTextRow(
+                FormRowStyle("Name", Icons.Outlined.EventRepeat, first = true), form.name, { set(form.copy(name = it.take(100))) },
+                hint = "For example Netflix", enabled = !busy, isError = errorField == SubField.Name,
+            )
+            FormTextRow(
+                FormRowStyle("Amount", Icons.Outlined.Numbers), form.amount, { set(form.copy(amount = cleanAmount(it))) }, hint = "0.00",
                 keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), enabled = !busy, isError = errorField == SubField.Amount, suffix = currency,
-            placeholder = "0.00")
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("The amount changes each time", style = MaterialTheme.typography.bodyMedium)
-                    Text("A utility or server bill: payments are estimates until you enter the real amount.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Switch(checked = form.varies, onCheckedChange = { set(form.copy(varies = it)) }, enabled = !busy)
-            }
-        }
-        Section("Pay from", Icons.Outlined.AccountBalance) {
+            )
+            FormSwitchRow(
+                FormRowStyle("The amount changes each time", Icons.Outlined.Tune), "A utility or server bill: payments are estimates until you enter the real amount.",
+                form.varies, !busy,
+            ) { set(form.copy(varies = it)) }
             PickerField(
                 title = "Pay from", value = account?.let { Ref(it.id, it.name) }, placeholder = "No account chosen", anyLabel = "No account",
                 entries = accounts.map { Ref(it.id, it.name) },
                 detail = { r -> accounts.firstOrNull { it.id == r.id }?.let { app.maalu.data.formatMoney(it.balance, it.currency) } },
                 onPick = { r -> set(form.copy(accountId = r?.id, rate = r?.let { p -> accounts.firstOrNull { it.id == p.id }?.let { tidyRate(it.exchangeRate) } } ?: "1")) },
+                row = FormRowStyle("Pay from", Icons.Outlined.AccountBalance),
             )
-            if (foreign) CompactField(
-                form.rate, { set(form.copy(rate = cleanAmount(it))) }, "Exchange rate",
+            if (foreign) FormTextRow(
+                FormRowStyle("Exchange rate", Icons.Outlined.SwapHoriz), form.rate, { set(form.copy(rate = cleanAmount(it))) }, hint = "1 $currency = ? $baseCurrency",
                 keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), enabled = !busy, isError = errorField == SubField.Rate,
-            placeholder = "1 $currency = ? $baseCurrency")
-        }
-        Section("Vendor", Icons.Outlined.Storefront) {
-            VendorPickerField(api, form.vendor, onPick = { name, picked -> set(form.copy(vendor = name, category = if (form.category.isBlank()) picked?.defaultCategory ?: form.category else form.category)) })
-        }
-        Section("Category", Icons.Outlined.Category) {
+            )
+            VendorPickerField(
+                api, form.vendor,
+                onPick = { name, picked -> set(form.copy(vendor = name, category = if (form.category.isBlank()) picked?.defaultCategory ?: form.category else form.category)) },
+                row = FormRowStyle("Vendor", Icons.Outlined.Storefront),
+            )
             PickerField(
                 title = "Category", value = form.category.takeIf { it.isNotBlank() }?.let { Ref("", it) }, placeholder = "Choose or type a category", anyLabel = null,
                 searchable = true, allowCreate = true, entries = categories.map { Ref(it.id, it.name) }, onPick = { set(form.copy(category = it?.name ?: "")) },
-                isError = errorField == SubField.Category,
+                isError = errorField == SubField.Category, row = FormRowStyle("Category", Icons.Outlined.Category, last = true),
             )
         }
         Section("Paid by", Icons.Outlined.Payments) {
@@ -167,20 +170,22 @@ fun SubscriptionFormScreen(api: Api, editing: Subscription?, onClose: () -> Unit
             }
         }
         Section("How often", Icons.Outlined.Tune) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                CompactField(form.count, { set(form.copy(count = it.filter(Char::isDigit).take(2))) }, "Every", Modifier.weight(0.35f), KeyboardOptions(keyboardType = KeyboardType.Number), enabled = !busy, isError = errorField == SubField.Count, placeholder = "1")
-            }
+            FormTextRow(
+                FormRowStyle("Every", Icons.Outlined.EventRepeat, first = true, last = true), form.count, { set(form.copy(count = it.filter(Char::isDigit).take(2))) }, hint = "1",
+                keyboard = KeyboardOptions(keyboardType = KeyboardType.Number), enabled = !busy, isError = errorField == SubField.Count,
+            )
             SegmentedPills(IntervalUnits, form.unit, { set(form.copy(unit = it)) }, enabled = !busy)
         }
-        Section("First payment", Icons.Outlined.CalendarMonth) {
-            ChoiceChip(true, { pickingDate = true }, { Text(shortDate(form.startDate) + ", " + LocalDate.parse(form.startDate).year) })
-            Text("The schedule counts from this day.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Section("Number of payments", Icons.Outlined.Numbers) {
-            CompactField(
-                form.installments, { set(form.copy(installments = it.filter(Char::isDigit).take(3))) }, "Number of payments",
-                keyboard = KeyboardOptions(keyboardType = KeyboardType.Number), enabled = !busy, isError = errorField == SubField.Installments,
-            placeholder = "Leave empty if it goes on")
+        // when it runs: its first payment, and how many there are
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            FormRow(
+                FormRowStyle("First payment", Icons.Outlined.CalendarMonth, first = true), shortDate(form.startDate) + ", " + LocalDate.parse(form.startDate).year, "",
+                onClick = { if (!busy) pickingDate = true }, detail = "The schedule counts from this day.",
+            )
+            FormTextRow(
+                FormRowStyle("Number of payments", Icons.Outlined.Numbers, last = true), form.installments, { set(form.copy(installments = it.filter(Char::isDigit).take(3))) },
+                hint = "Leave empty if it goes on", keyboard = KeyboardOptions(keyboardType = KeyboardType.Number), enabled = !busy, isError = errorField == SubField.Installments,
+            )
         }
         Section("Remind me", Icons.Outlined.Notifications) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

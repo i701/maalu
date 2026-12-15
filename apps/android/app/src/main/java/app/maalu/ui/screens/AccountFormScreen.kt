@@ -2,6 +2,14 @@
 
 package app.maalu.ui.screens
 
+import app.maalu.ui.components.FormTextRow
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.outlined.CreditCard
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Numbers
+import androidx.compose.material.icons.outlined.Notes
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material.icons.outlined.Sync
@@ -160,15 +168,17 @@ private fun AccountFields(form: AccountForm, onForm: (AccountForm) -> Unit, l: L
         )
     }
 
-    CompactField(form.name, { onForm(form.copy(name = it.take(100))) }, "Name", enabled = enabled, isError = errorField == AccountField.Name, placeholder = "For example BML Current")
-
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        FormTextRow(
+            FormRowStyle("Name", Icons.Outlined.AccountBalanceWallet, first = true), form.name, { onForm(form.copy(name = it.take(100))) },
+            hint = "For example BML Current", enabled = enabled, isError = errorField == AccountField.Name,
+        )
         PickerField(
             title = "Kind of account", value = Ref(form.group, groupLabel(form.group)), placeholder = "Kind", anyLabel = null,
             entries = AccountGroupsInOrder.map { Ref(it, groupLabel(it)) },
             detail = { GroupHelp[it.id] },
             onPick = { r -> r?.let { onForm(form.copy(group = it.id)) } },
-            row = FormRowStyle("Kind", Icons.Outlined.Category, first = true),
+            row = FormRowStyle("Kind", Icons.Outlined.Category),
         )
         PickerField(
             title = "Currency", value = Ref(currency, currency), placeholder = l.base, anyLabel = null,
@@ -185,21 +195,28 @@ private fun AccountFields(form: AccountForm, onForm: (AccountForm) -> Unit, l: L
     }
 
     // only what this kind of account or currency needs
-    if (foreign) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        CompactField(
-            form.rate, { onForm(form.copy(rate = cleanAmount(it), rateTouched = true)) }, "Exchange rate",
-            keyboard = numbers, enabled = enabled, isError = errorField == AccountField.Rate, placeholder = "1 $currency = ? ${l.base}",
+    if (foreign) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        FormTextRow(
+            FormRowStyle("Exchange rate", Icons.Outlined.SwapHoriz, first = true), form.rate, { onForm(form.copy(rate = cleanAmount(it), rateTouched = true)) },
+            hint = "1 $currency = ? ${l.base}", keyboard = numbers, enabled = enabled, isError = errorField == AccountField.Rate,
         )
-        FormSwitchRow(FormRowStyle("Keep this rate up to date", Icons.Outlined.Sync, first = true, last = true), "Follows the market every day", form.autoRate, enabled) { onForm(form.copy(autoRate = it)) }
+        FormSwitchRow(FormRowStyle("Keep this rate up to date", Icons.Outlined.Sync, last = true), "Follows the market every day", form.autoRate, enabled) { onForm(form.copy(autoRate = it)) }
     }
-    if (form.group in CreditLimitGroups) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        CompactField(
-            form.creditLimit, { onForm(form.copy(creditLimit = cleanAmount(it))) }, "Credit limit (optional)",
-            keyboard = numbers, enabled = enabled, isError = errorField == AccountField.CreditLimit, suffix = currency,
+    if (form.group in CreditLimitGroups) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        val card = form.group == "card"
+        FormTextRow(
+            FormRowStyle("Credit limit", Icons.Outlined.CreditCard, first = true, last = !card), form.creditLimit, { onForm(form.copy(creditLimit = cleanAmount(it))) },
+            hint = "Optional", keyboard = numbers, enabled = enabled, isError = errorField == AccountField.CreditLimit, suffix = currency,
         )
-        if (form.group == "card") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CompactField(form.statementDay, { onForm(form.copy(statementDay = it.filter(Char::isDigit).take(2))) }, "Statement day", Modifier.weight(1f), KeyboardOptions(keyboardType = KeyboardType.Number), enabled = enabled, isError = errorField == AccountField.Days)
-            CompactField(form.dueDay, { onForm(form.copy(dueDay = it.filter(Char::isDigit).take(2))) }, "Due day", Modifier.weight(1f), KeyboardOptions(keyboardType = KeyboardType.Number), enabled = enabled, isError = errorField == AccountField.Days)
+        if (card) {
+            FormTextRow(
+                FormRowStyle("Statement day", Icons.Outlined.Event), form.statementDay, { onForm(form.copy(statementDay = it.filter(Char::isDigit).take(2))) },
+                hint = "Day of the month", keyboard = KeyboardOptions(keyboardType = KeyboardType.Number), enabled = enabled, isError = errorField == AccountField.Days,
+            )
+            FormTextRow(
+                FormRowStyle("Payment due day", Icons.Outlined.Schedule, last = true), form.dueDay, { onForm(form.copy(dueDay = it.filter(Char::isDigit).take(2))) },
+                hint = "Day of the month", keyboard = KeyboardOptions(keyboardType = KeyboardType.Number), enabled = enabled, isError = errorField == AccountField.Days,
+            )
         }
     }
 
@@ -211,8 +228,10 @@ private fun AccountFields(form: AccountForm, onForm: (AccountForm) -> Unit, l: L
         DisclosureRow("More details", form.detailsSummary(), open) { open = !open }
         Disclosure(open) {
             Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                CompactField(form.number, { onForm(form.copy(number = it.take(34))) }, "Account number (optional)", enabled = enabled)
-                CompactField(form.description, { onForm(form.copy(description = it.take(300))) }, "Add a note", Modifier.fillMaxWidth(), singleLine = false, enabled = enabled)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    FormTextRow(FormRowStyle("Account number", Icons.Outlined.Numbers, first = true), form.number, { onForm(form.copy(number = it.take(34))) }, hint = "Optional", enabled = enabled)
+                    FormTextRow(FormRowStyle("Note", Icons.Outlined.Notes, last = true), form.description, { onForm(form.copy(description = it.take(300))) }, hint = "Optional", singleLine = false, enabled = enabled)
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (!liability) FormSwitchRow(
                         FormRowStyle("I spend from it", Icons.Outlined.ShoppingBag, first = true), "Counts toward what you can spend",

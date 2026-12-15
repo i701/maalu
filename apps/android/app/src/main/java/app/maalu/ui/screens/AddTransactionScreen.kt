@@ -155,6 +155,7 @@ import app.maalu.data.withAccount
 import app.maalu.data.withDate
 import app.maalu.data.withVendor
 import app.maalu.ui.components.CompactField
+import app.maalu.ui.components.FormTextRow
 import app.maalu.ui.components.PickerField
 import app.maalu.ui.components.VendorPickerField
 import app.maalu.ui.components.SegmentedPills
@@ -493,13 +494,12 @@ private fun Form(
                     }
                     VendorSection(form, onForm)
                 }
-                FormRow(FormRowStyle("Date", Icons.Outlined.CalendarMonth, first = form.type == "transfer", last = true), dateLabel(form.date, LocalDate.now()), "", onClick = { if (!busy) pickingDate = true })
+                FormRow(FormRowStyle("Date", Icons.Outlined.CalendarMonth, first = form.type == "transfer", last = !foreign), dateLabel(form.date, LocalDate.now()), "", onClick = { if (!busy) pickingDate = true })
+                if (foreign) FormTextRow(
+                    FormRowStyle("Exchange rate", Icons.Outlined.SwapHoriz, last = true), form.rate, { onForm(form.copy(rate = cleanAmount(it))) }, hint = "1 $currency = ? $base",
+                    keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), enabled = !busy, isError = errorField == FormField.Rate,
+                )
             }
-            if (foreign) CompactField(
-                form.rate, { onForm(form.copy(rate = cleanAmount(it))) }, "Exchange rate",
-                keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), enabled = !busy, isError = errorField == FormField.Rate,
-                placeholder = "1 $currency = ? $base",
-            )
 
             // open from the start when something in it is already set (editing, a template), and again when that changes
             val detailsSet = form.hasDetails()
@@ -549,19 +549,13 @@ private fun Form(
                         }
 
                         FieldGroup("Extras") {
-                            CompactField(form.note, { onForm(form.copy(note = it.take(500))) }, "Add a note", Modifier.fillMaxWidth().padding(bottom = 8.dp), singleLine = false, enabled = !busy)
-                            if (form.type != "transfer" && o.tags.isNotEmpty()) FlowRow(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                o.tags.forEach { tag ->
-                                    val on = tag.name in form.tags
-                                    ChoiceChip(on, { onForm(form.copy(tags = if (on) form.tags - tag.name else form.tags + tag.name)) }, { Text(tag.name) })
-                                }
-                            }
+                            FormTextRow(FormRowStyle("Note", Icons.Outlined.Notes, first = true), form.note, { onForm(form.copy(note = it.take(500))) }, hint = "Optional", singleLine = false, enabled = !busy)
                             // where it happened, marked on a map; the Places screen shows where spending went
                             val api = LocalApi.current
                             var marking by remember { mutableStateOf(false) }
                             val marked = form.latitude.isNotBlank() && form.longitude.isNotBlank()
                             FormRow(
-                                FormRowStyle("Location", Icons.Outlined.LocationOn, first = true, last = true),
+                                FormRowStyle("Location", Icons.Outlined.LocationOn, last = true),
                                 if (marked) app.maalu.data.placeLabel(form.place, form.latitude, form.longitude) else null, "Optional",
                                 onClick = { if (!busy) marking = true },
                                 trailing = if (!marked) null else ({ IconButton(onClick = { onForm(form.copy(latitude = "", longitude = "", place = "")) }, enabled = !busy) { Icon(Icons.Outlined.Close, "Remove the location") } }),
@@ -571,6 +565,12 @@ private fun Form(
                                 onClose = { marking = false },
                                 onDone = { spot -> marking = false; onForm(if (spot == null) form.copy(latitude = "", longitude = "", place = "") else form.copy(latitude = spot.latitude, longitude = spot.longitude, place = spot.place)) },
                             )
+                            if (form.type != "transfer" && o.tags.isNotEmpty()) FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                o.tags.forEach { tag ->
+                                    val on = tag.name in form.tags
+                                    ChoiceChip(on, { onForm(form.copy(tags = if (on) form.tags - tag.name else form.tags + tag.name)) }, { Text(tag.name) })
+                                }
+                            }
                         }
                         extra?.invoke()
                     }

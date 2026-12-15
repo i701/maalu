@@ -2,6 +2,11 @@
 
 package app.maalu.ui.screens
 
+import app.maalu.ui.components.FormTextRow
+import app.maalu.ui.components.FormRowStyle
+import app.maalu.ui.components.FormRow
+import app.maalu.ui.components.FormNote
+import androidx.compose.material.icons.outlined.Phone
 import app.maalu.ui.components.StageAdd
 import app.maalu.ui.components.SecondaryButton
 import app.maalu.ui.components.DangerButton
@@ -321,30 +326,34 @@ private fun VendorFormScreen(api: Api, editing: Vendor?, onClose: () -> Unit, on
             }
         },
     ) {
-        Section("Name", Icons.Outlined.Storefront) {
-            CompactField(form.name, { nameError = false; form = form.copy(name = it.take(100)) }, "Name", enabled = !busy, isError = nameError, placeholder = "For example Ensis Mart")
-        }
-        Section("Usual place", Icons.Outlined.LocationOn) {
-            val marked = form.latitude.isNotBlank() && form.longitude.isNotBlank()
-            if (!marked) SecondaryButton(onClick = { marking = true }, enabled = !busy) {
-                Icon(Icons.Outlined.LocationOn, null, Modifier.padding(end = 6.dp)); Text("Mark where it is")
-            } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ChoiceChip(selected = true, onClick = { marking = true }, label = { Text(placeLabel(form.place, form.latitude, form.longitude), maxLines = 1) }, modifier = Modifier.weight(1f, fill = false))
-                IconButton(onClick = { form = form.copy(latitude = "", longitude = "", place = "") }, enabled = !busy) { Icon(Icons.Outlined.Close, "Remove the place") }
-            }
-            Text("Picking this vendor on a transaction marks this place on it, unless one is already marked.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (marking) LocationDialog(
-                api, initial = if (marked) Spot(form.latitude, form.longitude, form.place) else null, onClose = { marking = false },
-                onDone = { spot -> marking = false; form = if (spot == null) form.copy(latitude = "", longitude = "", place = "") else form.copy(latitude = spot.latitude, longitude = spot.longitude, place = spot.place) },
+        // what it is and what it usually brings: one group of tiles, each named once inside its tile
+        val marked = form.latitude.isNotBlank() && form.longitude.isNotBlank()
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            FormTextRow(
+                FormRowStyle("Name", Icons.Outlined.Storefront, first = true), form.name, { nameError = false; form = form.copy(name = it.take(100)) },
+                hint = "For example Ensis Mart", enabled = !busy, isError = nameError,
             )
-        }
-        Section("Usually", Icons.Outlined.Category) {
             PickerField(
-                title = "Usual category", value = form.defaultCategory.takeIf { it.isNotBlank() }?.let { Ref("", it) }, placeholder = "A usual category (optional)", anyLabel = "None",
+                title = "Usual category", value = form.defaultCategory.takeIf { it.isNotBlank() }?.let { Ref("", it) }, placeholder = "Optional", anyLabel = "None",
                 searchable = true, allowCreate = true, entries = categories.map { Ref(it.id, it.name) }, onPick = { form = form.copy(defaultCategory = it?.name ?: "") },
+                row = FormRowStyle("Usual category", Icons.Outlined.Category),
             )
-            Text("Picking this vendor on a transaction fills in the category and tags it usually gets.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FormRow(
+                FormRowStyle("Usual place", Icons.Outlined.LocationOn), if (marked) placeLabel(form.place, form.latitude, form.longitude) else null, "Mark where it is",
+                onClick = { if (!busy) marking = true },
+                trailing = if (!marked) null else ({ IconButton(onClick = { form = form.copy(latitude = "", longitude = "", place = "") }, enabled = !busy) { Icon(Icons.Outlined.Close, "Remove the place") } }),
+            )
+            PickerField(
+                title = "Currency", value = form.currency.takeIf { it.isNotBlank() }?.let { Ref(it, it) }, placeholder = "Optional", anyLabel = "None",
+                searchable = true, entries = currencies.map { Ref(it, it) }, onPick = { form = form.copy(currency = it?.id ?: "") },
+                row = FormRowStyle("Usual currency", Icons.Outlined.Payments, last = true),
+            )
         }
+        FormNote("Picking this vendor on a transaction fills in its usual category, tags and place where they are still empty.")
+        if (marking) LocationDialog(
+            api, initial = if (marked) Spot(form.latitude, form.longitude, form.place) else null, onClose = { marking = false },
+            onDone = { spot -> marking = false; form = if (spot == null) form.copy(latitude = "", longitude = "", place = "") else form.copy(latitude = spot.latitude, longitude = spot.longitude, place = spot.place) },
+        )
         if (tags.isNotEmpty()) Section("Usual tags", Icons.Outlined.Sell) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 tags.forEach { t ->
@@ -358,14 +367,10 @@ private fun VendorFormScreen(api: Api, editing: Vendor?, onClose: () -> Unit, on
                 listOf<Pair<Boolean?, String>>(null to "Not set", true to "Local", false to "Foreign"), form.isLocal, { form = form.copy(isLocal = it) },
                 enabled = !busy,
             )
-            CompactField(form.address, { form = form.copy(address = it.take(200)) }, "Address (optional)", enabled = !busy)
-            CompactField(form.contact, { form = form.copy(contact = it.take(200)) }, "Phone or email (optional)", enabled = !busy)
-        }
-        Section("Currency", Icons.Outlined.Payments) {
-            PickerField(
-                title = "Currency", value = form.currency.takeIf { it.isNotBlank() }?.let { Ref(it, it) }, placeholder = "Usual currency (optional)", anyLabel = "None",
-                searchable = true, entries = currencies.map { Ref(it, it) }, onPick = { form = form.copy(currency = it?.id ?: "") },
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                FormTextRow(FormRowStyle("Address", Icons.Outlined.LocationOn, first = true), form.address, { form = form.copy(address = it.take(200)) }, hint = "Optional", enabled = !busy)
+                FormTextRow(FormRowStyle("Phone or email", Icons.Outlined.Phone, last = true), form.contact, { form = form.copy(contact = it.take(200)) }, hint = "Optional", enabled = !busy)
+            }
         }
     }
 }

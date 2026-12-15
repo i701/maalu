@@ -1,5 +1,8 @@
 package app.maalu.ui.screens
 
+import app.maalu.ui.components.FormTextRow
+import app.maalu.ui.components.FormRowStyle
+import app.maalu.ui.components.FormNote
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.BottomSheetDefaults
 import app.maalu.ui.components.GlowDragHandle
@@ -153,28 +156,28 @@ fun FiltersSheet(api: Api, initial: TxFilters, onApply: (TxFilters) -> Unit, onD
                 if (o == null) {
                     Text("Loading your accounts, categories and tags…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
-                    Section("Account", Icons.Outlined.AccountBalance) {
+                    // where it went and what it was: one group of tiles, each named once inside its tile
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         PickerField(
                             title = "Account", value = draft.account, placeholder = "Any account",
                             entries = o.accounts.map { Ref(it.id, it.name) },
                             detail = { r -> o.accounts.firstOrNull { it.id == r.id }?.let(::accountDetail) },
                             onPick = { draft = draft.copy(account = it) },
+                            row = FormRowStyle("Account", Icons.Outlined.AccountBalance, first = true),
                         )
-                    }
-                    if (o.cards.isNotEmpty()) Section("Card", Icons.Outlined.CreditCard) {
-                        PickerField(
+                        if (o.cards.isNotEmpty()) PickerField(
                             title = "Card", value = draft.card, placeholder = "Any card",
                             entries = o.cards.map { Ref(it.id, it.text()) },
                             detail = { r -> o.cards.firstOrNull { it.id == r.id }?.account?.name },
                             onPick = { draft = draft.copy(card = it) },
+                            row = FormRowStyle("Card", Icons.Outlined.CreditCard),
                         )
-                    }
-                    Section("Category", Icons.Outlined.Category) {
                         PickerField(
                             title = "Category", value = draft.category, placeholder = "Any category",
                             searchable = true,
                             entries = categoryEntries(o.categories),
                             onPick = { draft = draft.copy(category = it) },
+                            row = FormRowStyle("Category", Icons.Outlined.Category, last = true),
                         )
                     }
                     if (o.tags.isNotEmpty()) Section("Tags", Icons.Outlined.Sell) {
@@ -208,13 +211,11 @@ fun FiltersSheet(api: Api, initial: TxFilters, onApply: (TxFilters) -> Unit, onD
                         }
                     }
                 }
-                Section("Amount", Icons.Outlined.Numbers) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        CompactField(draft.min, { draft = draft.copy(min = cleanAmount(it)) }, "Min", Modifier.weight(1f), KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                        CompactField(draft.max, { draft = draft.copy(max = cleanAmount(it)) }, "Max", Modifier.weight(1f), KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                    }
-                    Text("In each transaction's own currency.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    FormTextRow(FormRowStyle("At least", Icons.Outlined.Numbers, first = true), draft.min, { draft = draft.copy(min = cleanAmount(it)) }, hint = "Any amount", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                    FormTextRow(FormRowStyle("At most", Icons.Outlined.Numbers, last = true), draft.max, { draft = draft.copy(max = cleanAmount(it)) }, hint = "Any amount", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 }
+                FormNote("Amounts are in each transaction's own currency.")
             }
             PrimaryButton(onClick = { onApply(draft) },
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 24.dp),

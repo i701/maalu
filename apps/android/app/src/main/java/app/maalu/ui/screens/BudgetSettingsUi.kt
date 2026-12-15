@@ -1,5 +1,10 @@
 package app.maalu.ui.screens
 
+import app.maalu.ui.components.FormTextRow
+import app.maalu.ui.components.FormRowStyle
+import app.maalu.ui.components.FormNote
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -57,9 +62,12 @@ fun BudgetSettingsDialog(api: Api, budget: Budget, onClose: () -> Unit, onDone: 
             }
         },
     ) {
-        Section("Month starts on day", Icons.Outlined.CalendarMonth) {
-            CompactField(day, { day = it.filter(Char::isDigit).take(2); dayProblem = null }, "Day of the month", keyboard = KeyboardOptions(keyboardType = KeyboardType.Number), enabled = !busy, isError = dayProblem != null, placeholder = "1")
-            Text(dayProblem ?: "1 to $MAX_START_DAY. Set it just before the day you are usually paid. The budget and the reports both follow it.", style = MaterialTheme.typography.bodySmall, color = if (dayProblem != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FormTextRow(
+                FormRowStyle("Month starts on day", Icons.Outlined.CalendarMonth, first = true, last = true), day, { day = it.filter(Char::isDigit).take(2); dayProblem = null },
+                hint = "1", keyboard = KeyboardOptions(keyboardType = KeyboardType.Number), enabled = !busy, isError = dayProblem != null,
+            )
+            FormNote(dayProblem ?: "1 to $MAX_START_DAY. Set it just before the day you are usually paid. The budget and the reports both follow it.", isError = dayProblem != null)
         }
         Section("Warn at ${percent.roundToInt()}%", Icons.Outlined.Warning) {
             Slider(value = percent, onValueChange = { percent = it }, valueRange = 1f..100f, enabled = !busy, steps = 0, modifier = Modifier.fillMaxWidth())

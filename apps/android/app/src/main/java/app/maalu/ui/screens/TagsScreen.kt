@@ -2,6 +2,9 @@
 
 package app.maalu.ui.screens
 
+import app.maalu.ui.components.FormTextRow
+import app.maalu.ui.components.FormRowStyle
+import app.maalu.ui.components.FormNote
 import app.maalu.ui.components.StageAdd
 import app.maalu.ui.components.SecondaryButton
 import app.maalu.ui.components.DangerButton
@@ -232,9 +235,10 @@ private fun TagFormScreen(api: Api, existing: List<Tag>, editing: Tag?, onClose:
             }
         },
     ) {
-        Section("Name", Icons.Outlined.Sell) {
-            CompactField(name, { nameError = false; name = it.take(50) }, "Name", enabled = !busy, isError = nameError, placeholder = "For example weekly")
-            Text("A tag's colour is picked for you.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        FormTextRow(
+            FormRowStyle("Name", Icons.Outlined.Sell, first = true, last = true), name, { nameError = false; name = it.take(50) },
+            hint = "For example weekly", enabled = !busy, isError = nameError,
+        )
+        FormNote("A tag's colour is picked for you.")
     }
 }

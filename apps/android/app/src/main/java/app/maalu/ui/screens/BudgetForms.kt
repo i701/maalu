@@ -12,6 +12,10 @@ import app.maalu.data.categorySummary
 import app.maalu.ui.components.FormSwitchRow
 import app.maalu.ui.components.FormRowStyle
 import app.maalu.ui.components.FormRow
+import app.maalu.ui.components.FormTextRow
+import androidx.compose.material.icons.outlined.DonutLarge
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Savings
 import app.maalu.ui.components.DisclosureRow
 import app.maalu.ui.components.Disclosure
 import app.maalu.ui.components.BigAmountField
@@ -129,7 +133,10 @@ fun LineFormScreen(api: Api, currency: String, budget: Budget, start: LineForm?,
             BigAmountField(form.amount, { errorField = null; form = form.copy(amount = cleanAmount(it)) }, currency, enabled = !busy, isError = errorField == LineField.Amount)
             Caption(if (oneTotal) "One total for these dates" else "Limit for each period")
         }
-        CompactField(form.name, { errorField = null; form = form.copy(name = it.take(100)) }, "Name", enabled = !busy, isError = errorField == LineField.Name, placeholder = "For example Food")
+        FormTextRow(
+            FormRowStyle("Name", Icons.Outlined.DonutLarge, first = true, last = true), form.name, { errorField = null; form = form.copy(name = it.take(100)) },
+            hint = "For example Food", enabled = !busy, isError = errorField == LineField.Name,
+        )
 
         // closed, it names what is chosen; it opens by itself when nothing is
         var choosing by rememberSaveable { mutableStateOf(false) }
@@ -238,14 +245,19 @@ fun GoalFormScreen(api: Api, currency: String, editing: Goal?, onClose: () -> Un
             BigAmountField(form.target, { errorField = null; form = form.copy(target = cleanAmount(it)) }, currency, enabled = !busy, isError = errorField == GoalField.Target)
             Caption("How much to save")
         }
-        CompactField(form.name, { errorField = null; form = form.copy(name = it.take(100)) }, "Name", enabled = !busy, isError = errorField == GoalField.Name, placeholder = "For example Trip to Sri Lanka")
-        PickerField(
-            title = "Account to follow", value = form.account, placeholder = "None: set aside by hand", anyLabel = "None: I set money aside by hand",
-            entries = accounts.orEmpty().filter { it.group !in LiabilityGroups }.map { Ref(it.id, it.name) },
-            detail = { r -> accounts.orEmpty().firstOrNull { it.id == r.id }?.let { formatMoney(it.balance, it.currency) } },
-            onPick = { form = form.copy(account = it) },
-            row = FormRowStyle("Follows an account", Icons.Outlined.AccountBalance, first = true, last = true),
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            FormTextRow(
+                FormRowStyle("Name", Icons.Outlined.Flag, first = true), form.name, { errorField = null; form = form.copy(name = it.take(100)) },
+                hint = "For example Trip to Sri Lanka", enabled = !busy, isError = errorField == GoalField.Name,
+            )
+            PickerField(
+                title = "Account to follow", value = form.account, placeholder = "None: set aside by hand", anyLabel = "None: I set money aside by hand",
+                entries = accounts.orEmpty().filter { it.group !in LiabilityGroups }.map { Ref(it.id, it.name) },
+                detail = { r -> accounts.orEmpty().firstOrNull { it.id == r.id }?.let { formatMoney(it.balance, it.currency) } },
+                onPick = { form = form.copy(account = it) },
+                row = FormRowStyle("Follows an account", Icons.Outlined.AccountBalance, last = true),
+            )
+        }
 
         // open from the start when something in it is already set (editing)
         val planSet = form.monthly.isNotBlank() || form.targetDate != null
@@ -257,13 +269,13 @@ fun GoalFormScreen(api: Api, currency: String, editing: Goal?, onClose: () -> Un
                     .joinToString(" · ").ifEmpty { "Monthly amount and date, optional" }, planning,
             ) { planning = !planning }
             Disclosure(planning) {
-                Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CompactField(
-                        form.monthly, { errorField = null; form = form.copy(monthly = cleanAmount(it)) }, "Put aside each month",
-                        keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), enabled = !busy, isError = errorField == GoalField.Monthly, suffix = currency,
+                Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    FormTextRow(
+                        FormRowStyle("Put aside each month", Icons.Outlined.Savings, first = true), form.monthly, { errorField = null; form = form.copy(monthly = cleanAmount(it)) },
+                        hint = "Optional", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), enabled = !busy, isError = errorField == GoalField.Monthly, suffix = currency,
                     )
                     FormRow(
-                        FormRowStyle("Target date", Icons.Outlined.Event, first = true, last = true), form.targetDate?.let(::shortDate), "Optional", onClick = { if (!busy) pickingDate = true },
+                        FormRowStyle("Target date", Icons.Outlined.Event, last = true), form.targetDate?.let(::shortDate), "Optional", onClick = { if (!busy) pickingDate = true },
                         trailing = if (form.targetDate == null) null else ({ IconButton(onClick = { form = form.copy(targetDate = null) }, enabled = !busy) { Icon(Icons.Outlined.Close, "Remove the date") } }),
                     )
                 }
