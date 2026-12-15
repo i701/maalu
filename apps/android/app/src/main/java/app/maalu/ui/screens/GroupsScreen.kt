@@ -8,7 +8,7 @@ import app.maalu.ui.theme.incomeInk
 import app.maalu.ui.components.elevation
 import app.maalu.ui.components.fadingEdges
 import androidx.compose.material3.BottomSheetDefaults
-import app.maalu.ui.components.glowSheet
+import app.maalu.ui.components.GlowDragHandle
 import app.maalu.ui.components.glowTopBarColors
 import app.maalu.ui.components.glowBackground
 import app.maalu.ui.components.fadeInOnAppear
@@ -235,7 +235,7 @@ private fun GroupSheet(api: Api, id: String, onClose: () -> Unit, onChanged: () 
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = androidx.compose.ui.graphics.Color.Transparent, modifier = Modifier.glowSheet(BottomSheetDefaults.ContainerColor)) {
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = BottomSheetDefaults.ContainerColor, dragHandle = { GlowDragHandle() }) {
         val g = group
         when {
             failed != null -> Text(failed ?: "", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(24.dp))

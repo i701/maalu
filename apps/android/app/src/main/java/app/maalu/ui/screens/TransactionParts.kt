@@ -8,7 +8,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import app.maalu.ui.theme.incomeInk
 import androidx.compose.material3.BottomSheetDefaults
-import app.maalu.ui.components.glowSheet
+import app.maalu.ui.components.GlowDragHandle
 import app.maalu.ui.theme.tintIcon
 import androidx.compose.material3.OutlinedButton
 import app.maalu.data.canLinkAsTransfer
@@ -231,7 +231,7 @@ fun amountColor(t: Transaction) = when (t.type) {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DetailSheet(t: Transaction, onEdit: (() -> Unit)?, onDelete: () -> Unit, onClose: () -> Unit, onPay: (() -> Unit)? = null, onSplit: (() -> Unit)? = null, onMakeSubscription: (() -> Unit)? = null, onLinkTransfer: (() -> Unit)? = null, matchCount: Int = 0, onDuplicate: (() -> Unit)? = null, onRefund: (() -> Unit)? = null, onEditRefund: (() -> Unit)? = null, onLinkRefund: (() -> Unit)? = null, receipts: (@Composable () -> Unit)? = null) {
-    ModalBottomSheet(onDismissRequest = onClose, containerColor = Color.Transparent, modifier = Modifier.glowSheet(BottomSheetDefaults.ContainerColor)) {
+    ModalBottomSheet(onDismissRequest = onClose, containerColor = BottomSheetDefaults.ContainerColor, dragHandle = { GlowDragHandle() }) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CategoryLabel(t)

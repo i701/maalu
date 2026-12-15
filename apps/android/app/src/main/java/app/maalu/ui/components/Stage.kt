@@ -363,12 +363,17 @@ private fun DrawScope.drawGlow(g: Glow, dark: Boolean) {
         }
         GlowShape.Quiet -> if (dark) {
             drawRect(Brush.verticalGradient(0.5f to f.night.copy(alpha = 0f), 1f to f.night))
-            ellipse(0.5f, 1.16f, 1.9f, 0.44f, 0f to f.deep.copy(alpha = 0.75f), 0.45f to f.dim.copy(alpha = 0.4f), 1f to f.dim.copy(alpha = 0f))
+            ellipse(0.5f, 1.16f, 1.9f, 0.44f, *quietLight(f, dark))
         } else {
-            ellipse(0.5f, 1.16f, 1.9f, 0.46f, 0f to f.main.copy(alpha = 0.7f), 0.45f to f.pale.copy(alpha = 0.55f), 1f to f.pale.copy(alpha = 0f))
+            ellipse(0.5f, 1.16f, 1.9f, 0.46f, *quietLight(f, dark))
         }
     }
 }
+
+/** The quiet recipe's light (Transactions' own), shared with the top of a sheet so the two match. */
+internal fun quietLight(f: GlowFamily, dark: Boolean): Array<Pair<Float, Color>> =
+    if (dark) arrayOf(0f to f.deep.copy(alpha = 0.75f), 0.45f to f.dim.copy(alpha = 0.4f), 1f to f.dim.copy(alpha = 0f))
+    else arrayOf(0f to f.main.copy(alpha = 0.7f), 0.45f to f.pale.copy(alpha = 0.55f), 1f to f.pale.copy(alpha = 0f))
 
 /**
  * A radial gradient stretched into an ellipse, centred at ([cx], [cy]) and reaching [rx] of the width and [ry] of the height, as CSS

@@ -11,7 +11,7 @@ import app.maalu.ui.components.elevation
 import androidx.compose.foundation.lazy.rememberLazyListState
 import app.maalu.ui.components.fadingEdges
 import androidx.compose.material3.BottomSheetDefaults
-import app.maalu.ui.components.glowSheet
+import app.maalu.ui.components.GlowDragHandle
 import app.maalu.ui.components.SpringBar
 import app.maalu.ui.components.fadeInOnAppear
 import app.maalu.ui.components.springItem
@@ -317,7 +317,7 @@ private fun SheetActions(onEdit: (() -> Unit)?, onDelete: (() -> Unit)?, editIsM
 
 @Composable
 private fun FixedSheet(f: FixedLine, currency: String, onEdit: () -> Unit, onRepeat: () -> Unit, onDelete: () -> Unit, onClose: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onClose, containerColor = androidx.compose.ui.graphics.Color.Transparent, modifier = Modifier.glowSheet(MaterialTheme.colorScheme.surfaceContainerLow)) {
+    ModalBottomSheet(onDismissRequest = onClose, containerColor = MaterialTheme.colorScheme.surfaceContainerLow, dragHandle = { GlowDragHandle() }) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(f.name, style = MaterialTheme.typography.titleMedium)
             FixedRow(f, currency)
