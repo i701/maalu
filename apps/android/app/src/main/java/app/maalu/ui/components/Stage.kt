@@ -421,7 +421,9 @@ fun SectionDial(labels: List<String>, at: Int, lit: Boolean, onPick: (Int) -> Un
                     .offset { IntOffset((shift + slot * i).roundToPx(), 0) }
                     .width(slot)
                     .fillMaxHeight()
-                    .selectable(selected = chosen, role = Role.Tab, onClick = { onPick(i) }),
+                    // no highlight: the chosen name already grows and takes the accent, and the press and hover layer lingered as a grey
+                    // block behind a name (under a mouse, and on phones after a tap while the dial slid); still a tab to screen readers
+                    .selectable(selected = chosen, interactionSource = null, indication = null, role = Role.Tab, onClick = { onPick(i) }),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

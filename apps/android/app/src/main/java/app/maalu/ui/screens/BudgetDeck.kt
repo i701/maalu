@@ -458,6 +458,8 @@ private fun LimitBar(spent: BigDecimal, limit: BigDecimal, fill: Color, currency
     val over = of((s - lim).max(BigDecimal.ZERO))
     val paceAmount = pace?.let { lim.multiply(it.share).setScale(2, RoundingMode.HALF_EVEN) }
     val mark = MaterialTheme.colorScheme.onSurface
+    // dark ink on a light fill (lime, amber), white on a dark one (the ink a light stage fills with)
+    val onFill = if (fill.luminance() > 0.4f) OnLime else Color.White
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row {
             Text("Spent ${formatMoney(s.toPlainString(), currency)}", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
@@ -482,7 +484,9 @@ private fun LimitBar(spent: BigDecimal, limit: BigDecimal, fill: Color, currency
                 }
                 paceAmount?.let { p ->
                     val x = size.width * of(p)
-                    drawLine(mark, Offset(x, 0f), Offset(x, size.height), strokeWidth = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())))
+                    // over the fill the mark takes the fill's own ink, as the page's ink (white in dark) vanished on lime; past it, the page's
+                    val ink = if (x <= size.width * within) onFill else mark
+                    drawLine(ink, Offset(x, 0f), Offset(x, size.height), strokeWidth = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())))
                 }
             }
         }
@@ -696,11 +700,6 @@ internal fun GoalPage(g: Goal, onMoney: () -> Unit, onEdit: () -> Unit, onDelete
 @Composable
 private fun DetailRows(rows: List<Pair<String, String>>) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(frost()).border(frostBorder(), RoundedCornerShape(20.dp)).padding(horizontal = 18.dp, vertical = 6.dp)) {
-        rows.forEach { (label, value) ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            }
-        }
+        rows.forEach { (label, value) -> DetailRow(label, value) }
     }
 }

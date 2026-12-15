@@ -519,12 +519,24 @@ private fun latestWords(a: Account, latest: List<Transaction>?, total: Int, fail
 @Composable
 private fun AccountDetails(a: Account, base: String?) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(frost()).border(frostBorder(), RoundedCornerShape(20.dp)).padding(horizontal = 18.dp, vertical = 6.dp)) {
-        accountDetails(a, base).forEach { (label, value) ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            }
-        }
+        accountDetails(a, base).forEach { (label, value) -> DetailRow(label, value) }
+    }
+}
+
+/**
+ * A detail as its label and value, side by side with the value on the right. A long value (a note) goes under its label: beside it,
+ * it took the row's whole width and squeezed the label to a letter a line.
+ */
+@Composable
+internal fun DetailRow(label: String, value: String) {
+    val labelStyle = MaterialTheme.typography.bodyMedium
+    if (value.length > 24) Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = labelStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = labelStyle, fontWeight = FontWeight.Medium)
+    }
+    else Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(label, Modifier.weight(1f), style = labelStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = labelStyle, fontWeight = FontWeight.Medium)
     }
 }
 

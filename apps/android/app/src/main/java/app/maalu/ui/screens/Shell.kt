@@ -527,8 +527,12 @@ private fun AddChoice(title: String, note: String?, modifier: Modifier, loud: Bo
         color = if (loud) app.maalu.ui.theme.Lime else MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = if (loud) app.maalu.ui.theme.OnLime else MaterialTheme.colorScheme.onSurface,
     ) {
-        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+        Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            // one line, a little smaller where a narrow phone leaves a third of the row too little for "Transfer"
+            Text(
+                title, style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false,
+                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp), maxFontSize = MaterialTheme.typography.titleMedium.fontSize),
+            )
             if (note != null) Text(note, Modifier.alpha(0.7f), style = MaterialTheme.typography.labelMedium)
         }
     }
