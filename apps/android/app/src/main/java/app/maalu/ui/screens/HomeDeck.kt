@@ -45,6 +45,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -619,16 +620,21 @@ internal fun PartHero(label: String, figure: String) {
 }
 
 private val HeroStyle = TextStyle(fontFamily = InstrumentSerif, fontWeight = FontWeight.Normal, fontSize = 88.sp, lineHeight = 92.sp, letterSpacing = (-0.01).em)
-private val SentenceStyle = TextStyle(fontFamily = Sora, fontWeight = FontWeight.Medium, fontSize = 20.sp, lineHeight = 34.sp)
+private val SentenceStyle = TextStyle(fontFamily = Sora, fontWeight = FontWeight.Normal, fontSize = 20.sp, lineHeight = 34.sp)
+
+/** How much of the ink a sentence's plain words take, so the marks in full ink carry it. */
+private const val SentenceWordInk = 0.8f
 
 /**
  * The part's sentence, in Sora. What it marks with `[brackets]` follows one rule ([sentenceRuns]): money and percentages are
  * figures, upright in Instrument Serif a size up; a name (an account, a category, a goal) is the serif's italic; a count or a span
- * of time ("3 months") stays in Sora, only bolder. The lead figure, the one the big figure repeats, takes the accent.
+ * of time ("3 months") stays in Sora, only bolder. The lead figure, the one the big figure repeats, takes the accent. The plain
+ * words between them are regular and a little faint, so the marks, in full ink, are what the eye picks out.
  */
 @Composable
 internal fun Sentence(text: String, tones: List<Color?> = emptyList()) {
     val accent = MaterialTheme.colorScheme.primary
+    val ink = LocalContentColor.current
     val marked = buildAnnotatedString {
         // [tones] colours the marks in order, in place of the accent (the timeline's spent in red, what came in in green)
         var mark = 0
@@ -639,18 +645,18 @@ internal fun Sentence(text: String, tones: List<Color?> = emptyList()) {
             val word = if (r.kind == MarkKind.Name) r.text else r.text.replace(' ', '\u00A0')
             when (r.kind) {
                 null -> append(r.text)
-                MarkKind.Count -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(word) }
+                MarkKind.Count -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = ink)) { append(word) }
                 else -> withStyle(
                     SpanStyle(
                         fontFamily = InstrumentSerif, fontWeight = FontWeight.Normal, fontSize = 1.4.em,
                         fontStyle = if (r.kind == MarkKind.Name) FontStyle.Italic else FontStyle.Normal,
-                        color = tone ?: if (r.lead) accent else Color.Unspecified,
+                        color = tone ?: if (r.lead) accent else ink,
                     ),
                 ) { append(word) }
             }
         }
     }
-    Text(marked, style = SentenceStyle)
+    Text(marked, style = SentenceStyle, color = ink.copy(alpha = ink.alpha * SentenceWordInk))
 }
 
 @Composable
