@@ -596,7 +596,7 @@ internal fun PartFrame(
 internal fun PartTitle(title: String) {
     Text(
         title, Modifier.semantics { heading() }, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = TextStyle(fontFamily = InstrumentSerif, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Normal, fontSize = 24.sp, lineHeight = 28.sp),
+        style = TextStyle(fontFamily = InstrumentSerif, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Normal, fontSize = 30.sp, lineHeight = 34.sp, letterSpacing = (-0.02).em),
     )
 }
 
@@ -620,16 +620,16 @@ internal fun PartHero(label: String, figure: String) {
 }
 
 private val HeroStyle = TextStyle(fontFamily = InstrumentSerif, fontWeight = FontWeight.Normal, fontSize = 88.sp, lineHeight = 92.sp, letterSpacing = (-0.01).em)
-private val SentenceStyle = TextStyle(fontFamily = Sora, fontWeight = FontWeight.Normal, fontSize = 20.sp, lineHeight = 34.sp)
+private val SentenceStyle = TextStyle(fontFamily = Sora, fontWeight = FontWeight.Normal, fontSize = 17.sp, lineHeight = 25.sp)
 
 /** How much of the ink a sentence's plain words take, so the marks in full ink carry it. */
 private const val SentenceWordInk = 0.8f
 
 /**
- * The part's sentence, in Sora. What it marks with `[brackets]` follows one rule ([sentenceRuns]): money and percentages are
- * figures, upright in Instrument Serif a size up; a name (an account, a category, a goal) is the serif's italic; a count or a span
- * of time ("3 months") stays in Sora, only bolder. The lead figure, the one the big figure repeats, takes the accent. The plain
- * words between them are regular and a little faint, so the marks, in full ink, are what the eye picks out.
+ * The part's sentence, all in Sora: what it marks with `[brackets]` ([sentenceRuns]) stands out by weight and ink, not by a second
+ * face. The lead figure, the one the big figure repeats, is semibold in the accent; a count or a span of time ("3 months") is
+ * semibold; a name (an account, a category, a goal) is medium; any other figure is regular. The marks take the full ink and the
+ * plain words between them a little less, so the marks are what the eye picks out.
  */
 @Composable
 internal fun Sentence(text: String, tones: List<Color?> = emptyList()) {
@@ -643,16 +643,14 @@ internal fun Sentence(text: String, tones: List<Color?> = emptyList()) {
             // a figure or a count is one word, so "MVR 169.94K" or "3 months" never breaks inside; a name breaks between its words
             // like any text, or a long one ("High protein oats and frozen chicken") is wider than the line and splits mid-word
             val word = if (r.kind == MarkKind.Name) r.text else r.text.replace(' ', '\u00A0')
-            when (r.kind) {
-                null -> append(r.text)
-                MarkKind.Count -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = ink)) { append(word) }
-                else -> withStyle(
-                    SpanStyle(
-                        fontFamily = InstrumentSerif, fontWeight = FontWeight.Normal, fontSize = 1.4.em,
-                        fontStyle = if (r.kind == MarkKind.Name) FontStyle.Italic else FontStyle.Normal,
-                        color = tone ?: if (r.lead) accent else ink,
-                    ),
-                ) { append(word) }
+            if (r.kind == null) append(r.text)
+            else {
+                val weight = when {
+                    r.lead || tone != null || r.kind == MarkKind.Count -> FontWeight.SemiBold
+                    r.kind == MarkKind.Name -> FontWeight.Medium
+                    else -> FontWeight.Normal
+                }
+                withStyle(SpanStyle(fontWeight = weight, color = tone ?: if (r.lead) accent else ink)) { append(word) }
             }
         }
     }

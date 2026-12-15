@@ -2,6 +2,11 @@
 
 package app.maalu.ui.screens
 
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.lerp
 import app.maalu.ui.components.underStageHeader
@@ -318,7 +323,7 @@ private val OverHatch = GlowFamily.Coral.deep.copy(alpha = 0.32f)
 /** The stripes on what was spent past a limit: the palette's coral ink, clear on the coral fill. */
 private val OverStripe = GlowFamily.Coral.dim.copy(alpha = 0.6f)
 // the serif of the big figures elsewhere, a little larger than Sora was, as its figures run narrower
-private val TileFigure = TextStyle(fontFamily = InstrumentSerif, fontWeight = FontWeight.Normal, fontSize = 54.sp, lineHeight = 54.sp, letterSpacing = (-0.01).em)
+private val TileFigure = TextStyle(fontFamily = InstrumentSerif, fontWeight = FontWeight.Normal, fontSize = 54.sp, lineHeight = 54.sp, letterSpacing = (-0.03).em)
 
 /**
  * One tile of a stack, which is its own progress: the half tone, filled in full colour from the left for what was used. Past a limit
@@ -345,9 +350,13 @@ private fun StackTile(index: Int, figure: String, name: String, caption: String,
             // centred in what shows: the next tile lies over this one's last 22dp
             Row(Modifier.fillMaxSize().padding(start = 22.dp, end = 18.dp, top = 4.dp, bottom = 22.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(figure, style = TileFigure, maxLines = 1)
+                    // the % a size down, so the number leads
+                    Text(
+                        if (figure.endsWith("%")) buildAnnotatedString { append(figure.dropLast(1)); withStyle(SpanStyle(fontSize = 0.6.em)) { append("%") } } else AnnotatedString(figure),
+                        style = TileFigure, maxLines = 1,
+                    )
                     // one line: what is left or over is laid out first and always shown whole, and a long name gives way to it in "…"
-                    val style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.08.em)
+                    val style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.07.em, color = LocalContentColor.current.copy(alpha = 0.75f))
                     Row {
                         Text(name.uppercase(), Modifier.weight(1f, fill = false), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(" · ${caption.uppercase()}", style = style, maxLines = 1, softWrap = false)
