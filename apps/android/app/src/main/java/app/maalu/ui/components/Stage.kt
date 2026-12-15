@@ -262,7 +262,7 @@ fun StageTask(title: String, done: String = "Done", onDone: () -> Unit, onCancel
     BackHandler(enabled = active) { cancel() }
 }
 
-/** A form a page has put on the stage in place of a window of its own, with the gradient it asks for (null keeps the page's). */
+/** A form a page has put on the stage in place of a window of its own, with the gradient it asks for (null: the quiet lime every form shares). */
 class StageSheet(content: @Composable () -> Unit, glow: Glow?) {
     var content by mutableStateOf(content)
     var glow by mutableStateOf(glow)

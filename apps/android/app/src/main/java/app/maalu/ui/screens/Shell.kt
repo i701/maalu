@@ -314,8 +314,9 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
             },
         ) { padding ->
             // each section's gradient, from the design system's recipes: one family each
-            // a page's form keeps the page's gradient unless it asks for its own
-            val glow = sheet?.glow ?: when {
+            // a form takes the quiet lime unless it asks for its own: the page's coral or amber speaks of its money, not of the form,
+            // and the lime Save button would sit on it
+            val glow = sheet?.let { it.glow ?: TransactionsGlow } ?: when {
                 // a transaction's form keeps Transactions' own light, whatever its type, so adding one doesn't change the colour
                 stageForm != null -> TransactionsGlow
                 !onTab || selected !in Sections -> Glow(GlowFamily.Lime, GlowShape.Quiet)
