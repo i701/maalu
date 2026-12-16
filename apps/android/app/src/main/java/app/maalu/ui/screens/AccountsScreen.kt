@@ -258,7 +258,7 @@ private fun AccountsDeck(data: AccountsData, startAt: String?, onOpen: (Account)
     LaunchedEffect(Unit) { parts.indexOfFirst { it is AccountsPart.One && it.account.id == startAt }.takeIf { it > 0 }?.let { deck.scrollToPage(it) } }
     val glowOf: (Int) -> Glow? = { page ->
         when (val part = parts.getOrNull(page)) {
-            AccountsPart.Worth -> if ((data.summary?.total?.toBigDecimalOrNull() ?: BigDecimal.ZERO).signum() < 0) Glow(GlowFamily.Coral, GlowShape.Full) else Glow(GlowFamily.Lime, GlowShape.Rising)
+            AccountsPart.Worth -> worthGlow(data.summary?.total)
             is AccountsPart.One -> accountGlow(part.account)
             AccountsPart.Archived, null -> Glow(GlowFamily.Lime, GlowShape.Quiet)
         }
@@ -294,14 +294,25 @@ internal fun accountGlow(a: Account, overdue: Boolean = false): Glow {
     }
 }
 
+/** Net worth's light: coral, full, when what you're worth is below nothing; lime, rising, otherwise. */
+private fun worthGlow(total: String?): Glow =
+    if ((total?.toBigDecimalOrNull() ?: BigDecimal.ZERO).signum() < 0) Glow(GlowFamily.Coral, GlowShape.Full) else Glow(GlowFamily.Lime, GlowShape.Rising)
+
 /** What you're worth, with a row for each account and its balance; a row takes you to that account's part. */
 @Composable
 private fun WorthPart(s: AccountSummary, accounts: List<Account>, followed: Set<String>, onPick: (Account) -> Unit) {
     PartFrame("Net worth", netWorthSentence(s, accounts), "net worth, ${s.currency}", heroExact(s.total.toBigDecimalOrNull() ?: BigDecimal.ZERO), scrolls = true) {
+        // the note's pill takes the part's own light so it belongs to the glow it sits on: pale with the dim ink in light mode, and in
+        // dark the dim shade with white (5.6:1 on coral, 6.4:1 on lime), as the night shade read as a black blob on the glow
+        val family = worthGlow(s.total).family
+        val dark = darkStage()
+        val pillFill = if (dark) family.dim else family.pale
+        val pillInk = if (dark) Color.White else family.dim
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             accounts.forEach { a ->
                 // a row says what it is left out of, so the rows and the totals can be squared; one not in net worth has its name and
-                // balance dimmed, as it is not part of the figure under it, while the note saying why keeps its full contrast
+                // balance dimmed, as it is not part of the figure under it. The note is a solid pill, not loose grey text: the row is
+                // frosted, so loose text sat on the glow and faded where it was brightest
                 val out = leftOutOf(a, followed)
                 val faded = if (a.excludeFromStats) 0.5f else 1f
                 Surface(
@@ -312,7 +323,11 @@ private fun WorthPart(s: AccountSummary, accounts: List<Account>, followed: Set<
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f)) {
                             Text(a.name, color = MaterialTheme.colorScheme.onSurface.copy(alpha = faded), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            out?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            out?.let {
+                                Surface(Modifier.padding(top = 4.dp), shape = CircleShape, color = pillFill, contentColor = pillInk) {
+                                    Text(it, Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
                         }
                         MoneyText(
                             a.balance, a.currency, style = MaterialTheme.typography.bodyLarge.merge(MoneyStyle),

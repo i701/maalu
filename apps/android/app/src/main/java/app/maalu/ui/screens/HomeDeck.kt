@@ -835,7 +835,7 @@ internal fun restInk(): Color = if (darkStage()) MaterialTheme.colorScheme.surfa
 internal fun secondInk(dark: Color): Color = if (darkStage()) dark else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
 
 @Composable
-private fun darkStage() = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+internal fun darkStage() = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
 /**
  * A frosted pill's veil, as the mocks draw it: over a smooth gradient a blur would change nothing, so the frost is a light veil that
