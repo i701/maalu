@@ -17,7 +17,7 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 
 ## Still to build on Web (7)
 
-- 🟡 **Bank ledger** (Accounts and cards). Stage 1: BML current and savings accounts read every 3 hours or with Read now (in the background), everything the bank keeps (about a year) or from a chosen day, holds kept and released, the review fed from the ledger, imported rows matched and left-out ones ignored, notifications. Not built: matching to planned and hand-entered transactions, and reconciliation (settled amounts, released holds, the balance gap).
+- 🟡 **Bank ledger** (Accounts and cards). Stage 1: BML current and savings accounts read every 3 hours or with Read now (in the background), everything the bank keeps (about a year) or from a chosen day, holds kept and released, the review fed from the ledger, imported rows matched and left-out ones ignored, notifications, and an imported transaction's drawer showing what the bank sent (its ledger row) while its note stays short. Not built: matching to planned and hand-entered transactions, and reconciliation (settled amounts, released holds, the balance gap).
 - 🟡 **Fetch rows from a connected bank** (Transactions). BML current and savings accounts, connected with the device id and refresh token `just bml-link` gets from the BML sign-in in the browser; rows come through the bank ledger. MIB, Fahipay and BML cards are not built.
 - 🗓 **Search limits and goals** (Budget, goals and planning). Waits for search in the API: GET /budget and GET /goals take only the period. Once the API has it, a search on the budget's first part (and the web's budget page) finds a limit or goal by its name or the categories it counts.
 - ❌ **Lock bank-linked accounts** (Accounts and cards).
@@ -28,7 +28,7 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 ## Still to build on Android (8)
 
 - 🗓 **Search limits and goals** (Budget, goals and planning). Waits for search in the API: GET /budget and GET /goals take only the period. Once the API has it, a search on the budget's first part (and the web's budget page) finds a limit or goal by its name or the categories it counts.
-- ❌ **Bank ledger** (Accounts and cards). Nothing to show on the phones yet: the ledger is read by the server and reviewed on the web.
+- ❌ **Bank ledger** (Accounts and cards). Nothing on the phones yet: the ledger is read by the server and reviewed on the web, and a transaction's What BML sent (what the bank sent for it) is in the web's drawer only.
 - ❌ **Lock bank-linked accounts** (Accounts and cards).
 - ❌ **Export to Excel** (Transactions).
 - ❌ **Fetch rows from a connected bank** (Transactions). Connecting and reconnecting a bank comes to the phones after the web; reviewing the rows stays on the web, like importing a statement.
@@ -41,7 +41,7 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 - 🟡 **Your name** (Sign in and security). Shows the name in the Dashboard greeting; it is set on the web, as the app has no sign-up and no profile edit yet.
 - 🗓 **Search limits and goals** (Budget, goals and planning). Waits for search in the API: GET /budget and GET /goals take only the period. Once the API has it, a search on the budget's first part (and the web's budget page) finds a limit or goal by its name or the categories it counts.
 - 🗓 **Siri** (Settings and the rest). Waits for a stable iOS 27.3, to build with App Intents tool intents (ToolIntent) and an app skill.
-- ❌ **Bank ledger** (Accounts and cards). Nothing to show on the phones yet: the ledger is read by the server and reviewed on the web.
+- ❌ **Bank ledger** (Accounts and cards). Nothing on the phones yet: the ledger is read by the server and reviewed on the web, and a transaction's What BML sent (what the bank sent for it) is in the web's drawer only.
 - ❌ **Lock bank-linked accounts** (Accounts and cards).
 - ❌ **Export to Excel** (Transactions).
 - ❌ **Fetch rows from a connected bank** (Transactions). Connecting and reconnecting a bank comes to the phones after the web; reviewing the rows stays on the web, like importing a statement.
@@ -92,7 +92,7 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 - **Accounts list** (Android): A deck of full-stage parts, as on Home: net worth first, with a row for each account that takes you to it, then one account a part (its bank, its full number, which a tap copies, a sentence on what it holds and how it moved in 30 days or the goal it follows, its 30-day line, up to three facts such as a card's limit or a foreign balance in your currency, Open for its page, and its exact balance, to the cent, as the big figure), and the archived accounts last with Unarchive and Delete. Each account has its own light: coral when overdrawn or near a card's limit, amber for cash and what you owe, the accent for savings. Back from an account's page shows that account again.
 - **Bank chip with logo beside the account name** (Android): On the Accounts list a bank with a logo shows it on a circle of the bank's colour in place of the initial, with no chip.
 - **An account's page** (Android): One calm page that scrolls under the account's own light, dimmed: its bank and full number (a tap copies it), the exact balance as the big figure, its line over 30 days, 90 days or a year; then what went in and out this period, where it went (every category in a sheet), a goal that follows the account, a card's statement with Repay, its cards, the latest transactions with the balance after each (All transactions opens the whole list with search and the type filter), and the details with every action. A section with nothing to show is left out.
-- **Bank ledger** (Web): Stage 1: BML current and savings accounts read every 3 hours or with Read now (in the background), everything the bank keeps (about a year) or from a chosen day, holds kept and released, the review fed from the ledger, imported rows matched and left-out ones ignored, notifications. Not built: matching to planned and hand-entered transactions, and reconciliation (settled amounts, released holds, the balance gap).
+- **Bank ledger** (Web): Stage 1: BML current and savings accounts read every 3 hours or with Read now (in the background), everything the bank keeps (about a year) or from a chosen day, holds kept and released, the review fed from the ledger, imported rows matched and left-out ones ignored, notifications, and an imported transaction's drawer showing what the bank sent (its ledger row) while its note stays short. Not built: matching to planned and hand-entered transactions, and reconciliation (settled amounts, released holds, the balance gap).
 
 ## Transactions
 

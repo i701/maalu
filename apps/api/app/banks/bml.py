@@ -48,11 +48,27 @@ _sleep = asyncio.sleep
 LIMIT_WAIT_SECONDS = 60
 _calls_left: weakref.WeakKeyDictionary[httpx.AsyncClient, int] = weakref.WeakKeyDictionary()
 
-# A narrative with the date and time ("16-05-2026 15-10-25": narrative1 of a transfer, narrative3 of
-# a Favara row), or the date alone: a purchase's narrative1 is "14-05-2026 678443", and those six
-# digits are a card code, not a time (seen on a real account: 67:84 is no time of day).
-_DATETIME = re.compile(r"(\d{2})-(\d{2})-(\d{4}) (\d{2})-(\d{2})-(\d{2})")
-_DATE_ONLY = re.compile(r"^(\d{2})-(\d{2})-(\d{4})\b")
+# When it happened, as BML writes it inside a row (all seen on a real account): a date and time,
+# "16-05-2026 15-10-25" (transfers, newer Favara rows) or "2026-11-11 15-43-27" (ATM); else the
+# Favara payment id, which starts with the moment it was sent ("MADVIPS20260515000806..." on a row
+# BML booked two days later); else the date alone: a purchase's narrative1 is "14-05-2026 678443",
+# and those six digits are a card code, not a time (67:84 is no time of day).
+_MOMENTS = (
+    re.compile(r"(?P<d>\d{2})-(?P<mo>\d{2})-(?P<y>\d{4}) (?P<h>\d{2})-(?P<mi>\d{2})-(?P<s>\d{2})"),
+    re.compile(r"(?P<y>\d{4})-(?P<mo>\d{2})-(?P<d>\d{2}) (?P<h>\d{2})-(?P<mi>\d{2})-(?P<s>\d{2})"),
+)
+_IPS_ID = re.compile(
+    r"^MA[A-Z]*IPS(?P<y>\d{4})(?P<mo>\d{2})(?P<d>\d{2})(?P<h>\d{2})(?P<mi>\d{2})(?P<s>\d{2})"
+)
+_DATE_ONLY = re.compile(r"^(?P<d>\d{2})-(?P<mo>\d{2})-(?P<y>\d{4})\b")
+# Favara's other side, "MIB - ALI.AHMED": in narrative1, or narrative2 on older rows.
+_BANK_AND_NAME = re.compile(r"^(?P<bank>[A-Z]{2,6}) - (?P<name>\S.*)$")
+_ACCOUNT_NUMBER = re.compile(r"^\d{10,20}$")
+# A card purchase's place: town (or a phone or website), country twice, the day: "HULHUMALE MV MV
+# 261210", "4029357733 US US 260227"; the town is cut short, so it can run into the country.
+_CARD_PLACE = re.compile(r"^(?P<town>.*?)\s*(?P<country>[A-Z]{2})\s+[A-Z]{2}\s+\d{6}$")
+_TOWN = re.compile(r"[A-Za-z][A-Za-z ]*")
+_CHANNELS = frozenset({"internet banking", "mobile banking"})
 
 
 @dataclass(frozen=True)
@@ -243,29 +259,76 @@ async def holds(http: httpx.AsyncClient, access_token: str, account_id: str) -> 
     return found
 
 
-def _when(narratives: list[str], booking: str) -> tuple[date, time | None]:
-    """When it happened: the first narrative with a date and time, else the first that starts
-    with a date (a purchase's day, often before BML books it), else the booking date."""
-    for n in narratives:
-        if m := _DATETIME.search(n):
-            d, mo, y, h, mi, s = (int(g) for g in m.groups())
-            try:
-                return date(y, mo, d), time(h, mi, s)
-            except ValueError:
-                pass
-    for n in narratives:
-        if m := _DATE_ONLY.match(n):
-            d, mo, y = (int(g) for g in m.groups())
-            try:
-                return date(y, mo, d), None
-            except ValueError:
-                pass
+def _moment(match: re.Match[str] | None, with_time: bool = True) -> tuple[date, time | None] | None:
+    if match is None:
+        return None
+    g = {k: int(v) for k, v in match.groupdict().items()}
+    try:
+        day = date(g["y"], g["mo"], g["d"])
+        return day, time(g["h"], g["mi"], g["s"]) if with_time else None
+    except ValueError:
+        return None
+
+
+def _when(narratives: list[str], reference: str, booking: str) -> tuple[date, time | None]:
+    """When it happened: a narrative's date and time, else a Favara payment id's, else the first
+    narrative starting with a date (a purchase's day, often before BML books it), else the booking
+    date."""
+    found = (
+        next((m for n in narratives for p in _MOMENTS if (m := _moment(p.search(n)))), None)
+        or next((m for n in (*narratives, reference) if (m := _moment(_IPS_ID.match(n)))), None)
+        or next((m for n in narratives if (m := _moment(_DATE_ONLY.match(n), False))), None)
+    )
+    if found:
+        return found
     try:
         return date.fromisoformat(booking.strip()[:10]), None
     except ValueError:
         raise BankUnavailableError(
             f'BML sent a row with a date Maalu cannot read: "{booking}"'
         ) from None
+
+
+def _is_name(text: str) -> bool:
+    """Whether a narrative names someone, rather than being a time, a code or the channel."""
+    return bool(
+        text
+        and text.lower() not in _CHANNELS
+        and not any(p.search(text) for p in _MOMENTS)
+        and not _DATE_ONLY.match(text)
+        and not _IPS_ID.match(text)
+        and not text.startswith("BLAZ")
+    )
+
+
+def _describe(kind: str, narratives: list[str]) -> tuple[str, str]:
+    """Who the row was with (what the review finds vendors and accounts by) and its note: just the
+    name, the shop and its town, or the ATM. The rest (codes, account numbers, the channel) stays in
+    the ledger's raw row, which the transaction shows."""
+    low = kind.lower()
+    n1, n2, n3 = narratives[:3]
+    if low.startswith("favara"):
+        for n in narratives:
+            if m := _BANK_AND_NAME.match(n):
+                return _clean(n), f"{_clean(m['name'])} ({m['bank']})"
+        number = next((n for n in narratives if _ACCOUNT_NUMBER.match(n)), "")
+        side = "from" if "credit" in low else "to"
+        return number, f"Favara {side} {number}" if number else kind
+    if "purchase" in low:
+        shop, where = _clean(n2), ""
+        if m := _CARD_PLACE.match(n3):
+            town = _clean(m["town"])
+            where = town if _TOWN.fullmatch(town) else m["country"]
+            where = "" if where == "MV" else where
+        return shop, ", ".join(p for p in (shop, where) if p) or kind
+    if "atm" in low:  # "ATM Withdrawal", "Cash Deposit-ATM"; narrative3 "SH.MAAUNGOODHOO ATM ..."
+        place = _clean(n3.partition(" ATM")[0])
+        label = kind.removesuffix("-ATM")
+        return "", f"{label}, {place}" if place else label
+    if "transfer" in low:  # the name in narrative2; a few odd rows put it in narrative1
+        name = next((_clean(n) for n in (n2, n1, n3) if _is_name(n)), "")
+        return name, name or kind
+    return "", kind  # fees, a penalty: the kind says it, the raw row has the rest
 
 
 def to_row(item: dict) -> StatementRow | None:
@@ -275,13 +338,9 @@ def to_row(item: dict) -> StatementRow | None:
         return None
     kind = str(item.get("description") or "").strip()
     narratives = [str(item.get(f"narrative{n}") or "").strip() for n in (1, 2, 3, 4)]
-    when = _when(narratives, str(item.get("bookingDate") or ""))
-    # A Favara row names the other side in narrative1 ("MIB - NAME", as the CSV import reads it) and
-    # its account number in narrative2; transfers and purchases name it (the shop) in narrative2.
-    favara = kind.lower().startswith("favara")
-    who = _clean(narratives[0] if favara else narratives[1])
-    extra = [n for n in narratives if n and n != who and not _DATE_ONLY.match(n)]
     bank_ref = str(item.get("reference") or "").strip()
+    when = _when(narratives, bank_ref, str(item.get("bookingDate") or ""))
+    who, note = _describe(kind, narratives)
     balance = _decimal(item.get("balance"))  # what the account held after it
     reference = row_key(item, amount, balance)
     return StatementRow(
@@ -290,7 +349,7 @@ def to_row(item: dict) -> StatementRow | None:
         type=TransactionType.INCOME if amount > 0 else TransactionType.EXPENSE,
         amount=abs(amount),
         counterparty=who,
-        description=" · ".join(p for p in (kind, who, *extra, bank_ref) if p),
+        description=note,
         reference=reference[:100],
         kind=kind,
         payment_method=_method(kind),

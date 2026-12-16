@@ -14,6 +14,7 @@ from app.schemas import (
     BankConnectionResponse,
     BankConnectionUpdate,
     BankFetch,
+    BankRowResponse,
     ImportPreview,
 )
 from app.services import (
@@ -123,3 +124,12 @@ async def preview_bank_rows(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Account not found") from None
     except (TransactionRuleError, BankFetchError) as exc:
         raise _bank_error(exc) from None
+
+
+@router.get("/transactions/{transaction_id}", response_model=BankRowResponse | None)
+async def bank_row_of_transaction(
+    transaction_id: uuid.UUID, user_id: CurrentUserId, ledger: BankLedgerServiceDep
+):
+    """What the bank sent for a transaction imported from it (its ledger row), or null when no
+    bank row backs it. Here, not under /transactions, so an API key never reads it."""
+    return await ledger.row_for(user_id, transaction_id)

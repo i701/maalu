@@ -15,3 +15,12 @@ const BRANDS: Record<string, BankBrand> = {
 export function bankBrand(bank: string | null | undefined): BankBrand | null {
 	return BRANDS[bank?.trim().toLowerCase() ?? ""] ?? null;
 }
+
+/** A bank row's fields (what the bank sent, kept in the ledger) as name and text, in the bank's
+ * order, leaving out the empty ones. */
+export function bankRowFields(raw: Record<string, unknown>): { name: string; text: string }[] {
+	return Object.entries(raw).flatMap(([name, value]) => {
+		if (value === null || value === undefined || value === "") return [];
+		return [{ name, text: typeof value === "string" ? value : JSON.stringify(value) }];
+	});
+}

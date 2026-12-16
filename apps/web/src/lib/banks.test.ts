@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bankBrand } from "./banks";
+import { bankBrand, bankRowFields } from "./banks";
 
 describe("bankBrand", () => {
 	it("knows MIB and BML whatever the case or spacing", () => {
@@ -17,5 +17,22 @@ describe("bankBrand", () => {
 		expect(bankBrand("")).toBeNull();
 		expect(bankBrand(null)).toBeNull();
 		expect(bankBrand(undefined)).toBeNull();
+	});
+});
+
+describe("bankRowFields", () => {
+	it("keeps the bank's order and leaves out empty fields", () => {
+		const raw = {
+			description: "Transfer Debit",
+			narrative1: "",
+			narrative4: null,
+			amount: -50,
+			minus: true,
+		};
+		expect(bankRowFields(raw)).toEqual([
+			{ name: "description", text: "Transfer Debit" },
+			{ name: "amount", text: "-50" },
+			{ name: "minus", text: "true" },
+		]);
 	});
 });

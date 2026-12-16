@@ -13,6 +13,7 @@ import { ACCENT, SCRIM } from "#/lib/m3";
 import { placeLabel } from "#/lib/places";
 import { txCategories, txRowTitle } from "#/lib/tx-display";
 import { PAYMENT_METHOD_LABELS, type Transaction } from "#/types/api";
+import BankRowFacts from "./BankRowFacts";
 import {
 	TxActions,
 	TxAmount,
@@ -194,6 +195,7 @@ export default function TransactionDrawer({
 								.filter(Boolean)
 								.join(", ")}
 					</Fact>
+					<BankRowFacts key={t.id} transactionId={t.id} />
 					<Box
 						sx={{
 							display: "flex",

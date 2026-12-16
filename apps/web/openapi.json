@@ -1901,6 +1901,27 @@
         "title": "BankFetch",
         "type": "object"
       },
+      "BankRowResponse": {
+        "description": "What the bank sent for one row, kept in the ledger: the transaction's \"From the bank\".",
+        "properties": {
+          "bank": {
+            "title": "Bank",
+            "type": "string"
+          },
+          "raw": {
+            "additionalProperties": true,
+            "description": "The bank's fields as it sent them, in its order (BML: description, reference, narrative1-4, bookingDate, valueDate, signed amount, running balance...)",
+            "title": "Raw",
+            "type": "object"
+          }
+        },
+        "required": [
+          "bank",
+          "raw"
+        ],
+        "title": "BankRowResponse",
+        "type": "object"
+      },
       "Body_login_api_v1_auth_login_post": {
         "properties": {
           "client_id": {
@@ -12557,6 +12578,63 @@
           }
         ],
         "summary": "Create Bank Connection",
+        "tags": [
+          "bank-connections"
+        ]
+      }
+    },
+    "/api/v1/bank-connections/transactions/{transaction_id}": {
+      "get": {
+        "description": "What the bank sent for a transaction imported from it (its ledger row), or null when no\nbank row backs it. Here, not under /transactions, so an API key never reads it.",
+        "operationId": "bank_row_of_transaction_api_v1_bank_connections_transactions__transaction_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Transaction Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BankRowResponse"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Bank Row Of Transaction Api V1 Bank Connections Transactions  Transaction Id  Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Bank Row Of Transaction",
         "tags": [
           "bank-connections"
         ]

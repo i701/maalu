@@ -257,6 +257,34 @@ async def test_importing_matches_rows_and_left_out_ones_are_ignored(
     assert len(await entries(client)) == 4  # read again, nothing added
 
 
+async def test_an_imported_transaction_shows_what_the_bank_sent(
+    client: AsyncClient, auth, signup, fake_bml
+):
+    account = await make_account(client, auth, account_number=NUMBER)
+    connection = await connect(client, auth)
+    await commit(
+        client, auth, account, rows_from(await fetch(client, auth, connection, account)),
+        profile="bml-live",
+    )  # fmt: skip
+    t2 = (await entries(client))["T2"].transaction_id
+    resp = await client.get(f"{URL}/transactions/{t2}", headers=auth)
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["bank"] == "bml"
+    assert resp.json()["raw"]["reference"] == "FT1"  # BML's fields as it sent them
+    assert (
+        await client.get(f"{URL}/transactions/{t2}", headers=await signup("bob@x.com"))
+    ).json() is None
+    hand = await client.post(
+        "/api/v1/transactions",
+        json={"type": "expense", "amount": "5", "category": "Food", "account_id": account["id"],
+              "transaction_date": "2026-12-15", "payment_method": "cash"},
+        headers=auth,
+    )  # fmt: skip
+    assert (
+        await client.get(f"{URL}/transactions/{hand.json()['id']}", headers=auth)
+    ).json() is None
+
+
 async def test_undoing_an_import_puts_its_rows_back_for_review(client: AsyncClient, auth, fake_bml):
     account = await make_account(client, auth, account_number=NUMBER)
     connection = await connect(client, auth)
@@ -465,14 +493,33 @@ def test_a_transfer_takes_its_time_from_the_narrative():
         "T9|-500|",
         "ALI AHMED",
     )
-    assert "FT9" in row.description
+    assert row.description == "ALI AHMED"  # BML's reference and the channel stay in the raw row
 
 
 def test_a_purchase_takes_its_day_but_no_time():
     # the six digits after the date are a card code, not a time; the day is before the booking
-    row = bml.to_row(entry("T9", "2026-05-15", -75, "Purchase", "13-05-2026 678443", "SHOP"))
+    item = {
+        **entry("T9", "2026-05-15", -75, "Purchase", "13-05-2026 678443", "SHOP"),
+        "narrative3": "HULHUMALE MV MV 260513",
+    }
+    row = bml.to_row(item)
     assert (row.date, row.time, row.counterparty) == (date(2026, 5, 13), None, "SHOP")
     assert row.payment_method.value == "debit_card"
+    assert row.description == "SHOP, HULHUMALE"
+
+
+def test_a_purchase_abroad_names_the_country_when_the_town_is_a_phone_or_website():
+    def note(place):
+        item = {
+            **entry("T9", "2026-05-15", -9, "Purchase", "13-05-2026 1", "APPLE.COM"),
+            "narrative3": place,
+        }
+        return bml.to_row(item).description
+
+    assert note("800-676-2775 US US 260511") == "APPLE.COM, US"
+    assert note("Amzn.combillUS US 261111") == "APPLE.COM, US"  # the town runs into the country
+    assert note("BANGKOK TH TH 261014") == "APPLE.COM, BANGKOK"
+    assert note("something else") == "APPLE.COM"
 
 
 def test_a_favara_row_names_the_sender_from_the_first_narrative():
@@ -487,8 +534,72 @@ def test_a_favara_row_names_the_sender_from_the_first_narrative():
         date(2026, 12, 6),
         time(14, 2, 11),
     )
-    assert "90100000000001000" in row.description
+    assert row.description == "ALI.AHMED (MIB)"
     assert row.balance == Decimal("612.40")
+
+
+def test_an_older_favara_row_names_the_sender_and_takes_the_time_from_its_payment_id():
+    # seen on a real account: older rows put the payment id first and the name second, with no
+    # time of their own; the id starts with the moment it was sent, two days before BML booked it
+    row = bml.to_row(
+        entry(
+            "T9",
+            "2026-05-17",
+            150,
+            "Favara Credit",
+            "MADVIPS20260515000806682144f3bb5",
+            "MIB - ALI.AHMED",
+        )
+        | {"narrative3": "Internet Banking"}
+    )
+    assert (row.counterparty, row.description) == ("MIB - ALI.AHMED", "ALI.AHMED (MIB)")
+    assert (row.date, row.time) == (date(2026, 5, 15), time(0, 8, 6))
+    named_later = bml.to_row(
+        entry(
+            "T8",
+            "2026-05-17",
+            1,
+            "Favara Debit",
+            "MIB - ALI",
+            "90100000000001000",
+            reference="MALBIPS20260516101850X",
+        )
+    )
+    assert (named_later.date, named_later.time) == (date(2026, 5, 16), time(10, 18, 50))
+
+
+def test_a_favara_row_without_a_name_gives_the_account_number():
+    row = bml.to_row(
+        entry("T9", "2026-05-17", 5, "Favara Credit", "Favara Credit", "90100000000001000")
+    )
+    assert (row.counterparty, row.description) == (
+        "90100000000001000",
+        "Favara from 90100000000001000",
+    )
+
+
+def test_an_atm_row_takes_its_year_first_time_and_names_the_atm():
+    item = {
+        **entry("T9", "2026-11-12", -50, "ATM Withdrawal", "2026-11-11 15-43-27", "ATM134 375034"),
+        "narrative3": "SH.MAAUNGOODHOO ATM MAAUNGOODH",
+    }
+    row = bml.to_row(item)
+    assert (row.date, row.time) == (date(2026, 11, 11), time(15, 43, 27))
+    assert (row.counterparty, row.description) == ("", "ATM Withdrawal, SH.MAAUNGOODHOO")
+    deposit = bml.to_row({**item, "description": "Cash Deposit-ATM", "amount": 100})
+    assert deposit.description == "Cash Deposit, SH.MAAUNGOODHOO"
+
+
+def test_a_transfer_without_a_name_in_narrative2_looks_in_the_others():
+    odd = bml.to_row(
+        entry("T9", "2026-05-14", 500, "Transfer Credit", "SCHOOL", "")
+        | {"narrative3": "BLAZ1I6OJK"}
+    )
+    assert odd.description == "SCHOOL"
+    nameless = bml.to_row(
+        entry("T8", "2026-05-14", 1, "Transfer Credit", "14-05-2026 13-31-47", "")
+    )
+    assert (nameless.counterparty, nameless.description) == ("", "Transfer Credit")
 
 
 def test_other_rows_fall_back_to_the_booking_date_and_a_reference():
@@ -529,6 +640,27 @@ async def test_both_rows_of_a_reversal_reach_the_ledger(client: AsyncClient, aut
 
 def test_a_row_where_nothing_moved_is_skipped():
     assert bml.to_row(entry("T9", "2026-05-14", 0)) is None
+
+
+async def test_a_read_parses_the_kept_rows_again(client: AsyncClient, auth, fake_bml):
+    # rows kept by an older parser follow a newer one on the next read, though BML sends them no
+    # more: the raw row is the truth, and a better reading of it is no change at the bank
+    await make_account(client, auth, account_number=NUMBER)
+    connection = await connect(client, auth)
+    await read_now(client, auth, connection)
+    t2 = select(BankEntry).where(BankEntry.external_id.startswith("T2|"))
+    async with client.session_factory() as db:
+        kept = (await db.scalars(t2)).one()
+        kept.description, kept.happened_at = "Transfer Debit · ALI AHMED · FT1", None
+        await db.commit()
+    await read_now(client, auth, connection)
+    async with client.session_factory() as db:
+        kept = (await db.scalars(t2)).one()
+    assert (kept.description, kept.happened_at, kept.changed_at) == (
+        "ALI AHMED",
+        time(15, 10, 25),
+        None,
+    )
 
 
 # --- keeping the sign-in fresh, and the logs ---------------------------------------------------

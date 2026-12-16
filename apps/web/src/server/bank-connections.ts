@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import type { BankConnection, ImportPreview } from "#/types/api";
+import { bankRowFields } from "#/lib/banks";
+import type { BankConnection, BankRow, ImportPreview } from "#/types/api";
 import { apiRequest } from "./api";
 
 /** What connecting BML takes: the device id and refresh token `just bml-link` prints. */
@@ -61,3 +62,15 @@ export const fetchBankRowsFn = createServerFn({ method: "POST" })
 			body: { account_id: data.account_id, since: data.since },
 		}),
 	);
+
+/** What the bank sent for a transaction imported from it, as name and text in the bank's order.
+ * Null when no bank row backs it, or when it can't be read: the drawer then leaves it out. */
+export const bankRowFn = createServerFn({ method: "GET" })
+	.validator(z.object({ transaction_id: z.uuid() }))
+	.handler(async ({ data }) => {
+		const res = await apiRequest<BankRow | null>(
+			`/bank-connections/transactions/${data.transaction_id}`,
+		);
+		if (!res.ok || !res.data) return null;
+		return { bank: res.data.bank, fields: bankRowFields(res.data.raw) };
+	});

@@ -132,6 +132,7 @@ export type ImportBatch = Schemas["ImportBatchResponse"];
 export type ImportResult = Schemas["ImportResult"];
 export type BankConnection = Schemas["BankConnectionResponse"];
 export type BankAccountLink = Schemas["BankAccountLink"];
+export type BankRow = Schemas["BankRowResponse"];
 export type AccountRef = Schemas["AccountRef"];
 export type AccountSummary = Schemas["AccountSummary"];
 export type AvailableToSpend = Schemas["AvailableToSpend"];

@@ -127,6 +127,9 @@ class BankLedgerService:
                 )
             ).all()
         }
+        for entry in kept.values():  # the bank's row is the truth: read again with today's parser
+            if (row := bml.to_row(entry.raw)) is not None:
+                self._take(entry, entry.raw, row)
         snapshot = next((a for a in connection.accounts if a["id"] == remote.id), {})
         read_from = connection.read_from
         back_to = _iso_day(snapshot.get("read_back_to"))
@@ -204,8 +207,8 @@ class BankLedgerService:
         )
 
     @staticmethod
-    def _update(entry: BankEntry, item: dict, row: StatementRow) -> bool:
-        """Take what the bank changed in a row already kept; True when anything did."""
+    def _take(entry: BankEntry, item: dict, row: StatementRow) -> bool:
+        """Set what Maalu reads from the bank's row on the kept one; True when any of it differs."""
         now = {
             "type": row.type,
             "amount": row.amount,
@@ -218,10 +221,15 @@ class BankLedgerService:
             "balance_after": row.balance,
         }
         changed = {k: v for k, v in now.items() if getattr(entry, k) != v}
-        if not changed:
-            return False
         for k, v in changed.items():
             setattr(entry, k, v)
+        return bool(changed)
+
+    @classmethod
+    def _update(cls, entry: BankEntry, item: dict, row: StatementRow) -> bool:
+        """Take what the bank changed in a row already kept; True when anything did."""
+        if not cls._take(entry, item, row):
+            return False
         entry.raw = item
         entry.changed_at = _now()
         return True
@@ -367,6 +375,18 @@ class BankLedgerService:
                 pass  # logged; a refusal is noted on the connection
             await self.db.commit()
         return read
+
+    async def row_for(self, user_id: uuid.UUID, transaction_id: uuid.UUID) -> BankEntry | None:
+        """The bank's row an imported transaction came from, or None (entered by hand, a CSV)."""
+        return await self.db.scalar(
+            select(BankEntry)
+            .where(
+                BankEntry.user_id == user_id,
+                BankEntry.transaction_id == transaction_id,
+                BankEntry.kind == "booked",
+            )
+            .limit(1)
+        )
 
     # --- the review ------------------------------------------------------------------------
 

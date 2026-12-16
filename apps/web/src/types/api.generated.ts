@@ -830,6 +830,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bank-connections/transactions/{transaction_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bank Row Of Transaction
+         * @description What the bank sent for a transaction imported from it (its ledger row), or null when no
+         *     bank row backs it. Here, not under /transactions, so an API key never reads it.
+         */
+        get: operations["bank_row_of_transaction_api_v1_bank_connections_transactions__transaction_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/bank-connections/{connection_id}": {
         parameters: {
             query?: never;
@@ -3675,6 +3696,21 @@ export interface components {
              * @description Leave out waiting rows from before this day
              */
             since?: string | null;
+        };
+        /**
+         * BankRowResponse
+         * @description What the bank sent for one row, kept in the ledger: the transaction's "From the bank".
+         */
+        BankRowResponse: {
+            /** Bank */
+            bank: string;
+            /**
+             * Raw
+             * @description The bank's fields as it sent them, in its order (BML: description, reference, narrative1-4, bookingDate, valueDate, signed amount, running balance...)
+             */
+            raw: {
+                [key: string]: unknown;
+            };
         };
         /** Body_login_api_v1_auth_login_post */
         Body_login_api_v1_auth_login_post: {
@@ -8637,6 +8673,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BankConnectionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bank_row_of_transaction_api_v1_bank_connections_transactions__transaction_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankRowResponse"] | null;
                 };
             };
             /** @description Validation Error */

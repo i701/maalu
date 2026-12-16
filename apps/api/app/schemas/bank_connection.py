@@ -1,7 +1,7 @@
 import datetime as dt
 import uuid
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -63,4 +63,16 @@ class BankFetch(BaseModel):
     account_id: uuid.UUID
     since: dt.date | None = Field(
         default=None, description="Leave out waiting rows from before this day"
+    )
+
+
+class BankRowResponse(BaseModel):
+    """What the bank sent for one row, kept in the ledger: the transaction's "From the bank"."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    bank: str
+    raw: dict[str, Any] = Field(
+        description="The bank's fields as it sent them, in its order (BML: description, "
+        "reference, narrative1-4, bookingDate, valueDate, signed amount, running balance...)"
     )
