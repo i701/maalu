@@ -123,12 +123,18 @@ export function countRows(rows: ReviewRow[]): Counts {
 }
 
 /** Whether the statement's closing balance agrees with the account after the import, in words. */
-export function balanceNote(preview: ImportPreview): string | null {
-	if (preview.balance_matches === null) return null;
-	return preview.balance_matches
+export function balanceNote(preview: ImportPreview, startAtOpening = false): string | null {
+	const started = startAtOpening && preview.opening_suggestion != null;
+	const matches = started ? preview.opening_matches : preview.balance_matches;
+	const after = started ? preview.balance_after_opening : preview.balance_after;
+	if (matches == null) return null;
+	return matches
 		? "The balance after importing matches your statement."
-		: `After importing, the account would hold ${preview.balance_after} but the statement ends at ${preview.closing_balance}. Some rows may be missing, left out, or entered twice.`;
+		: `After importing, the account would hold ${after} but the statement ends at ${preview.closing_balance}. Some rows may be missing, left out, or entered twice.`;
 }
+
+/** Whether the review offers to start an empty account where the statement starts. */
+export const offersOpening = (preview: ImportPreview) => preview.opening_suggestion != null;
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 

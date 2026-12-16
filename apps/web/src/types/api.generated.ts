@@ -5035,6 +5035,11 @@ export interface components {
             account_id: string;
             /** Filename */
             filename: string;
+            /**
+             * Opening Amount
+             * @description Start the account at this before importing (the preview's `opening_suggestion`). Only for an account with no transactions yet
+             */
+            opening_amount?: number | string | null;
             /** Profile */
             profile: string;
             /** Rows */
@@ -5048,6 +5053,11 @@ export interface components {
              * @description What it would hold after importing every new row
              */
             balance_after: string;
+            /**
+             * Balance After Opening
+             * @description What the account would hold after importing, started there
+             */
+            balance_after_opening?: string | null;
             /**
              * Balance Matches
              * @description Whether that equals the statement's closing balance; null when the statement has none
@@ -5069,6 +5079,16 @@ export interface components {
             new_count: number;
             /** Opening Balance */
             opening_balance: string | null;
+            /**
+             * Opening Matches
+             * @description Whether that equals the statement's closing balance
+             */
+            opening_matches?: boolean | null;
+            /**
+             * Opening Suggestion
+             * @description Set when the account has no transactions yet and the statement says what it held before its first row (for bank rows: the bank's balance less everything read): send it as `opening_amount` with the import so the account starts there and its balance matches the statement's
+             */
+            opening_suggestion?: string | null;
             /** Profile */
             profile: string;
             /** Rows */

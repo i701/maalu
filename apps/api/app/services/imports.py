@@ -70,6 +70,23 @@ class ImportService:
             raise TransactionRuleError(f'"{account.name}" is archived. Unarchive it to use it')
         return account
 
+    async def _has_transactions(self, account: Account) -> bool:
+        """Whether anything live is in the account yet (its own, or a transfer into it)."""
+        return (
+            await self.db.scalar(
+                select(Transaction.id)
+                .where(
+                    Transaction.user_id == account.user_id,
+                    Transaction.live(),
+                    or_(
+                        Transaction.account_id == account.id,
+                        Transaction.to_account_id == account.id,
+                    ),
+                )
+                .limit(1)
+            )
+        ) is not None
+
     # --- preview ---------------------------------------------------------------------------
 
     async def _known_refs(self, user_id: uuid.UUID, account_id: uuid.UUID, refs: set[str]) -> set:
@@ -197,6 +214,15 @@ class ImportService:
         fresh = [r for r in rows if r.duplicate not in ("reference", "transfer")]
         now = (await self.accounts.present([account]))[0].balance
         after = now + sum((_signed(r) for r in fresh), Decimal(0))
+        # An empty account started where the statement starts: what most people expect when they
+        # make the account at 0.00 and import, since a bank's history rarely begins at nothing.
+        start = statement.opening_balance
+        suggest = (
+            start is not None
+            and start != account.opening_amount
+            and not await self._has_transactions(account)
+        )
+        after_opening = after - account.opening_amount + start if suggest else None
         return ImportPreview(
             profile=statement.profile,
             account=AccountRef.model_validate(account),
@@ -210,6 +236,11 @@ class ImportService:
             balance_matches=None
             if statement.closing_balance is None
             else after == statement.closing_balance,
+            opening_suggestion=start if suggest else None,
+            balance_after_opening=after_opening,
+            opening_matches=None
+            if after_opening is None or statement.closing_balance is None
+            else after_opening == statement.closing_balance,
         )
 
     # --- import ----------------------------------------------------------------------------
@@ -294,6 +325,13 @@ class ImportService:
         self, user_id: uuid.UUID, data: ImportCommit
     ) -> tuple[ImportBatch, list[ImportSkipped]]:
         account = await self._account(user_id, data.account_id)
+        if data.opening_amount is not None and data.opening_amount != account.opening_amount:
+            if await self._has_transactions(account):
+                raise TransactionRuleError(
+                    f'"{account.name}" already has transactions, so its opening amount stays as '
+                    "it is. Change it on the account if it is wrong"
+                )
+            account.opening_amount = data.opening_amount
         known = await self._known_refs(
             user_id, account.id, {r.reference for r in data.rows if r.reference}
         )
@@ -354,15 +392,20 @@ class ImportService:
             )
         batch.imported_count = imported
         batch.skipped_count = left_out + len(skipped)
-        await self._settle_ledger(user_id, matched, ignored)
+        await self._settle_ledger(user_id, account.id, matched, ignored)
         await self.db.flush()
         return batch, skipped
 
     async def _settle_ledger(
-        self, user_id: uuid.UUID, matched: dict[str, uuid.UUID], ignored: set[str]
+        self,
+        user_id: uuid.UUID,
+        account_id: uuid.UUID,
+        matched: dict[str, uuid.UUID],
+        ignored: set[str],
     ) -> None:
         """Bank ledger rows the review imported are `matched` to their transaction; ones it left
-        out are `ignored`, so they stop waiting."""
+        out are `ignored`, so they stop waiting. Both now belong to the account (a row read before
+        the account had its number has none yet)."""
         waiting = (
             BankEntry.user_id == user_id,
             BankEntry.kind == "booked",
@@ -372,13 +415,13 @@ class ImportService:
             await self.db.execute(
                 update(BankEntry)
                 .where(*waiting, BankEntry.external_id == ref)
-                .values(status="matched", transaction_id=transaction_id)
+                .values(status="matched", transaction_id=transaction_id, account_id=account_id)
             )
         if ignored:
             await self.db.execute(
                 update(BankEntry)
                 .where(*waiting, BankEntry.external_id.in_(ignored))
-                .values(status="ignored")
+                .values(status="ignored", account_id=account_id)
             )
 
     # --- history and undo ------------------------------------------------------------------

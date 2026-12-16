@@ -16,7 +16,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import httpx
-from sqlalchemy import or_, select, update
+from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm.attributes import flag_modified
 
@@ -419,10 +419,29 @@ class BankLedgerService:
             key=lambda r: (r.date, r.time is not None, r.time),
         )
         balance = remote.get("ledger_balance")
+        closing = Decimal(balance) if balance is not None else None
+        # what the account held before the oldest row the ledger has: the bank's balance at the
+        # last read less everything read (every row, whatever the review did with it)
+        moved = await self.db.scalar(
+            select(
+                func.sum(
+                    case(
+                        (BankEntry.type == TransactionType.INCOME, BankEntry.amount),
+                        else_=-BankEntry.amount,
+                    )
+                )
+            ).where(
+                BankEntry.user_id == user_id,
+                BankEntry.bank == connection.bank,
+                BankEntry.remote_account_id == remote["id"],
+                BankEntry.kind == "booked",
+            )
+        )
         statement = Statement(
             profile=bml.PROFILE,
             rows=rows,
-            closing_balance=Decimal(balance) if balance is not None else None,
+            opening_balance=closing - (moved or 0) if closing is not None else None,
+            closing_balance=closing,
         )
         return await self.imports.preview_statement(user_id, account, statement)
 

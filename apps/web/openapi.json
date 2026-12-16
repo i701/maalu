@@ -4964,6 +4964,21 @@
             "title": "Filename",
             "type": "string"
           },
+          "opening_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Start the account at this before importing (the preview's `opening_suggestion`). Only for an account with no transactions yet",
+            "title": "Opening Amount"
+          },
           "profile": {
             "maxLength": 32,
             "title": "Profile",
@@ -4997,6 +5012,18 @@
             "description": "What it would hold after importing every new row",
             "title": "Balance After",
             "type": "string"
+          },
+          "balance_after_opening": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the account would hold after importing, started there",
+            "title": "Balance After Opening"
           },
           "balance_matches": {
             "anyOf": [
@@ -5045,6 +5072,30 @@
               }
             ],
             "title": "Opening Balance"
+          },
+          "opening_matches": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether that equals the statement's closing balance",
+            "title": "Opening Matches"
+          },
+          "opening_suggestion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the account has no transactions yet and the statement says what it held before its first row (for bank rows: the bank's balance less everything read): send it as `opening_amount` with the import so the account starts there and its balance matches the statement's",
+            "title": "Opening Suggestion"
           },
           "profile": {
             "title": "Profile",

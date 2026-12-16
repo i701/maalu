@@ -57,6 +57,7 @@ class FakeBml:
         self.calls_left: int | None = None
         self.pages = [list(page) for page in PAGES]
         self.holds: list[dict] = []
+        self.ledger_balance = 405.0  # what BML says the account holds
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path.removeprefix("/internetbanking")
@@ -83,7 +84,7 @@ class FakeBml:
         if path == "/api/mobile/dashboard":
             dashboard = [
                 {"id": "casa1", "account": NUMBER, "account_type": "CASA", "alias": "Main",
-                 "currency": "MVR", "ledgerBalance": 405.0},
+                 "currency": "MVR", "ledgerBalance": self.ledger_balance},
                 {"id": "card1", "account": "4111XXXXXXXX2222", "account_type": "Card",
                  "product": "Visa Debit", "currency": "MVR"},
             ]  # fmt: skip
@@ -210,6 +211,33 @@ async def test_reading_keeps_rows_in_the_ledger_and_the_review_shows_them(
     assert fake_bml.requests == []  # the review reads the ledger, not the bank
 
 
+async def test_an_empty_account_is_offered_the_banks_opening_balance(
+    client: AsyncClient, auth, fake_bml
+):
+    # BML holds 455.70 now; the four rows moved 405.00, so the account held 50.70 before them
+    fake_bml.ledger_balance = 455.7
+    account = await make_account(client, auth, account_number=NUMBER, opening_amount="0")
+    connection = await connect(client, auth)
+    data = await fetch(client, auth, connection, account)
+    assert data["balance_matches"] is False  # from 0.00, as the account was made
+    assert Decimal(data["opening_suggestion"]) == Decimal("50.7")
+    assert Decimal(data["balance_after_opening"]) == Decimal("455.7")
+    assert data["opening_matches"] is True
+    await commit(client, auth, account, rows_from(data), profile="bml-live", opening_amount="50.70")
+    now = (await client.get(f"/api/v1/accounts/{account['id']}", headers=auth)).json()
+    assert Decimal(now["balance"]) == Decimal("455.7")  # what BML holds
+    # an account with transactions is not offered one, and refuses one
+    fake_bml.pages[0].insert(0, entry("T5", "2026-12-15", -5.7))
+    fake_bml.ledger_balance = 450.0
+    again = await fetch(client, auth, connection, account)
+    assert again["opening_suggestion"] is None
+    assert again["balance_matches"] is True
+    resp = await commit(
+        client, auth, account, rows_from(again), expect=422, profile="bml-live", opening_amount="1"
+    )
+    assert "already has transactions" in resp["detail"]
+
+
 async def test_importing_matches_rows_and_left_out_ones_are_ignored(
     client: AsyncClient, auth, fake_bml
 ):
@@ -296,7 +324,11 @@ async def test_rows_read_before_the_number_was_set_join_the_account_later(
         f"/api/v1/accounts/{account['id']}", json={"account_number": NUMBER}, headers=auth
     )
     assert resp.status_code == 200, resp.text
-    assert len((await fetch(client, auth, connection, account))["rows"]) == 4
+    data = await review(client, auth, connection, account)  # no read in between
+    assert len(data["rows"]) == 4
+    await commit(client, auth, account, rows_from(data), profile="bml-live")
+    kept = await entries(client)
+    assert {str(e.account_id) for e in kept.values()} == {account["id"]}  # set by the import
 
 
 async def test_holds_are_kept_beside_the_rows_and_released_when_gone(

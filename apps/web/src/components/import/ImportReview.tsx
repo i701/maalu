@@ -2,7 +2,7 @@ import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { useMemo, useState } from "react";
-import { commitRows, plural } from "#/lib/imports";
+import { commitRows, offersOpening, plural } from "#/lib/imports";
 import { useAction } from "#/lib/use-action";
 import { importRowsFn } from "#/server/imports";
 import type { Account, Category, ImportPreview, ImportResult, Vendor } from "#/types/api";
@@ -35,6 +35,7 @@ export default function ImportReview({
 }) {
 	const { run, pending, error } = useAction();
 	const [result, setResult] = useState<ImportResult | null>(null);
+	const [startAtOpening, setStartAtOpening] = useState(() => offersOpening(preview));
 	const review = useReview(preview);
 	const { selection } = review;
 
@@ -54,6 +55,10 @@ export default function ImportReview({
 					filename,
 					profile: preview.profile,
 					rows: commitRows(review.rows),
+					opening_amount:
+						startAtOpening && preview.opening_suggestion != null
+							? preview.opening_suggestion
+							: undefined,
 				},
 			});
 			if (res.ok) setResult(res.data);
@@ -63,7 +68,14 @@ export default function ImportReview({
 
 	return (
 		<>
-			<ReviewSummary preview={preview} filename={filename} counts={review.counts} error={error} />
+			<ReviewSummary
+				preview={preview}
+				filename={filename}
+				counts={review.counts}
+				error={error}
+				startAtOpening={startAtOpening}
+				onStartAtOpening={setStartAtOpening}
+			/>
 
 			<TableCard>
 				<ReviewToolbar

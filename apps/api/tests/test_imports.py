@@ -51,6 +51,18 @@ async def commit(client, auth, account, rows, expect=201, **extra) -> dict:
     return resp.json()
 
 
+async def test_a_statement_into_an_empty_account_offers_its_opening_balance(
+    client: AsyncClient, auth
+):
+    account = await make_account(client, auth, opening_amount="0")
+    data = await preview(client, auth, account)
+    assert Decimal(data["opening_suggestion"]) == Decimal("337.38")  # before the first row
+    assert data["opening_matches"] is True
+    await commit(client, auth, account, rows_from(data), opening_amount="337.38")
+    now = (await client.get(f"{ACCOUNTS}/{account['id']}", headers=auth)).json()
+    assert Decimal(now["balance"]) == Decimal("468.8")  # the statement's closing balance
+
+
 async def test_preview_reads_the_statement_and_saves_nothing(client: AsyncClient, auth):
     account = await make_account(client, auth)
     data = await preview(client, auth, account)

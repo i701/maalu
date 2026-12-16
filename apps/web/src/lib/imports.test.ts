@@ -181,6 +181,20 @@ describe("countRows and notes", () => {
 		).toMatch(/10.*12/);
 	});
 
+	it("checks the balance as started at the statement's opening when that is on", () => {
+		const offered = preview([], {
+			balance_matches: false,
+			balance_after: "0.5",
+			closing_balance: "50.7",
+			opening_suggestion: "50.2",
+			balance_after_opening: "50.7",
+			opening_matches: true,
+		});
+		expect(balanceNote(offered, true)).toMatch(/matches/);
+		expect(balanceNote(offered, false)).toMatch(/0\.5.*50\.7/);
+		expect(balanceNote(preview([], { balance_matches: true }), true)).toMatch(/matches/);
+	});
+
 	it("writes one line for the result", () => {
 		expect(resultLine(42, 0, 0)).toBe("Imported 42 transactions.");
 		expect(resultLine(1, 3, 2)).toBe("Imported 1 transaction. 3 already there. 2 failed.");
