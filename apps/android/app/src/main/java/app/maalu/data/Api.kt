@@ -101,6 +101,9 @@ class Api(
     suspend fun safely(call: suspend () -> Raw): Outcome =
         try {
             Outcome.Got(call())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // a cancelled load (its screen left, or a newer one started) must stop, not report a failure over the newer one
+            throw e
         } catch (e: Exception) {
             Outcome.Down("Cannot reach the server. Check the connection.")
         }

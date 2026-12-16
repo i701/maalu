@@ -2,6 +2,7 @@
 
 package app.maalu.ui.screens
 
+import app.maalu.ui.components.underStageHeader
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.size
@@ -41,7 +42,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import app.maalu.ui.components.fadingEdges
 import app.maalu.ui.components.SpringBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -279,7 +279,7 @@ fun DashboardScreen(api: Api, month: String, range: Span? = null, greeting: Stri
                     val onShow = sections.filter { it !in covered && !it.isSummary && (figures != null || it !in DatedSections) }
                     val listState = rememberLazyListState()
                     LazyColumn(
-                        Modifier.fillMaxSize().fadingEdges(listState),
+                        Modifier.fillMaxSize().underStageHeader(listState.canScrollBackward),
                         state = listState,
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 26.dp, end = 22.dp, top = app.maalu.ui.components.LocalStageTop.current + 6.dp, bottom = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),

@@ -2,6 +2,9 @@
 
 package app.maalu.ui.screens
 
+import app.maalu.ui.components.underStageHeader
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.lazy.LazyListState
 import app.maalu.data.rowsThatFit
 import androidx.compose.ui.draw.clipToBounds
 import app.maalu.data.sentenceRuns
@@ -575,7 +578,8 @@ internal fun PartFrame(
     // as any part, the list between the sentence and the figure
     if (scrolls) BoxWithConstraints(Modifier.fillMaxSize()) {
         val room = maxHeight
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        val scroll = rememberScrollState()
+        Column(Modifier.fillMaxSize().underStageHeader(scroll.value > 0).verticalScroll(scroll)) {
             Column(Modifier.heightIn(min = room).padding(start = 26.dp, end = 22.dp, top = top, bottom = 24.dp), verticalArrangement = Arrangement.SpaceBetween) {
                 head()
                 Column(Modifier.fillMaxWidth().padding(vertical = 16.dp)) { visual() }
@@ -731,13 +735,16 @@ internal fun DayWheel(
     val days = remember(start, end) { generateSequence(end) { d -> d.minusDays(1).takeIf { it >= start } }.toList() }
     val row = 34.dp
     val rowPx = with(LocalDensity.current) { row.toPx() }
-    val list = rememberLazyListState(initialFirstVisibleItemIndex = days.indexOf(opensOn).coerceAtLeast(0))
+    // the day in the middle, kept across a change of bounds (a refresh past midnight): the new range opens on that day, not on the
+    // same row, which would now be another day and reload it
+    var held by rememberSaveable { mutableStateOf(opensOn) }
+    val list = remember(days) { LazyListState(firstVisibleItemIndex = days.indexOf(held).takeIf { it >= 0 } ?: days.indexOf(opensOn).coerceAtLeast(0)) }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val middle by remember(days) { derivedStateOf { (list.firstVisibleItemIndex + Math.round(list.firstVisibleItemScrollOffset / rowPx)).coerceIn(0, days.lastIndex) } }
     // keyed on the day, not its row: when a refresh moves the period's dates, the same row is another day
     val atMiddle = days.getOrNull(middle)
-    LaunchedEffect(atMiddle) { atMiddle?.let(onPick) }
+    LaunchedEffect(atMiddle) { atMiddle?.let { held = it; onPick(it) } }
     LaunchedEffect(list, days) { snapshotFlow { middle }.drop(1).collect { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) } }
     BoxWithConstraints(modifier.width(52.dp)) {
     LazyColumn(

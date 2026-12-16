@@ -526,6 +526,8 @@ internal fun LimitPage(
     api: Api, b: Budget, l: BudgetLine, moves: List<LineMove>,
     onMove: () -> Unit, onHistory: () -> Unit, onUndo: (String) -> Unit, onEdit: () -> Unit, onDelete: () -> Unit,
     onChanged: () -> Unit, onShowTransactions: (TxFilters) -> Unit,
+    /** The screen's refresh count: a pull reloads the preview even when the budget comes back the same. */
+    refresh: Int = 0,
 ) {
     val today = LocalDate.now()
     val report = LocalStageGlow.current
@@ -535,20 +537,19 @@ internal fun LimitPage(
     var counted by remember(l.id) { mutableStateOf<LimitTransactions?>(null) }
     var failed by remember(l.id) { mutableStateOf(false) }
     // the transactions API takes one category at a time, so each is asked for and the newest of them kept
-    LaunchedEffect(l.id, b, reload) {
+    LaunchedEffect(l.id, b, reload, refresh) {
         if (span == null) return@LaunchedEffect
         val answers = coroutineScope {
             l.categories.map { c ->
-                async { api.get<List<Transaction>>("transactions", mapOf("category_id" to c.id, "date_from" to "${span.from}", "date_to" to "${span.to}", "limit" to "5")) }
+                // every one in the period, not a page: a parent and its child both match a transaction, so the count is of distinct ones
+                async { api.get<List<Transaction>>("transactions", mapOf("category_id" to c.id, "date_from" to "${span.from}", "date_to" to "${span.to}")) }
             }.awaitAll()
         }
         if (answers.any { it is ApiResult.Failed }) { failed = true; return@LaunchedEffect }
         val oks = answers.mapNotNull { r -> if (r is ApiResult.Ok) r else null }
         failed = false
-        counted = LimitTransactions(
-            oks.flatMap { it.data }.distinctBy { it.id }.sortedWith(compareByDescending<Transaction> { it.date }.thenByDescending { it.time ?: "" }).take(5),
-            oks.sumOf { it.total ?: it.data.size },
-        )
+        val all = oks.flatMap { it.data }.distinctBy { it.id }
+        counted = LimitTransactions(all.sortedWith(compareByDescending<Transaction> { it.date }.thenByDescending { it.time ?: "" }).take(5), all.size)
     }
     var selected by remember { mutableStateOf<Transaction?>(null) }
     val scope = rememberCoroutineScope()
@@ -660,6 +661,8 @@ internal fun GoalPage(g: Goal, onMoney: () -> Unit, onEdit: () -> Unit, onDelete
             }
         }
         val needed = dec(g.neededPerMonth)
+        val period = if (g.periodStatus != null && g.periodPlanned != null) "This period: ${formatMoney(g.periodContributed ?: "0", g.currency)} of ${formatMoney(g.periodPlanned, g.currency)} set aside" +
+            (if (g.periodStatus == "funded") ", which is all of it." else ".") else null
         if (!g.reached && months.isNotEmpty() && needed.signum() > 0) item("plan") {
             PageSection("The next [${months.size} ${if (months.size == 1) "month" else "months"}], at [${formatMoney(needed.toPlainString(), g.currency)}] each.") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -670,13 +673,11 @@ internal fun GoalPage(g: Goal, onMoney: () -> Unit, onEdit: () -> Unit, onDelete
                         }
                     }
                 }
-                if (g.periodStatus != null && g.periodPlanned != null) Text(
-                    "This period: ${formatMoney(g.periodContributed ?: "0", g.currency)} of ${formatMoney(g.periodPlanned, g.currency)} set aside" +
-                        if (g.periodStatus == "funded") ", which is all of it." else ".",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                period?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
+        // a monthly plan with no date has no months to show, but what this period has had still counts
+        else if (!g.reached && period != null) item("period") { PageSection(period) {} }
         item("kept") {
             val account = g.account
             PageSection(if (account != null) "It follows [${account.name}], so what that account holds is what's saved." else "You add money to it by hand, or take some out.") {

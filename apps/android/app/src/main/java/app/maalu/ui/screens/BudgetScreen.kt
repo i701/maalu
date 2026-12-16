@@ -177,7 +177,7 @@ fun BudgetScreen(
                             onMove = { moving = l }, onHistory = { history = l },
                             onUndo = { id -> scope.launch { when (val r = api.post("budget/moves/$id/undo")) { is ApiResult.Ok -> { attempt++; snackbar?.showSnackbar("Move undone") }; is ApiResult.Failed -> snackbar?.showSnackbar(r.message.lines().first()) } } },
                             onEdit = { limitForm = LimitFormRequest(lineFormFrom(l), l.id) }, onDelete = { deleteLine = l },
-                            onChanged = { refreshing = true; attempt++ }, onShowTransactions = onShowTransactions,
+                            onChanged = { refreshing = true; attempt++ }, onShowTransactions = onShowTransactions, refresh = attempt,
                         )
                         g != null -> GoalPage(g, onMoney = { money = g }, onEdit = { editingGoal = g }, onDelete = { deleteGoal = g })
                         // the limit or goal is gone (deleted here or elsewhere): back to the deck
@@ -188,8 +188,11 @@ fun BudgetScreen(
         }
     }
     // the bar's "+" offers a limit first, then a goal, while Budget is showing
-    StageAdd("Limit") { limitForm = LimitFormRequest(null, null) }
-    StageAdd("Goal") { addingGoal = true }
+    // a limit or goal needs the budget (its currency, its categories): offered once it has loaded
+    if (state is BudgetLoad.Loaded) {
+        StageAdd("Limit") { limitForm = LimitFormRequest(null, null) }
+        StageAdd("Goal") { addingGoal = true }
+    }
 
     val b = (state as? BudgetLoad.Loaded)?.data?.budget
     val budgetNow = b
