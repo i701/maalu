@@ -119,7 +119,9 @@ const DIRECTION_SYMBOL = {
  * another size and looks adrift beside the number; a badge does not. */
 function DirectionBadge({ type }: { type: Transaction["type"] }) {
 	return (
+		// a span: it sits inside the amount's <p>, where a div is invalid HTML (a hydration error)
 		<Box
+			component="span"
 			sx={{
 				width: 40,
 				height: 40,
