@@ -147,6 +147,13 @@ class ImportService:
     async def preview(self, user_id: uuid.UUID, account_id: uuid.UUID, content: bytes):
         account = await self._account(user_id, account_id)
         statement = parse_statement(content)  # StatementError says what is wrong with the file
+        return await self.preview_statement(user_id, account, statement)
+
+    async def preview_statement(
+        self, user_id: uuid.UUID, account: Account, statement: Statement
+    ) -> ImportPreview:
+        """What is in a statement (from a file or fetched from the bank) and what Maalu already
+        knows about each row. Nothing is saved."""
         known = await self._known_refs(
             user_id, account.id, {r.reference for r in statement.rows if r.reference}
         )

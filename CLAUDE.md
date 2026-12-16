@@ -24,6 +24,7 @@ This file holds the rules and the architecture. The detailed notes on each featu
 - `docs/claude/api/auth-security.md` — Sign-in and security: registration, passwords, sessions, API keys and the outside door, approving what a key asks to change, sign-in alerts, rate limiting, two-factor.
 - `docs/claude/api/platform.md` — Platform: balance snapshots, background jobs, backup and restore, notifications and email, the seed, settings, short numbers.
 - `docs/claude/api/imports.md` — Statement import: bank CSV profiles, preview and commit, duplicates, aliases, the report.
+- `docs/claude/api/banks.md` — Bank connections: fetching rows straight from a bank (BML with a refresh token) into the import review, what is stored and never stored, tokens, matching accounts by number.
 - `docs/claude/api/subscriptions.md` — Subscriptions: installments and reminders, suggested subscriptions, planning the next payment, bills that vary, billing-date maths.
 - `docs/claude/api/planning-salary.md` — Month plan and salary split: available to spend, the Month plan page, planned transfers, salary rules, pending approvals.
 - `docs/claude/api/reports.md` — Reports: net worth drivers, Trends, Compare, the cash flow and money flow cards.

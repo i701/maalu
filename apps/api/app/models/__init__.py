@@ -3,6 +3,7 @@ from app.models.api_key import ApiKey
 from app.models.approval import Approval
 from app.models.attachment import TransactionAttachment
 from app.models.balance_snapshot import BalanceSnapshot, SnapshotDirty
+from app.models.bank_connection import BankConnection
 from app.models.base import Base
 from app.models.budget import Budget, BudgetLine, BudgetLineCategory, BudgetMove
 from app.models.card import Card
@@ -31,6 +32,7 @@ __all__ = [
     "ApiKey",
     "Approval",
     "BalanceSnapshot",
+    "BankConnection",
     "Base",
     "Budget",
     "BudgetLine",

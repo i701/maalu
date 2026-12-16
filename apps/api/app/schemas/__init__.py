@@ -19,6 +19,12 @@ from app.schemas.approval import (
 )
 from app.schemas.attachment import AttachmentResponse
 from app.schemas.backup import BackupRestored
+from app.schemas.bank_connection import (
+    BankAccountLink,
+    BankConnectionCreate,
+    BankConnectionResponse,
+    BankFetch,
+)
 from app.schemas.budget import (
     BudgetFixedLine,
     BudgetLineCreate,
@@ -153,6 +159,10 @@ __all__ = [
     "BackupRestored",
     "BalanceAfter",
     "BalanceHistory",
+    "BankAccountLink",
+    "BankConnectionCreate",
+    "BankConnectionResponse",
+    "BankFetch",
     "BudgetFixedLine",
     "BudgetLineCreate",
     "BudgetLineResponse",

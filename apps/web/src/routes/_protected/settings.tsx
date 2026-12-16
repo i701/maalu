@@ -9,6 +9,7 @@ import PageHeader from "#/components/PageHeader";
 import BackupCard from "#/components/BackupCard";
 import NotificationSettings from "#/components/NotificationSettings";
 import ApiKeysCard from "#/components/api-keys/ApiKeysCard";
+import BankConnectionsCard from "#/components/bank-connections/BankConnectionsCard";
 import NumbersCard from "#/components/NumbersCard";
 import UpcomingDaysCard from "#/components/UpcomingDaysCard";
 import InstallCard from "#/components/pwa/InstallCard";
@@ -24,6 +25,7 @@ import { getBudgetFn } from "#/server/budget";
 import { listGoalsFn } from "#/server/goals";
 import { listSalaryRulesFn } from "#/server/salary";
 import { getScopeCatalogFn, listApiKeysFn } from "#/server/api-keys";
+import { listBankConnectionsFn } from "#/server/bank-connections";
 import { emailStatusFn } from "#/server/notifications";
 import { listSessionsFn } from "#/server/sessions";
 import SalaryRulesCard from "#/components/SalaryRulesCard";
@@ -31,7 +33,7 @@ import SwitchHint from "#/components/SwitchHint";
 
 export const Route = createFileRoute("/_protected/settings")({
 	loader: async () => {
-		const [me, sessions, rules, accounts, goals, email, apiKeys, catalog, budget] =
+		const [me, sessions, rules, accounts, goals, email, apiKeys, catalog, budget, banks] =
 			await Promise.all([
 				getMeFn(),
 				listSessionsFn(),
@@ -42,6 +44,7 @@ export const Route = createFileRoute("/_protected/settings")({
 				listApiKeysFn(),
 				getScopeCatalogFn(),
 				getBudgetFn({ data: {} }),
+				listBankConnectionsFn(),
 			]);
 		return {
 			me: unwrap(me),
@@ -52,6 +55,7 @@ export const Route = createFileRoute("/_protected/settings")({
 			email: unwrap(email),
 			apiKeys: unwrap(apiKeys),
 			catalog: unwrap(catalog),
+			banks: unwrap(banks),
 			// only for the "Your month" card: the rest of the page works without it
 			budget: budget.ok ? budget.data : null,
 		};
@@ -60,7 +64,7 @@ export const Route = createFileRoute("/_protected/settings")({
 });
 
 function SettingsPage() {
-	const { me, sessions, rules, accounts, goals, email, apiKeys, catalog, budget } =
+	const { me, sessions, rules, accounts, goals, email, apiKeys, catalog, budget, banks } =
 		Route.useLoaderData();
 	const { run, pending, error } = useAction();
 	const notify = useNotify();
@@ -107,6 +111,7 @@ function SettingsPage() {
 				<TwoFactorSettings enabled={me.two_factor_enabled} />
 				<SessionsCard sessions={sessions} />
 				<ApiKeysCard keys={apiKeys} catalog={catalog} />
+				<BankConnectionsCard connections={banks} />
 				<BackupCard />
 			</Stack>
 		</>

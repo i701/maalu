@@ -10,13 +10,14 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 | | Web | Android | iOS |
 |---|---:|---:|---:|
 | ✅ done | 80 | 76 | 73 |
-| 🟡 partial | 0 | 0 | 1 |
-| ❌ missing | 5 | 6 | 6 |
+| 🟡 partial | 1 | 0 | 1 |
+| ❌ missing | 5 | 7 | 7 |
 | ➖ n/a | 4 | 7 | 8 |
 | 🗓 planned | 1 | 1 | 2 |
 
-## Still to build on Web (6)
+## Still to build on Web (7)
 
+- 🟡 **Fetch rows from a connected bank** (Transactions). BML current and savings accounts, connected with the device id and refresh token `just bml-link` gets from the BML sign-in in the browser. MIB, Fahipay, BML cards and a scheduled fetch are not built.
 - 🗓 **Search limits and goals** (Budget, goals and planning). Waits for search in the API: GET /budget and GET /goals take only the period. Once the API has it, a search on the budget's first part (and the web's budget page) finds a limit or goal by its name or the categories it counts.
 - ❌ **Separate ledger** (Accounts and cards).
 - ❌ **Lock bank-linked accounts** (Accounts and cards).
@@ -24,17 +25,18 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 - ❌ **Category history** (Categories, tags and vendors).
 - ❌ **Search places** (Dashboard and reports).
 
-## Still to build on Android (7)
+## Still to build on Android (8)
 
 - 🗓 **Search limits and goals** (Budget, goals and planning). Waits for search in the API: GET /budget and GET /goals take only the period. Once the API has it, a search on the budget's first part (and the web's budget page) finds a limit or goal by its name or the categories it counts.
 - ❌ **Separate ledger** (Accounts and cards).
 - ❌ **Lock bank-linked accounts** (Accounts and cards).
 - ❌ **Export to Excel** (Transactions).
+- ❌ **Fetch rows from a connected bank** (Transactions). Connecting and reconnecting a bank comes to the phones after the web; reviewing the rows stays on the web, like importing a statement.
 - ❌ **Category history** (Categories, tags and vendors).
 - ❌ **Push notifications** (Notifications). Needs a push channel in the API first.
 - ❌ **Backup and restore** (Settings and the rest).
 
-## Still to build on iOS (9)
+## Still to build on iOS (10)
 
 - 🟡 **Your name** (Sign in and security). Shows the name in the Dashboard greeting; it is set on the web, as the app has no sign-up and no profile edit yet.
 - 🗓 **Search limits and goals** (Budget, goals and planning). Waits for search in the API: GET /budget and GET /goals take only the period. Once the API has it, a search on the budget's first part (and the web's budget page) finds a limit or goal by its name or the categories it counts.
@@ -42,6 +44,7 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 - ❌ **Separate ledger** (Accounts and cards).
 - ❌ **Lock bank-linked accounts** (Accounts and cards).
 - ❌ **Export to Excel** (Transactions).
+- ❌ **Fetch rows from a connected bank** (Transactions). Connecting and reconnecting a bank comes to the phones after the web; reviewing the rows stays on the web, like importing a statement.
 - ❌ **Notifications** (Notifications).
 - ❌ **Push notifications** (Notifications). Needs a push channel in the API first.
 - ❌ **Backup and restore** (Settings and the rest).
@@ -112,6 +115,7 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 | **Transaction groups**<br>Bundle related transactions under a name and see what they add up to. | ✅ done | ✅ done | ✅ done |
 | **Export to Excel**<br>Download what the filters show as a workbook with a summary and a sheet by category. | ✅ done | ❌ missing | ❌ missing |
 | **Import a bank statement**<br>Read a bank's CSV, review the rows, assign vendors and categories, import as one undoable batch. | ✅ done | ➖ n/a | ➖ n/a |
+| **Fetch rows from a connected bank**<br>Connect a bank and fetch an account's new rows into the import review, instead of downloading a statement. Maalu keeps only what reading needs, never a password or an authenticator secret. | 🟡 partial | ❌ missing | ❌ missing |
 | **Transfer as two slabs**<br>A transfer is entered as two slabs, what you send and what arrives, with an arrow that swaps the accounts and a slab that grows into the account list. | ✅ done | ✅ done | ✅ done |
 
 - **Transactions list** (Android): Search, filters and totals sit in one card, as on iOS: the type is chosen in the Filters sheet, not with chips under the search.
@@ -120,6 +124,7 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 - **Trash** (iOS): Restore and delete for good one by one; bulk actions wait for tx-bulk.
 - **Import a bank statement** (Android): Web only, by choice: importing a statement is done on the web, where the rows are easier to review.
 - **Import a bank statement** (iOS): Web only, by choice: importing a statement is done on the web, where the rows are easier to review.
+- **Fetch rows from a connected bank** (Web): BML current and savings accounts, connected with the device id and refresh token `just bml-link` gets from the BML sign-in in the browser. MIB, Fahipay, BML cards and a scheduled fetch are not built.
 
 ## Categories, tags and vendors
 

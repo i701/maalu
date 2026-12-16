@@ -1,38 +1,81 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import DownloadIcon from "@mui/icons-material/Download";
 import UploadFileIcon from "@mui/icons-material/UploadFile";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useRef, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
+import { todayIso } from "#/lib/format";
 import { accountForFilename } from "#/lib/imports";
-import type { Account, ImportPreview } from "#/types/api";
+import { useAction } from "#/lib/use-action";
+import { fetchBankRowsFn } from "#/server/bank-connections";
+import type { Account, BankConnection, ImportPreview } from "#/types/api";
 import AccountPicker from "../transaction-form/AccountPicker";
 
-const schema = z.object({ account_id: z.string() });
+const schema = z.object({ account_id: z.string(), since: z.string() });
+
+/** The bank connection that can fetch an account's rows, and the bank account it is there. */
+function fetchableFrom(connections: BankConnection[], accountId: string) {
+	for (const connection of connections) {
+		const link = connection.accounts.find((a) => a.can_fetch && a.account_id === accountId);
+		if (link) return { connection, link };
+	}
+	return null;
+}
 
 /** Step one: say which account a statement belongs to and pick the file. The API reads it and
  * answers with what is inside (nothing is saved yet). The account is guessed from the file name
- * when it contains an account's number. */
+ * when it contains an account's number. An account a bank connection reaches can instead have its
+ * new rows fetched from the bank, into the same review. */
 export default function UploadCard({
 	accounts,
+	connections,
 	onPreview,
 }: {
 	accounts: Account[];
+	connections: BankConnection[];
 	onPreview: (preview: ImportPreview, filename: string) => void;
 }) {
 	const picker = useRef<HTMLInputElement>(null);
 	const form = useForm({
 		resolver: zodResolver(schema),
 		mode: "onChange", // picking an account clears "choose the account" at once
-		defaultValues: { account_id: "" },
+		defaultValues: { account_id: "", since: "" },
 	});
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const [accountId, since] = useWatch({ control: form.control, name: ["account_id", "since"] });
+	const bank = fetchableFrom(connections, accountId);
+	const fetching = useAction();
+
+	/** The account's new rows from the bank, back to what an earlier import brought in. */
+	async function fetchFromBank() {
+		if (!bank) return;
+		setError(null);
+		fetching.setError(null);
+		setBusy(true);
+		try {
+			const res = await fetchBankRowsFn({
+				data: { id: bank.connection.id, account_id: accountId, since: since || undefined },
+			});
+			if (res.ok)
+				onPreview(
+					res.data,
+					`${bank.connection.bank.toUpperCase()} ${bank.link.number} ${todayIso()}`,
+				);
+			else await fetching.fail(res);
+		} catch {
+			setError("Could not fetch from the bank.");
+		} finally {
+			setBusy(false);
+		}
+	}
 
 	/** The file is the submit: the account is the one chosen, or the one its name points at. */
 	async function read(file: File) {
@@ -90,8 +133,23 @@ export default function UploadCard({
 							/>
 						)}
 					/>
-					{error && <Alert severity="error">{error}</Alert>}
-					<Stack direction="row">
+					{bank && (
+						<Controller
+							name="since"
+							control={form.control}
+							render={({ field }) => (
+								<TextField
+									{...field}
+									label="Fetch from (optional)"
+									type="date"
+									helperText={`Leave it empty to fetch everything ${bank.connection.bank.toUpperCase()} has since your last import into this account`}
+									slotProps={{ inputLabel: { shrink: true } }}
+								/>
+							)}
+						/>
+					)}
+					{(error ?? fetching.error) && <Alert severity="error">{error ?? fetching.error}</Alert>}
+					<Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}>
 						<Button
 							variant="contained"
 							startIcon={<UploadFileIcon />}
@@ -100,6 +158,16 @@ export default function UploadCard({
 						>
 							{busy ? "Reading…" : "Choose statement (CSV)"}
 						</Button>
+						{bank && (
+							<Button
+								variant="outlined"
+								startIcon={<DownloadIcon />}
+								disabled={busy}
+								onClick={() => void fetchFromBank()}
+							>
+								Fetch from {bank.connection.bank.toUpperCase()}
+							</Button>
+						)}
 					</Stack>
 					<input
 						ref={picker}

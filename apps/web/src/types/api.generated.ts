@@ -805,6 +805,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bank-connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Bank Connections
+         * @description Your bank connections and the accounts each reaches, matched to your accounts by number.
+         */
+        get: operations["list_bank_connections_api_v1_bank_connections_get"];
+        put?: never;
+        /**
+         * Create Bank Connection
+         * @description Connect a bank with a refresh token made outside Maalu (BML: the device id and the refresh
+         *     token). It is tried at once; BML may replace it, so do not use that token anywhere else.
+         */
+        post: operations["create_bank_connection_api_v1_bank_connections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-connections/{connection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Bank Connection
+         * @description Forget the connection and its stored sign-in. What was imported stays.
+         */
+        delete: operations["delete_bank_connection_api_v1_bank_connections__connection_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-connections/{connection_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Bank Rows
+         * @description Fetch an account's new rows from the bank and say what is in them, like a statement
+         *     preview. Nothing is saved: send the rows you want to `POST /imports`.
+         */
+        post: operations["preview_bank_rows_api_v1_bank_connections__connection_id__preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/budget": {
         parameters: {
             query?: never;
@@ -3467,6 +3533,90 @@ export interface components {
             currency: string;
             /** Points */
             points: components["schemas"]["BalancePoint"][];
+        };
+        /** BankAccountLink */
+        BankAccountLink: {
+            /**
+             * Account Id
+             * @description The Maalu account with this number, if any
+             */
+            account_id: string | null;
+            /** Account Name */
+            account_name: string | null;
+            /**
+             * Can Fetch
+             * @description Whether its history can be fetched (current and savings accounts for now)
+             */
+            can_fetch: boolean;
+            /** Currency */
+            currency: string;
+            /**
+             * Kind
+             * @description "casa" (current or savings), "card" or "loan"
+             */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Number */
+            number: string;
+        };
+        /** BankConnectionCreate */
+        BankConnectionCreate: {
+            /**
+             * Bank
+             * @constant
+             */
+            bank: "bml";
+            /**
+             * Device Id
+             * @description The Device-ID the refresh token was made with
+             */
+            device_id: string;
+            /**
+             * Refresh Token
+             * @description Used once to check it works; BML may replace it, so do not reuse it
+             */
+            refresh_token: string;
+        };
+        /** BankConnectionResponse */
+        BankConnectionResponse: {
+            /** Accounts */
+            accounts: components["schemas"]["BankAccountLink"][];
+            /** Bank */
+            bank: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Error */
+            last_error: string | null;
+            /** Last Fetched At */
+            last_fetched_at: string | null;
+            /**
+             * Status
+             * @description "reconnect" once the bank refused the stored sign-in: connect again
+             * @enum {string}
+             */
+            status: "ok" | "reconnect";
+        };
+        /** BankFetch */
+        BankFetch: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /**
+             * Since
+             * @description Leave out rows before this day. Without it the fetch goes back to the rows an earlier import already brought in
+             */
+            since?: string | null;
         };
         /** Body_login_api_v1_auth_login_post */
         Body_login_api_v1_auth_login_post: {
@@ -8369,6 +8519,123 @@ export interface operations {
             };
         };
     };
+    list_bank_connections_api_v1_bank_connections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankConnectionResponse"][];
+                };
+            };
+        };
+    };
+    create_bank_connection_api_v1_bank_connections_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankConnectionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankConnectionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_bank_connection_api_v1_bank_connections__connection_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_bank_rows_api_v1_bank_connections__connection_id__preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankFetch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_budget_api_v1_budget_get: {
         parameters: {
             query?: {
@@ -12993,6 +13260,7 @@ export const accountGroupValues: ReadonlyArray<FlattenedDeepRequired<components>
 export const apiKeyResponseStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiKeyResponse"]["status"]> = ["active", "expired"];
 export const approvalCreatesKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApprovalCreates"]["kind"]> = ["category", "vendor", "tag"];
 export const approvalStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApprovalStatus"]> = ["pending", "approved", "rejected", "replaced"];
+export const bankConnectionResponseStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BankConnectionResponse"]["status"]> = ["ok", "reconnect"];
 export const budgetFixedLineStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BudgetFixedLine"]["state"]> = ["upcoming", "active", "ended"];
 export const budgetFixedLineStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BudgetFixedLine"]["status"]> = ["ok", "warning", "over"];
 export const budgetLineResponseStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BudgetLineResponse"]["status"]> = ["ok", "warning", "over"];

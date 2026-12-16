@@ -1213,6 +1213,33 @@
       ]
     },
     {
+      "id": "bank-sync",
+      "area": "transactions",
+      "name": "Fetch rows from a connected bank",
+      "summary": "Connect a bank and fetch an account's new rows into the import review, instead of downloading a statement. Maalu keeps only what reading needs, never a password or an authenticator secret.",
+      "web": {
+        "status": "partial",
+        "note": "BML current and savings accounts, connected with the device id and refresh token `just bml-link` gets from the BML sign-in in the browser. MIB, Fahipay, BML cards and a scheduled fetch are not built.",
+        "evidence": [
+          "apps/web/src/components/bank-connections/BankConnectionsCard.tsx",
+          "apps/web/src/components/import/UploadCard.tsx"
+        ]
+      },
+      "android": {
+        "status": "missing",
+        "note": "Connecting and reconnecting a bank comes to the phones after the web; reviewing the rows stays on the web, like importing a statement."
+      },
+      "ios": {
+        "status": "missing",
+        "note": "Connecting and reconnecting a bank comes to the phones after the web; reviewing the rows stays on the web, like importing a statement."
+      },
+      "api": [
+        "/api/v1/bank-connections",
+        "/api/v1/bank-connections/{connection_id}",
+        "/api/v1/bank-connections/{connection_id}/preview"
+      ]
+    },
+    {
       "id": "categories",
       "area": "organise",
       "name": "Categories",
