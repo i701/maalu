@@ -247,11 +247,11 @@ internal fun HomeDeck(
     }
     // the fuller report behind a part: what a part leaves out (every category, limit and goal, twelve months, the 50/30/20 split) stays a tap away
     sheet?.let { which ->
-        ModalBottomSheet(onDismissRequest = { sheet = null }) {
+        ModalBottomSheet(onDismissRequest = { sheet = null }, containerColor = MaterialTheme.colorScheme.surfaceContainerLow, dragHandle = { app.maalu.ui.components.GlowDragHandle() }) {
             // scrolls, for a long list of bills or limits
             Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
                 when (which) {
-                    DeckPart.Available -> available?.let { Column(Modifier.padding(horizontal = 8.dp)) { Working(it) } }
+                    DeckPart.Available -> available?.let { Column(Modifier.padding(horizontal = 8.dp)) { Working(it, data.accounts.associate { a -> a.id to a.bank }) } }
                     // every category on its own line, none folded into Other: this sheet is where the full breakdown lives
                     DeckPart.Spent -> figures?.let { SpendingCard(it.categories, it.totals.currency, top = Int.MAX_VALUE) }
                     DeckPart.Months -> CashFlowCard(data.monthly, currency)

@@ -2,6 +2,14 @@
 
 package app.maalu.ui.screens
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import app.maalu.ui.components.BankAvatar
+import app.maalu.data.bankBrand
+import app.maalu.ui.components.TileCorners
+import androidx.compose.ui.graphics.Color
 import app.maalu.data.comparedWith
 import app.maalu.data.span
 import app.maalu.data.periods
@@ -319,44 +327,137 @@ fun DashboardScreen(api: Api, month: String, range: Span? = null, greeting: Stri
 }
 
 
-/** Every figure behind the number: what each account holds, each bill, card payment and goal. */
+/**
+ * How Available to spend adds up, behind Home's first part: the sum itself first (what the everyday accounts hold, less the bills, card
+ * payments and goals, equal to what is left), each line with its sign, then every figure behind each line as a group of tiles, and
+ * last, quietly, what is not counted. [banks] gives each account's bank by its id, for its logo.
+ */
 @Composable
-internal fun Working(a: AvailableToSpend) {
-    @Composable
-    fun line(label: String, amount: String, note: String? = null, bad: Boolean = false) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
-                Text(label, style = MaterialTheme.typography.bodyMedium)
-                if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = if (bad) MaterialTheme.colorScheme.error else LocalContentColor.current.copy(alpha = 0.75f))
+internal fun Working(a: AvailableToSpend, banks: Map<String, String?> = emptyMap()) {
+    val short = a.available.trim().startsWith("-")
+    Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            PartTitle("How it adds up")
+            Text("Until ${shortDate(a.periodEnd)}, in ${a.currency}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+
+        // the sum, a line per term with its sign in the icon slot, and what it comes to
+        val terms = buildList {
+            add(Triple("+", "Everyday accounts", a.balance))
+            if (a.bills.isNotEmpty()) add(Triple("−", "Bills still to pay", a.billsTotal))
+            if (a.cardPayments.isNotEmpty()) add(Triple("−", "Credit card payments", a.cardPaymentsTotal))
+            if (a.reserved.isNotEmpty()) add(Triple("−", "Set aside for goals", a.reservedTotal))
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            terms.forEachIndexed { i, (sign, label, amount) ->
+                WorkingTile(first = i == 0, last = false, lead = { Operator(sign) }, title = label, amount = amount, currency = a.currency)
             }
-            MoneyText(amount, a.currency, style = MaterialTheme.typography.bodyMedium)
+            val result = if (short) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer
+            val onResult = if (short) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
+            WorkingTile(
+                first = false, last = true, lead = { Operator("=", onResult) }, title = if (short) "Short by" else "Available to spend",
+                amount = a.available, currency = a.currency, fill = result, ink = onResult, strong = true,
+            )
+        }
+
+        WorkingGroup("In your everyday accounts") {
+            a.accounts.forEachIndexed { i, acc ->
+                val brand = banks[acc.id]?.let(::bankBrand)
+                WorkingTile(i == 0, i == a.accounts.lastIndex, lead = { if (brand != null) BankAvatar(brand) else Initial(acc.name) }, title = acc.name, amount = acc.balance, currency = a.currency)
+            }
+        }
+        // overdue first, as the ones to deal with
+        if (a.bills.isNotEmpty()) WorkingGroup("Bills still to pay") {
+            val bills = a.bills.sortedByDescending { it.overdue }
+            bills.forEachIndexed { i, b ->
+                WorkingTile(
+                    i == 0, i == bills.lastIndex, lead = { Initial(b.title) }, title = b.title, amount = b.amount, currency = a.currency,
+                    detail = shortDate(b.date), overdue = b.overdue, about = b.estimate,
+                )
+            }
+        }
+        if (a.cardPayments.isNotEmpty()) WorkingGroup("Credit card payments") {
+            a.cardPayments.forEachIndexed { i, c ->
+                WorkingTile(i == 0, i == a.cardPayments.lastIndex, lead = { Initial(c.title) }, title = c.title, amount = c.amount, currency = a.currency, detail = shortDate(c.date), overdue = c.overdue)
+            }
+        }
+        if (a.reserved.isNotEmpty()) WorkingGroup("Set aside for goals") {
+            a.reserved.forEachIndexed { i, g -> WorkingTile(i == 0, i == a.reserved.lastIndex, lead = { Initial(g.name) }, title = g.name, amount = g.amount, currency = a.currency) }
+        }
+
+        // what the sum leaves out, said once, in quiet ink
+        val apart = a.expected.map { Triple(it.title, it.amount, "Expected ${shortDate(it.date)}") } +
+            a.keptApart.map { Triple(it.name, it.balance, "Left out of Available to spend") }
+        if (apart.isEmpty()) Text("Planned income is not counted until it arrives.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else WorkingGroup("Not counted") {
+            apart.forEachIndexed { i, (name, amount, note) ->
+                WorkingTile(i == 0, i == apart.lastIndex, lead = { Initial(name) }, title = name, amount = amount, currency = a.currency, detail = note, quiet = true)
+            }
         }
     }
-    @Composable
-    fun heading(text: String) = Text(text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 10.dp))
+}
 
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        heading("In your everyday accounts")
-        a.accounts.forEach { line(it.name, it.balance) }
-        if (a.bills.isNotEmpty()) {
-            heading("Bills still to pay")
-            a.bills.forEach { b ->
-                line(b.title, b.amount, (if (b.overdue) "Overdue · " else "") + shortDate(b.date) + if (b.estimate) " · estimate" else "", b.overdue)
+/** A heading over a group of the working's tiles. */
+@Composable
+private fun WorkingGroup(title: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, Modifier.padding(start = 4.dp, bottom = 6.dp).semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        content()
+    }
+}
+
+/**
+ * One line of the working as a tile of a grouped list, shaped as the forms' tiles are (big corners on the outside of its group, small
+ * between neighbours) but not pressable: a mark in the icon slot, the name with a quiet line under it, the amount on the right. An
+ * overdue one says so in a coral pill; a [quiet] one (not counted) is in fainter ink.
+ */
+@Composable
+private fun WorkingTile(
+    first: Boolean, last: Boolean, lead: @Composable () -> Unit, title: String, amount: String, currency: String,
+    detail: String? = null, overdue: Boolean = false, quiet: Boolean = false, strong: Boolean = false,
+    /** An estimate (a bill that varies): the amount reads "about …". */
+    about: Boolean = false,
+    fill: Color = MaterialTheme.colorScheme.surfaceContainerLow, ink: Color = MaterialTheme.colorScheme.onSurface,
+) {
+    val top = if (first) TileCorners.Outer else TileCorners.Inner
+    val bottom = if (last) TileCorners.Outer else TileCorners.Inner
+    val shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
+    Surface(Modifier.fillMaxWidth().elevation(1, shape), shape = shape, color = fill, contentColor = if (quiet) ink.copy(alpha = 0.7f) else ink) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) { lead() }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = if (strong) FontWeight.SemiBold else null, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                if (detail != null || overdue) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (overdue) Surface(shape = CircleShape, color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer) {
+                        Text("Overdue", Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall)
+                    }
+                    detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = LocalContentColor.current.copy(alpha = 0.7f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (about) Text("about ", style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = 0.7f))
+                MoneyText(amount, currency, style = (if (strong) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge).copy(fontWeight = FontWeight.SemiBold))
             }
         }
-        if (a.cardPayments.isNotEmpty()) {
-            heading("Credit card payments")
-            a.cardPayments.forEach { line(it.title, it.amount, (if (it.overdue) "Overdue · " else "") + shortDate(it.date), it.overdue) }
-        }
-        if (a.reserved.isNotEmpty()) {
-            heading("Set aside for goals")
-            a.reserved.forEach { line(it.name, it.amount) }
-        }
-        Text(
-            "Planned income is not counted until it arrives.",
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(top = 8.dp),
-        )
+    }
+}
+
+/** The sign of a term of the sum, in a small round slot. */
+@Composable
+private fun Operator(sign: String, ink: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+    Box(Modifier.size(32.dp).clip(CircleShape).background(ink.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
+        Text(sign, style = MaterialTheme.typography.titleMedium, color = ink)
+    }
+}
+
+/** A round slot with a name's first letter, as the lists draw a vendor or a subscription. */
+@Composable
+private fun Initial(name: String) {
+    Box(Modifier.size(32.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
+        Text(name.firstOrNull()?.uppercase() ?: "·", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
