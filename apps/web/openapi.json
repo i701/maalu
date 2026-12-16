@@ -1665,7 +1665,7 @@
                 "type": "null"
               }
             ],
-            "description": "The Maalu account with this number, if any",
+            "description": "The Maalu account linked to it, or else the one with its number, if any",
             "title": "Account Id"
           },
           "account_name": {
@@ -1698,6 +1698,24 @@
             "title": "Kind",
             "type": "string"
           },
+          "linked": {
+            "description": "Linked to `account_id`: its rows become transactions by themselves after each read",
+            "title": "Linked",
+            "type": "boolean"
+          },
+          "linked_since": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When linked: the day its rows import from; null: everything the bank has",
+            "title": "Linked Since"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -1719,6 +1737,8 @@
           "kind",
           "account_id",
           "account_name",
+          "linked",
+          "linked_since",
           "can_fetch",
           "waiting",
           "held"
@@ -1901,6 +1921,48 @@
         "title": "BankFetch",
         "type": "object"
       },
+      "BankLink": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Maalu account to link it to (same currency). Null: the one with its number, or a new one made from what the bank says (bank, number, currency)",
+            "title": "Account Id"
+          },
+          "number": {
+            "description": "The bank account's number, as the connection lists it",
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Number",
+            "type": "string"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From this day its rows import by themselves, earlier ones wait for review. Null: everything the bank has",
+            "title": "Since"
+          }
+        },
+        "required": [
+          "number"
+        ],
+        "title": "BankLink",
+        "type": "object"
+      },
       "BankRowResponse": {
         "description": "What the bank sent for one row, kept in the ledger: the transaction's \"From the bank\".",
         "properties": {
@@ -1920,6 +1982,21 @@
           "raw"
         ],
         "title": "BankRowResponse",
+        "type": "object"
+      },
+      "BankUnlink": {
+        "properties": {
+          "number": {
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number"
+        ],
+        "title": "BankUnlink",
         "type": "object"
       },
       "Body_login_api_v1_auth_login_post": {
@@ -12739,6 +12816,65 @@
         ]
       }
     },
+    "/api/v1/bank-connections/{connection_id}/link": {
+      "post": {
+        "description": "Link a bank account to a Maalu account (same currency): from `since` on, its rows become\nthe account's transactions by themselves after each read, with the vendor and category the\nreview would suggest, a planned transaction settled by its row, and a transfer between two\nlinked accounts made one transfer. Rows already read from that day are imported at once;\nearlier ones wait for review. Linking again moves the day.",
+        "operationId": "link_bank_account_api_v1_bank_connections__connection_id__link_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankConnectionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Link Bank Account",
+        "tags": [
+          "bank-connections"
+        ]
+      }
+    },
     "/api/v1/bank-connections/{connection_id}/preview": {
       "post": {
         "description": "An account's rows read from the bank and waiting for review, like a statement preview.\nReads the ledger only. Nothing is saved: send the rows you want to `POST /imports`; the ones\nyou import are matched in the ledger, the ones you leave out are ignored.",
@@ -12842,6 +12978,65 @@
           }
         ],
         "summary": "Read Bank",
+        "tags": [
+          "bank-connections"
+        ]
+      }
+    },
+    "/api/v1/bank-connections/{connection_id}/unlink": {
+      "post": {
+        "description": "End a bank account's link. Its transactions and the ledger stay; new rows wait for review.",
+        "operationId": "unlink_bank_account_api_v1_bank_connections__connection_id__unlink_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankUnlink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankConnectionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Unlink Bank Account",
         "tags": [
           "bank-connections"
         ]

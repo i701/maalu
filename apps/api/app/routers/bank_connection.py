@@ -14,7 +14,9 @@ from app.schemas import (
     BankConnectionResponse,
     BankConnectionUpdate,
     BankFetch,
+    BankLink,
     BankRowResponse,
+    BankUnlink,
     ImportPreview,
 )
 from app.services import (
@@ -104,6 +106,48 @@ async def delete_bank_connection(
     except BankConnectionNotFoundError:
         raise _NOT_FOUND from None
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/{connection_id}/link", response_model=BankConnectionResponse)
+async def link_bank_account(
+    connection_id: uuid.UUID,
+    data: BankLink,
+    user_id: CurrentUserId,
+    service: BankConnectionServiceDep,
+    ledger: BankLedgerServiceDep,
+):
+    """Link a bank account to a Maalu account (same currency): from `since` on, its rows become
+    the account's transactions by themselves after each read, with the vendor and category the
+    review would suggest, a planned transaction settled by its row, and a transfer between two
+    linked accounts made one transfer. Rows already read from that day are imported at once;
+    earlier ones wait for review. Linking again moves the day."""
+    try:
+        connection = await service.link(user_id, connection_id, data)
+        await ledger.import_linked(connection)
+    except BankConnectionNotFoundError:
+        raise _NOT_FOUND from None
+    except AccountNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Account not found") from None
+    except (TransactionRuleError, BankFetchError) as exc:
+        raise _bank_error(exc) from None
+    return (await service.present(user_id, [connection]))[0]
+
+
+@router.post("/{connection_id}/unlink", response_model=BankConnectionResponse)
+async def unlink_bank_account(
+    connection_id: uuid.UUID,
+    data: BankUnlink,
+    user_id: CurrentUserId,
+    service: BankConnectionServiceDep,
+):
+    """End a bank account's link. Its transactions and the ledger stay; new rows wait for review."""
+    try:
+        connection = await service.unlink(user_id, connection_id, data.number)
+    except BankConnectionNotFoundError:
+        raise _NOT_FOUND from None
+    except BankFetchError as exc:
+        raise _bank_error(exc) from None
+    return (await service.present(user_id, [connection]))[0]
 
 
 @router.post("/{connection_id}/preview", response_model=ImportPreview)

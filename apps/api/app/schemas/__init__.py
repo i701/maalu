@@ -25,7 +25,9 @@ from app.schemas.bank_connection import (
     BankConnectionResponse,
     BankConnectionUpdate,
     BankFetch,
+    BankLink,
     BankRowResponse,
+    BankUnlink,
 )
 from app.schemas.budget import (
     BudgetFixedLine,
@@ -166,7 +168,9 @@ __all__ = [
     "BankConnectionResponse",
     "BankConnectionUpdate",
     "BankFetch",
+    "BankLink",
     "BankRowResponse",
+    "BankUnlink",
     "BudgetFixedLine",
     "BudgetLineCreate",
     "BudgetLineResponse",

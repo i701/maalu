@@ -74,3 +74,32 @@ export const bankRowFn = createServerFn({ method: "GET" })
 		if (!res.ok || !res.data) return null;
 		return { bank: res.data.bank, fields: bankRowFields(res.data.raw) };
 	});
+
+/** Link a bank account to a Maalu account (null: the one with its number, or a new one made from
+ * what the bank says): from `since` on (null: everything the bank has), its rows become the
+ * account's transactions by themselves after each read; rows already read come in at once. */
+export const linkBankAccountFn = createServerFn({ method: "POST" })
+	.validator(
+		z.object({
+			id: z.uuid(),
+			number: z.string().min(1).max(50),
+			account_id: z.uuid().nullable(),
+			since: z.iso.date().nullable(),
+		}),
+	)
+	.handler(async ({ data }) =>
+		apiRequest<BankConnection>(`/bank-connections/${data.id}/link`, {
+			method: "POST",
+			body: { number: data.number, account_id: data.account_id, since: data.since },
+		}),
+	);
+
+/** End a bank account's link: what came in stays, new rows wait for review again. */
+export const unlinkBankAccountFn = createServerFn({ method: "POST" })
+	.validator(z.object({ id: z.uuid(), number: z.string().min(1).max(50) }))
+	.handler(async ({ data }) =>
+		apiRequest<BankConnection>(`/bank-connections/${data.id}/unlink`, {
+			method: "POST",
+			body: { number: data.number },
+		}),
+	);

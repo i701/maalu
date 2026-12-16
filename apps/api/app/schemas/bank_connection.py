@@ -33,8 +33,17 @@ class BankAccountLink(BaseModel):
     name: str
     currency: str
     kind: str = Field(description='"casa" (current or savings), "card" or "loan"')
-    account_id: uuid.UUID | None = Field(description="The Maalu account with this number, if any")
+    account_id: uuid.UUID | None = Field(
+        description="The Maalu account linked to it, or else the one with its number, if any"
+    )
     account_name: str | None
+    linked: bool = Field(
+        description="Linked to `account_id`: its rows become transactions by themselves after "
+        "each read"
+    )
+    linked_since: dt.date | None = Field(
+        description="When linked: the day its rows import from; null: everything the bank has"
+    )
     can_fetch: bool = Field(
         description="Whether its history is read (current and savings accounts for now)"
     )
@@ -76,3 +85,23 @@ class BankRowResponse(BaseModel):
         description="The bank's fields as it sent them, in its order (BML: description, "
         "reference, narrative1-4, bookingDate, valueDate, signed amount, running balance...)"
     )
+
+
+class BankLink(BaseModel):
+    number: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)
+    ] = Field(description="The bank account's number, as the connection lists it")
+    account_id: uuid.UUID | None = Field(
+        default=None,
+        description="The Maalu account to link it to (same currency). Null: the one with its "
+        "number, or a new one made from what the bank says (bank, number, currency)",
+    )
+    since: dt.date | None = Field(
+        default=None,
+        description="From this day its rows import by themselves, earlier ones wait for review. "
+        "Null: everything the bank has",
+    )
+
+
+class BankUnlink(BaseModel):
+    number: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]

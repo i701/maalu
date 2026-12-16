@@ -7,13 +7,23 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import httpx
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.banks import BankAuthError, BankUnavailableError, bml
+from app.enums import AccountGroup
 from app.models import Account, BankConnection, BankEntry
-from app.schemas import BankAccountLink, BankConnectionCreate, BankConnectionResponse
+from app.schemas import (
+    AccountCreate,
+    BankAccountLink,
+    BankConnectionCreate,
+    BankConnectionResponse,
+    BankLink,
+)
 from app.schemas.account import normalize_account_number
+from app.services.account import AccountNotFoundError, AccountService
+from app.services.errors import TransactionRuleError
+from app.services.exchange_rate import MarketRateUnavailableError, market_rate
 from app.services.notification import data_changed
 from app.two_factor import decrypt_secret, encrypt_secret
 
@@ -76,14 +86,8 @@ class BankConnectionService:
     async def present(
         self, user_id: uuid.UUID, connections: list[BankConnection]
     ) -> list[BankConnectionResponse]:
-        mine = (
-            await self.db.scalars(
-                select(Account).where(
-                    Account.user_id == user_id, Account.account_number.is_not(None)
-                )
-            )
-        ).all()
-        by_number = {a.account_number: a for a in mine}
+        mine = await self.linkable_accounts(user_id)
+        by_number = {a.account_number: a for a in mine if a.account_number}
         # per bank account: rows waiting for review, and what the bank is holding
         waiting: dict[str, int] = dict(
             (
@@ -115,7 +119,8 @@ class BankConnectionService:
         for c in connections:
             links = []
             for remote in c.accounts:
-                match = by_number.get(_number(remote["number"]) or "")
+                linked = self.linked_to(mine, c.bank, remote["id"])
+                match = linked or by_number.get(_number(remote["number"]) or "")
                 links.append(
                     BankAccountLink(
                         number=remote["number"],
@@ -124,6 +129,8 @@ class BankConnectionService:
                         kind=remote["kind"],
                         account_id=match.id if match else None,
                         account_name=match.name if match else None,
+                        linked=linked is not None,
+                        linked_since=linked.linked_since if linked else None,
                         can_fetch=remote["kind"] == "casa",
                         waiting=waiting.get(remote["id"], 0),
                         held=held.get(remote["id"], Decimal(0)),
@@ -296,6 +303,145 @@ class BankConnectionService:
     async def delete(self, user_id: uuid.UUID, connection_id: uuid.UUID) -> None:
         await self.db.delete(await self.get(user_id, connection_id))
         await self.db.flush()
+
+    # --- linking a bank account to a Maalu account -------------------------------------------
+
+    async def linkable_accounts(self, user_id: uuid.UUID) -> list[Account]:
+        """The user's accounts a bank account can belong to: linked, or with a number."""
+        return list(
+            (
+                await self.db.scalars(
+                    select(Account).where(
+                        Account.user_id == user_id,
+                        or_(Account.account_number.is_not(None), Account.linked_ref.is_not(None)),
+                    )
+                )
+            ).all()
+        )
+
+    @staticmethod
+    def linked_to(accounts: list[Account], bank: str, remote_id: str) -> Account | None:
+        return next(
+            (a for a in accounts if (a.linked_bank, a.linked_ref) == (bank, remote_id)), None
+        )
+
+    @staticmethod
+    def _remote(connection: BankConnection, number: str) -> dict:
+        wanted = _number(number)
+        remote = next(
+            (r for r in connection.accounts if wanted and _number(r["number"]) == wanted), None
+        )
+        if remote is None or remote["kind"] != "casa":
+            raise BankFetchError(
+                f"{number} is not a current or savings account this {connection.bank.upper()} "
+                "sign-in reaches"
+            )
+        return remote
+
+    async def link(
+        self, user_id: uuid.UUID, connection_id: uuid.UUID, data: BankLink
+    ) -> BankConnection:
+        """Link a bank account to a Maalu account (or one made for it): from `since` on (None:
+        everything the bank has), its rows become the account's transactions by themselves
+        (`BankLedgerService.import_linked`). Linking again moves the day."""
+        connection = await self.get(user_id, connection_id)
+        remote = self._remote(connection, data.number)
+        if data.account_id is None:
+            account = await self._account_for(user_id, connection, remote)
+        else:
+            account = await self.db.scalar(
+                select(Account).where(Account.id == data.account_id, Account.user_id == user_id)
+            )
+        if account is None:
+            raise AccountNotFoundError
+        bank = connection.bank.upper()
+        if account.archived_at is not None:
+            raise TransactionRuleError(f'"{account.name}" is archived. Unarchive it to link it')
+        if account.currency != remote["currency"]:
+            raise TransactionRuleError(
+                f'"{account.name}" is in {account.currency} and {bank} {remote["number"]} is in '
+                f"{remote['currency']}: link an account in the same currency"
+            )
+        if account.linked_ref is not None and (account.linked_bank, account.linked_ref) != (
+            connection.bank,
+            remote["id"],
+        ):
+            raise TransactionRuleError(
+                f'"{account.name}" is linked to another bank account. Unlink it first'
+            )
+        taken = self.linked_to(await self.linkable_accounts(user_id), connection.bank, remote["id"])
+        if taken is not None and taken.id != account.id:
+            raise TransactionRuleError(
+                f'{bank} {remote["number"]} is linked to "{taken.name}". Unlink it first'
+            )
+        account.linked_bank, account.linked_ref = connection.bank, remote["id"]
+        account.linked_since = data.since
+        # what the ledger already holds for it belongs to the account now
+        await self.db.execute(
+            update(BankEntry)
+            .where(
+                BankEntry.user_id == user_id,
+                BankEntry.bank == connection.bank,
+                BankEntry.remote_account_id == remote["id"],
+            )
+            .values(account_id=account.id)
+        )
+        await self.db.flush()
+        return connection
+
+    async def _account_for(
+        self, user_id: uuid.UUID, connection: BankConnection, remote: dict
+    ) -> Account:
+        """The account with the bank account's number, or a new one made from what the bank
+        says: a bank account named after the bank and the number's last four digits (BML lists
+        the holder's name, not the product), at 0 (the import starts it where the bank's history
+        starts). In another currency it follows the market rate; when none can be had today it
+        is not made, as a rate would only be guessed."""
+        number = _number(remote["number"])
+        found = next(
+            (a for a in await self.linkable_accounts(user_id) if a.account_number == number), None
+        )
+        if found is not None:
+            return found
+        accounts = AccountService(self.db)
+        base = await accounts._base_currency(user_id)
+        rate = None
+        if remote["currency"] != base:
+            try:
+                market = await market_rate(self.db, remote["currency"], base, date.today())
+            except MarketRateUnavailableError:
+                market = None
+            if market is None:
+                raise TransactionRuleError(
+                    f"Maalu could not get today's {remote['currency']} rate, so it cannot make "
+                    "the account: add it yourself with its rate, then link it"
+                )
+            rate = market.rate
+        bank = connection.bank.upper()
+        return await accounts.create(
+            user_id,
+            AccountCreate(
+                group=AccountGroup.ACCOUNTS,
+                name=f"{bank} {remote['number'][-4:]}",
+                currency=remote["currency"],
+                exchange_rate=rate,
+                auto_rate=rate is not None,
+                bank=bank,
+                account_number=remote["number"],
+            ),
+        )
+
+    async def unlink(self, user_id: uuid.UUID, connection_id: uuid.UUID, number: str):
+        """End a link: the account's transactions and the ledger stay, new rows wait for review."""
+        connection = await self.get(user_id, connection_id)
+        remote = self._remote(connection, number)
+        account = self.linked_to(
+            await self.linkable_accounts(user_id), connection.bank, remote["id"]
+        )
+        if account is not None:
+            account.linked_bank = account.linked_ref = account.linked_since = None
+            await self.db.flush()
+        return connection
 
     async def set_read_from(
         self, user_id: uuid.UUID, connection_id: uuid.UUID, read_from: date | None

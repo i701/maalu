@@ -875,6 +875,30 @@ export interface paths {
         patch: operations["update_bank_connection_api_v1_bank_connections__connection_id__patch"];
         trace?: never;
     };
+    "/api/v1/bank-connections/{connection_id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link Bank Account
+         * @description Link a bank account to a Maalu account (same currency): from `since` on, its rows become
+         *     the account's transactions by themselves after each read, with the vendor and category the
+         *     review would suggest, a planned transaction settled by its row, and a transfer between two
+         *     linked accounts made one transfer. Rows already read from that day are imported at once;
+         *     earlier ones wait for review. Linking again moves the day.
+         */
+        post: operations["link_bank_account_api_v1_bank_connections__connection_id__link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/bank-connections/{connection_id}/preview": {
         parameters: {
             query?: never;
@@ -913,6 +937,26 @@ export interface paths {
          *     connection's `last_fetched_at` changes; a failure shows as its `last_error` or `status`.
          */
         post: operations["read_bank_api_v1_bank_connections__connection_id__read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-connections/{connection_id}/unlink": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unlink Bank Account
+         * @description End a bank account's link. Its transactions and the ledger stay; new rows wait for review.
+         */
+        post: operations["unlink_bank_account_api_v1_bank_connections__connection_id__unlink_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3586,7 +3630,7 @@ export interface components {
         BankAccountLink: {
             /**
              * Account Id
-             * @description The Maalu account with this number, if any
+             * @description The Maalu account linked to it, or else the one with its number, if any
              */
             account_id: string | null;
             /** Account Name */
@@ -3608,6 +3652,16 @@ export interface components {
              * @description "casa" (current or savings), "card" or "loan"
              */
             kind: string;
+            /**
+             * Linked
+             * @description Linked to `account_id`: its rows become transactions by themselves after each read
+             */
+            linked: boolean;
+            /**
+             * Linked Since
+             * @description When linked: the day its rows import from; null: everything the bank has
+             */
+            linked_since: string | null;
             /** Name */
             name: string;
             /** Number */
@@ -3697,6 +3751,24 @@ export interface components {
              */
             since?: string | null;
         };
+        /** BankLink */
+        BankLink: {
+            /**
+             * Account Id
+             * @description The Maalu account to link it to (same currency). Null: the one with its number, or a new one made from what the bank says (bank, number, currency)
+             */
+            account_id?: string | null;
+            /**
+             * Number
+             * @description The bank account's number, as the connection lists it
+             */
+            number: string;
+            /**
+             * Since
+             * @description From this day its rows import by themselves, earlier ones wait for review. Null: everything the bank has
+             */
+            since?: string | null;
+        };
         /**
          * BankRowResponse
          * @description What the bank sent for one row, kept in the ledger: the transaction's "From the bank".
@@ -3711,6 +3783,11 @@ export interface components {
             raw: {
                 [key: string]: unknown;
             };
+        };
+        /** BankUnlink */
+        BankUnlink: {
+            /** Number */
+            number: string;
         };
         /** Body_login_api_v1_auth_login_post */
         Body_login_api_v1_auth_login_post: {
@@ -8781,6 +8858,41 @@ export interface operations {
             };
         };
     };
+    link_bank_account_api_v1_bank_connections__connection_id__link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankLink"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankConnectionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     preview_bank_rows_api_v1_bank_connections__connection_id__preview_post: {
         parameters: {
             query?: never;
@@ -8829,6 +8941,41 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankConnectionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlink_bank_account_api_v1_bank_connections__connection_id__unlink_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankUnlink"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
