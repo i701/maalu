@@ -150,9 +150,15 @@ async def stored(client) -> BankConnection:
         return (await db.scalars(select(BankConnection))).one()
 
 
+def bml_id(key: str) -> str:
+    """The BML id part of a row's key (`id|signed amount|balance after`)."""
+    return key.split("|")[0]
+
+
 async def entries(client) -> dict[str, BankEntry]:
+    """The ledger, by BML id (made-up ids are unique here)."""
     async with client.session_factory() as db:
-        return {e.external_id: e for e in (await db.scalars(select(BankEntry))).all()}
+        return {bml_id(e.external_id): e for e in (await db.scalars(select(BankEntry))).all()}
 
 
 async def test_connecting_keeps_the_new_token_and_matches_accounts(
@@ -189,7 +195,12 @@ async def test_reading_keeps_rows_in_the_ledger_and_the_review_shows_them(
     } == dict.fromkeys(("T1", "T2", "T3", "T4"), ("booked", "new", True))
     data = await review(client, auth, connection, account)
     assert data["profile"] == "bml-live"
-    assert [r["reference"] for r in data["rows"]] == ["T1", "T2", "T3", "T4"]  # oldest first
+    assert [bml_id(r["reference"]) for r in data["rows"]] == [
+        "T1",
+        "T2",
+        "T3",
+        "T4",
+    ]  # oldest first
     purchase = data["rows"][-1]
     assert (purchase["time"], purchase["payment_method"]) == (None, "debit_card")
     assert Decimal(data["closing_balance"]) == Decimal("405")
@@ -375,7 +386,7 @@ async def test_since_leaves_out_older_rows(client: AsyncClient, auth, fake_bml):
     account = await make_account(client, auth, account_number=NUMBER)
     connection = await connect(client, auth)
     data = await fetch(client, auth, connection, account, since="2026-12-05")
-    assert [r["reference"] for r in data["rows"]] == ["T2", "T3", "T4"]
+    assert [bml_id(r["reference"]) for r in data["rows"]] == ["T2", "T3", "T4"]
 
 
 async def test_an_account_the_sign_in_does_not_reach_is_refused(
@@ -417,7 +428,11 @@ def test_a_transfer_takes_its_time_from_the_narrative():
         time(15, 10, 25),
         TransactionType.EXPENSE,
     )
-    assert (row.amount, row.reference, row.counterparty) == (Decimal("500"), "T9", "ALI AHMED")
+    assert (row.amount, row.reference, row.counterparty) == (
+        Decimal("500"),
+        "T9|-500|",
+        "ALI AHMED",
+    )
     assert "FT9" in row.description
 
 
@@ -447,11 +462,37 @@ def test_a_favara_row_names_the_sender_from_the_first_narrative():
 def test_other_rows_fall_back_to_the_booking_date_and_a_reference():
     row = bml.to_row(entry("", "2026-05-14T00:00:00", 12.5, "Interest", "", "", reference="R1"))
     assert (row.date, row.time, row.type, row.reference) == (
-        date(2026, 5, 14), None, TransactionType.INCOME, "R1"
+        date(2026, 5, 14), None, TransactionType.INCOME, "R1|12.5|"
     )  # fmt: skip
     plain = bml.to_row(entry("", "2026-05-14", -3, "Charge", "", ""))
     assert plain.reference.startswith("bml:")
     assert plain.reference == bml.to_row(entry("", "2026-05-14", -3, "Charge", "", "")).reference
+
+
+def test_a_reversal_sharing_its_id_is_a_row_of_its_own():
+    # seen on a real account: an ATM withdrawal and its refund, one after the other, one BML id
+    out = {**entry("FT1\\BNK", "2026-04-22", -50, "ATM Withdrawal"), "balance": 444.5}
+    back = {**entry("FT1\\BNK", "2026-04-22", 50, "ATM Withdrawal"), "balance": 494.5}
+    keys = {bml.to_row(out).reference, bml.to_row(back).reference}
+    assert keys == {"FT1\\BNK|-50|444.5", "FT1\\BNK|50|494.5"}
+
+
+async def test_both_rows_of_a_reversal_reach_the_ledger(client: AsyncClient, auth, fake_bml):
+    await make_account(client, auth, account_number=NUMBER)
+    connection = await connect(client, auth)
+    fake_bml.pages[0] += [
+        {**entry("ATM1", "2026-12-10", -50, "ATM Withdrawal"), "balance": 444.5},
+        {**entry("ATM1", "2026-12-10", 50, "ATM Withdrawal"), "balance": 494.5},
+    ]
+    await read_now(client, auth, connection)
+    async with client.session_factory() as db:
+        atm = [
+            e
+            for e in (await db.scalars(select(BankEntry))).all()
+            if e.external_id.startswith("ATM1|")
+        ]
+    assert sorted(str(e.amount) for e in atm) == ["50.0000", "50.0000"]
+    assert {e.type for e in atm} == {TransactionType.EXPENSE, TransactionType.INCOME}
 
 
 def test_a_row_where_nothing_moved_is_skipped():

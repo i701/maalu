@@ -282,12 +282,8 @@ def to_row(item: dict) -> StatementRow | None:
     who = _clean(narratives[0] if favara else narratives[1])
     extra = [n for n in narratives if n and n != who and not _DATE_ONLY.match(n)]
     bank_ref = str(item.get("reference") or "").strip()
-    # BML's own id for the row is what makes fetching again safe; the transfer reference and,
-    # failing both, a digest of the row are the fallbacks.
-    reference = str(item.get("id") or "").strip() or bank_ref
-    if not reference:
-        raw = "|".join([str(item.get("bookingDate")), *narratives, kind, str(amount)])
-        reference = "bml:" + hashlib.sha256(raw.encode()).hexdigest()[:40]
+    balance = _decimal(item.get("balance"))  # what the account held after it
+    reference = row_key(item, amount, balance)
     return StatementRow(
         date=when[0],
         time=when[1],
@@ -298,5 +294,21 @@ def to_row(item: dict) -> StatementRow | None:
         reference=reference[:100],
         kind=kind,
         payment_method=_method(kind),
-        balance=_decimal(item.get("balance")),  # what the account held after it
+        balance=balance,
     )
+
+
+def row_key(item: dict, amount: Decimal, balance: Decimal | None) -> str:
+    """What tells a history row apart, so reading it again finds it and never adds it twice.
+
+    BML's row `id` alone does not: a reversal can share it with the row it reverses (seen on a real
+    account: an ATM withdrawal of -50 and its +50 refund, one id). So the key is the id with the
+    signed amount and the running balance after the row, which never change for a row. Without an
+    id, the transfer reference, and failing that a digest of the whole row, stand in for it."""
+    base = str(item.get("id") or "").strip() or str(item.get("reference") or "").strip()
+    if not base:
+        narratives = [str(item.get(f"narrative{n}") or "") for n in (1, 2, 3, 4)]
+        raw = "|".join([str(item.get("bookingDate")), *narratives, str(item.get("description"))])
+        base = "bml:" + hashlib.sha256(raw.encode()).hexdigest()[:24]
+    after = format(balance, "f") if balance is not None else ""
+    return f"{base}|{format(amount, 'f')}|{after}"[:100]
