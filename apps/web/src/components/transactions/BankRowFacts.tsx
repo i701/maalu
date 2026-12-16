@@ -2,8 +2,8 @@ import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Collapse from "@mui/material/Collapse";
-import Typography from "@mui/material/Typography";
-import { Fragment, useEffect, useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import FieldTable from "#/components/FieldTable";
 import { bankRowFn } from "#/server/bank-connections";
 
 /**
@@ -45,27 +45,11 @@ export default function BankRowFacts({ transactionId }: { transactionId: string 
 				What {row.bank.toUpperCase()} sent
 			</Button>
 			<Collapse in={open} id={`${id}-raw`} unmountOnExit>
-				<Box
-					component="dl"
-					sx={{
-						display: "grid",
-						gridTemplateColumns: "104px minmax(0, 1fr)",
-						columnGap: 1.5,
-						rowGap: 0.75,
-						m: 0,
-						py: 1,
-					}}
-				>
-					{row.fields.map((field) => (
-						<Fragment key={field.name}>
-							<Typography component="dt" variant="body2" sx={{ color: "text.secondary" }}>
-								{field.name}
-							</Typography>
-							<Typography component="dd" variant="body2" sx={{ m: 0, overflowWrap: "anywhere" }}>
-								{field.text}
-							</Typography>
-						</Fragment>
-					))}
+				<Box sx={{ pt: 0.5, pb: 1 }}>
+					<FieldTable
+						label={`What ${row.bank.toUpperCase()} sent`}
+						rows={row.fields.map((field) => ({ name: field.name, value: field.text }))}
+					/>
 				</Box>
 			</Collapse>
 		</Box>
