@@ -1,5 +1,16 @@
 package app.maalu.ui.components
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.graphics.Brush
@@ -76,6 +87,78 @@ fun FormRow(
     }
 }
 
+/**
+ * A typed field as a tile of the grouped list, drawn as a [FormRow] is: the icon in its slot, the field's name as the small label inside
+ * the tile, and the text typed where a choice's value goes, with [hint] faint while it is empty. So a field is named once, not by a
+ * heading over it and a label in it, and it groups with the pickers around it ([FormRowStyle]'s first and last). A tap anywhere on the
+ * tile starts typing; focus rings it in the accent, and a problem turns its label and ring red. [detail] is a quiet line under the text.
+ */
+@Composable
+fun FormTextRow(
+    style: FormRowStyle, value: String, onChange: (String) -> Unit, hint: String? = null,
+    keyboard: KeyboardOptions = KeyboardOptions.Default, singleLine: Boolean = true, enabled: Boolean = true, isError: Boolean = false,
+    /** Something fixed at the end of the text, such as a currency code. */
+    suffix: String? = null,
+    /** For a password: its characters are dots. */
+    hidden: Boolean = false,
+    actions: androidx.compose.foundation.text.KeyboardActions = androidx.compose.foundation.text.KeyboardActions.Default,
+    detail: String? = null,
+) {
+    val focus = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    val top = if (style.first) TileCorners.Outer else TileCorners.Inner
+    val bottom = if (style.last) TileCorners.Outer else TileCorners.Inner
+    val shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
+    val ring = when {
+        isError -> MaterialTheme.colorScheme.error
+        focused -> MaterialTheme.colorScheme.primary
+        else -> null
+    }
+    val ink = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(
+        onClick = { focus.requestFocus() }, enabled = enabled, shape = shape, color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth().elevation(1, shape).then(if (ring != null) Modifier.border(2.dp, ring, shape) else Modifier),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) { Icon(style.icon, null, tint = ink) }
+            Column(Modifier.weight(1f)) {
+                Text(style.label, style = MaterialTheme.typography.labelMedium, color = ink)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BasicTextField(
+                        value, onChange,
+                        Modifier.weight(1f).focusRequester(focus).onFocusChanged { focused = it.isFocused }.semantics { contentDescription = style.label },
+                        enabled = enabled, singleLine = singleLine, maxLines = if (singleLine) 1 else 6,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                        keyboardOptions = keyboard, keyboardActions = actions,
+                        visualTransformation = if (hidden) PasswordVisualTransformation() else VisualTransformation.None,
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        decorationBox = { field ->
+                            Box {
+                                if (value.isEmpty() && hint != null) Text(hint, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.outline, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                field()
+                            }
+                        },
+                    )
+                    suffix?.let { Text(it, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+                detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        }
+    }
+}
+
+/** A quiet line under a group of tiles: a note on what the group does, or, as [isError], what is wrong with it. */
+@Composable
+fun FormNote(text: String, isError: Boolean = false) {
+    Text(
+        text, Modifier.padding(start = 4.dp), style = MaterialTheme.typography.bodySmall,
+        color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
 /** An on/off choice as a tile of the list; the whole tile switches it, and [detail] says in a few words what on means. */
 @Composable
 fun FormSwitchRow(style: FormRowStyle, detail: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
@@ -141,6 +224,14 @@ fun BigAmountField(value: String, onChange: (String) -> Unit, currency: String, 
 /** The height the floating Save button and its margin take over the bottom of a form: the room to leave under its last row. */
 val SaveButtonRoom = 104.dp
 
+/** Why a form could not be saved, in the error's container colour. */
+@Composable
+fun FormError(message: String) {
+    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.errorContainer) {
+        Text(message, Modifier.fillMaxWidth().padding(12.dp), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
 /**
  * A form's confirm button, floating over its foot with the deepest layered shadow. The form fades into the page behind it,
  * so rows scrolling under it don't fight it, and a refusal shows just above it.
@@ -154,11 +245,7 @@ fun FloatingSave(label: String, busy: Boolean, error: String?, onClick: () -> Un
             .padding(start = 28.dp, end = 28.dp, top = 24.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        error?.let {
-            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.errorContainer) {
-                Text(it, Modifier.fillMaxWidth().padding(12.dp), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium)
-            }
-        }
+        error?.let { FormError(it) }
         PrimaryButton(
             onClick = onClick, enabled = !busy, modifier = Modifier.fillMaxWidth().height(ButtonDefaults.MediumContainerHeight),
             shapes = ButtonDefaults.shapesFor(ButtonDefaults.MediumContainerHeight),

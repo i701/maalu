@@ -57,11 +57,3 @@ fun repayForm(card: Account, remaining: String, fromId: String?): AddForm = AddF
     type = "transfer", amount = tidyAmount(remaining), accountId = fromId, toAccountId = card.id,
     note = "Repay ${card.name}",
 )
-
-/** "Pay MVR 500.00 by 12 Nov (in 4 days)", "overdue by 3 days", or "Paid" / "Nothing owed" for the settled states. */
-fun statementLine(s: CardStatement): String = when (s.state) {
-    "none" -> "Nothing was owed when the statement closed"
-    "paid" -> "Statement paid"
-    "overdue" -> "Pay ${formatMoney(s.remaining, s.currency)}: overdue by ${-s.daysUntilDue} ${if (-s.daysUntilDue == 1) "day" else "days"}"
-    else -> "Pay ${formatMoney(s.remaining, s.currency)} by ${shortDate(s.dueOn)}" + when (s.daysUntilDue) { 0 -> " (today)"; 1 -> " (tomorrow)"; else -> " (in ${s.daysUntilDue} days)" }
-}

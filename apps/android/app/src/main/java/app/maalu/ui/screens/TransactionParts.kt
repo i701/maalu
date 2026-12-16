@@ -8,7 +8,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import app.maalu.ui.theme.incomeInk
 import androidx.compose.material3.BottomSheetDefaults
-import app.maalu.ui.components.glowSheet
+import app.maalu.ui.components.GlowDragHandle
 import app.maalu.ui.theme.tintIcon
 import androidx.compose.material3.OutlinedButton
 import app.maalu.data.canLinkAsTransfer
@@ -221,15 +221,17 @@ fun signed(t: Transaction) = when (t.type) {
 
 @Composable
 fun amountColor(t: Transaction) = when (t.type) {
-    // spending is the ordinary case, marked by its sign: red is kept for things that are wrong
+    // money in green and money out in the theme's red (the palette's coral, as on the timeline's dots); a transfer only moves your
+    // own money, so it keeps the ink
     "income" -> incomeInk()
+    "expense" -> MaterialTheme.colorScheme.error
     else -> MaterialTheme.colorScheme.onSurface
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DetailSheet(t: Transaction, onEdit: (() -> Unit)?, onDelete: () -> Unit, onClose: () -> Unit, onPay: (() -> Unit)? = null, onSplit: (() -> Unit)? = null, onMakeSubscription: (() -> Unit)? = null, onLinkTransfer: (() -> Unit)? = null, matchCount: Int = 0, onDuplicate: (() -> Unit)? = null, onRefund: (() -> Unit)? = null, onEditRefund: (() -> Unit)? = null, onLinkRefund: (() -> Unit)? = null, receipts: (@Composable () -> Unit)? = null) {
-    ModalBottomSheet(onDismissRequest = onClose, containerColor = Color.Transparent, modifier = Modifier.glowSheet(BottomSheetDefaults.ContainerColor)) {
+    ModalBottomSheet(onDismissRequest = onClose, containerColor = BottomSheetDefaults.ContainerColor, dragHandle = { GlowDragHandle() }) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CategoryLabel(t)
@@ -348,13 +350,15 @@ fun DetailFact(label: String, value: String?) {
 fun TransactionDetailHost(api: Api, t: Transaction, scope: kotlinx.coroutines.CoroutineScope, onClose: () -> Unit, onChanged: () -> Unit) {
     var phase by remember { mutableStateOf("sheet") }
     val snackbar = LocalSnackbar.current
+    // on the stage the edit takes the stage, with Cancel and Save on the bar; elsewhere it is the full-screen form
+    val stageEdit = LocalStageEdit.current
     // the server says which entries could be the other half of this one; the merge button is only there when some could
     var matches by remember(t.id) { mutableStateOf<List<Transaction>>(emptyList()) }
     LaunchedEffect(t.id) {
         if (canLinkAsTransfer(t)) (api.get<List<Transaction>>("transactions/${t.id}/transfer-candidates") as? ApiResult.Ok)?.let { matches = it.data }
     }
     when (phase) {
-        "sheet" -> DetailSheet(t, onEdit = if (t.canEdit()) ({ phase = "edit" }) else null, onEditRefund = if (t.isRefund && !t.adjustment) ({ phase = "refund-edit" }) else null, onRefund = if (app.maalu.data.canRefund(t)) ({ phase = "refund" }) else null, onLinkRefund = if (app.maalu.data.canLinkRefund(t)) ({ phase = "link-refund" }) else null, onDelete = { phase = "delete" }, onClose = onClose, onPay = if (t.planned) ({ phase = "pay" }) else null, onSplit = if (canSplitSalary(t)) ({ phase = "split" }) else null, onMakeSubscription = if (t.canMakeSubscription()) ({ phase = "subscription" }) else null, onLinkTransfer = if (matches.isNotEmpty()) ({ phase = "link" }) else null, matchCount = matches.size, onDuplicate = if (t.canDuplicate()) ({ phase = "duplicate" }) else null, receipts = { ReceiptsSection(api, t, onChanged = onChanged, say = { m -> scope.launch { snackbar?.showSnackbar(m) } }) })
+        "sheet" -> DetailSheet(t, onEdit = if (t.canEdit()) ({ if (stageEdit != null) { onClose(); stageEdit(t, onChanged) } else phase = "edit" }) else null, onEditRefund = if (t.isRefund && !t.adjustment) ({ phase = "refund-edit" }) else null, onRefund = if (app.maalu.data.canRefund(t)) ({ phase = "refund" }) else null, onLinkRefund = if (app.maalu.data.canLinkRefund(t)) ({ phase = "link-refund" }) else null, onDelete = { phase = "delete" }, onClose = onClose, onPay = if (t.planned) ({ phase = "pay" }) else null, onSplit = if (canSplitSalary(t)) ({ phase = "split" }) else null, onMakeSubscription = if (t.canMakeSubscription()) ({ phase = "subscription" }) else null, onLinkTransfer = if (matches.isNotEmpty()) ({ phase = "link" }) else null, matchCount = matches.size, onDuplicate = if (t.canDuplicate()) ({ phase = "duplicate" }) else null, receipts = { ReceiptsSection(api, t, onChanged = onChanged, say = { m -> scope.launch { snackbar?.showSnackbar(m) } }) })
         "pay" -> MarkPaidDialog(api, t, null, onClose = onClose, onPaid = {
             onChanged()
             // pay that has just arrived: offer to split it, when there are rules to split it by

@@ -2,6 +2,9 @@
 
 package app.maalu.ui.screens
 
+import app.maalu.ui.components.FormTextRow
+import app.maalu.ui.components.FormRowStyle
+import app.maalu.ui.components.FormNote
 import app.maalu.ui.components.glowTopBarColors
 import app.maalu.ui.components.glowBackground
 import app.maalu.ui.components.springItem
@@ -173,16 +176,31 @@ fun RefundDialog(api: Api, purchase: Transaction?, refund: Transaction?, onClose
         },
     ) {
         Text(refundContext(purchase, refund), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Section(if (hasItems) "Items given back" else "Amount ($currency)", Icons.Outlined.Numbers) {
-            if (hasItems) {
-                RefundItemRows(items, currency, locked = refund != null, enabled = !busy) { items = it; problem = null }
-                Text("Refund total: ${formatMoney(total ?: "0", currency)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                CompactField(amount, { amount = cleanAmount(it); problem = null }, "Amount refunded", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), enabled = !busy, isError = problem != null, suffix = currency)
-                if (left != null) Text("Up to ${formatMoney(left, currency)} is left to refund.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        if (hasItems) Section("Items given back", Icons.Outlined.Numbers) {
+            RefundItemRows(items, currency, locked = refund != null, enabled = !busy) { items = it; problem = null }
+            FormNote("Refund total: ${formatMoney(total ?: "0", currency)}")
         }
+        // the refund's own fields, one group of tiles, each named once inside its tile
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (!hasItems) FormTextRow(
+                FormRowStyle("Amount refunded", Icons.Outlined.Numbers, first = true), amount, { amount = cleanAmount(it); problem = null }, hint = "0.00",
+                keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), enabled = !busy, isError = problem != null, suffix = currency,
+                detail = left?.let { "Up to ${formatMoney(it, currency)} is left to refund." },
+            )
+            PickerField(
+                title = "Account", value = usable.firstOrNull { it.id == accountId }?.let { Ref(it.id, it.name) }, placeholder = "No account", anyLabel = "No account",
+                entries = usable.map { Ref(it.id, it.name) }, onPick = { accountId = it?.id },
+                row = FormRowStyle("Back into", Icons.Outlined.SwapHoriz, first = hasItems),
+            )
+            if (foreign) FormTextRow(
+                FormRowStyle("Exchange rate", Icons.Outlined.SwapHoriz), rate, { rate = cleanAmount(it) },
+                keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), enabled = !busy,
+                detail = "Starts as the purchase's rate. Change it to the rate the refund really came in at.",
+            )
+            FormTextRow(FormRowStyle("Note", Icons.Outlined.Notes, last = true), note, { note = it }, hint = "Optional, such as damaged or returned", enabled = !busy)
+        }
+        problem?.let { FormNote(it, isError = true) }
+        FormNote("Only accounts in $currency are offered.")
         Section("When", Icons.Outlined.CalendarMonth) {
             val today = LocalDate.now()
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -192,20 +210,6 @@ fun RefundDialog(api: Api, purchase: Transaction?, refund: Transaction?, onClose
                 ChoiceChip(custom, { pickingDate = true }, { Text(if (custom) shortDate(date) else "Pick a date") })
                 ChoiceChip(time != null, { if (time == null) pickingTime = true else time = null }, { Text(time ?: "Add time") })
             }
-            if (foreign) {
-                CompactField(rate, { rate = cleanAmount(it) }, "Exchange rate", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), enabled = !busy)
-                Text("Starts as the purchase's rate. Change it to the rate the refund really came in at.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        Section("Account", Icons.Outlined.SwapHoriz) {
-            PickerField(
-                title = "Account", value = usable.firstOrNull { it.id == accountId }?.let { Ref(it.id, it.name) }, placeholder = "No account", anyLabel = "No account",
-                entries = usable.map { Ref(it.id, it.name) }, onPick = { accountId = it?.id },
-            )
-            Text("Where the money went back. Only accounts in $currency are offered.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Section("Note", Icons.Outlined.Notes) {
-            CompactField(note, { note = it }, "Note (optional)", enabled = !busy, placeholder = "For example: damaged, returned")
         }
     }
 

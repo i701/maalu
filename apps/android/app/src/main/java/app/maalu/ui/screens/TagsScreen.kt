@@ -2,11 +2,15 @@
 
 package app.maalu.ui.screens
 
+import app.maalu.ui.components.FormTextRow
+import app.maalu.ui.components.FormRowStyle
+import app.maalu.ui.components.FormNote
+import app.maalu.ui.components.StageAdd
 import app.maalu.ui.components.SecondaryButton
 import app.maalu.ui.components.DangerButton
 import app.maalu.ui.components.fadingEdges
 import androidx.compose.material3.BottomSheetDefaults
-import app.maalu.ui.components.glowSheet
+import app.maalu.ui.components.GlowDragHandle
 import app.maalu.ui.components.fadeInOnAppear
 import app.maalu.ui.components.springItem
 import app.maalu.ui.theme.tintIcon
@@ -127,11 +131,8 @@ fun TagsScreen(api: Api) {
                 }
             }
         }
-        val expanded by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
-        ExtendedFloatingActionButton(
-            onClick = { adding = true }, expanded = expanded, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("Add tag") },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-        )
+        // the bar's "+" offers it first while this page is showing
+        StageAdd("Tag") { adding = true }
     }
 
     selected?.let { t -> TagSheet(t, onEdit = { editing = t; selected = null }, onMerge = { merging = t; selected = null }, onDelete = { deleting = t; selected = null }, onClose = { selected = null }) }
@@ -192,7 +193,7 @@ private fun TagRow(t: Tag) {
 
 @Composable
 private fun TagSheet(t: Tag, onEdit: () -> Unit, onMerge: () -> Unit, onDelete: () -> Unit, onClose: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onClose, containerColor = androidx.compose.ui.graphics.Color.Transparent, modifier = Modifier.glowSheet(MaterialTheme.colorScheme.surfaceContainerLow)) {
+    ModalBottomSheet(onDismissRequest = onClose, containerColor = MaterialTheme.colorScheme.surfaceContainerLow, dragHandle = { GlowDragHandle() }) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(t.name, style = MaterialTheme.typography.titleMedium)
             TagRow(t)
@@ -234,9 +235,10 @@ private fun TagFormScreen(api: Api, existing: List<Tag>, editing: Tag?, onClose:
             }
         },
     ) {
-        Section("Name", Icons.Outlined.Sell) {
-            CompactField(name, { nameError = false; name = it.take(50) }, "Name", enabled = !busy, isError = nameError, placeholder = "For example weekly")
-            Text("A tag's colour is picked for you.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        FormTextRow(
+            FormRowStyle("Name", Icons.Outlined.Sell, first = true, last = true), name, { nameError = false; name = it.take(50) },
+            hint = "For example weekly", enabled = !busy, isError = nameError,
+        )
+        FormNote("A tag's colour is picked for you.")
     }
 }

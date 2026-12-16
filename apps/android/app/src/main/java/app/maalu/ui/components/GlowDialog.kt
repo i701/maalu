@@ -1,5 +1,6 @@
 package app.maalu.ui.components
 
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.DatePickerDefaults
@@ -148,7 +149,30 @@ fun Modifier.glowBackground(): Modifier = background(MaterialTheme.colorScheme.b
 @Composable
 fun glowTopBarColors() = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent)
 
-/** For a bottom sheet: its own fill in the sheet's rounded top corners, with the glow over it. Pass it as the sheet's modifier, with a transparent container. */
+/**
+ * A bottom sheet's handle with the accent's glow behind it, spreading down over the top of the sheet, which clips it to its corners.
+ * Pass it as the sheet's `dragHandle`, with the sheet's fill as its `containerColor`. The fill and glow must not go in the sheet's
+ * `modifier`: that sits outside the sheet's slide, so they were drawn where the sheet starts, a band from the top of the screen, and
+ * clipped the sliding content to it, leaving only its first lines.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Modifier.glowSheet(fill: Color): Modifier = clip(BottomSheetDefaults.ExpandedShape).background(fill).accentGlow()
+fun GlowDragHandle() {
+    Box(Modifier.fillMaxWidth().quietTopLight(), contentAlignment = Alignment.Center) { BottomSheetDefaults.DragHandle() }
+}
+
+/**
+ * The Transactions stage's quiet lime light, turned to fall from a sheet's top edge: the same stops, spread as on a stage about 640dp
+ * tall (its centre 100dp past the edge, 300dp deep, nearly twice the width across), so a sheet over Transactions carries its light.
+ */
+@Composable
+private fun Modifier.quietTopLight(): Modifier {
+    val stops = quietLight(GlowFamily.Lime, MaterialTheme.colorScheme.surface.luminance() < 0.5f)
+    return drawBehind {
+        val centre = Offset(size.width / 2, -100.dp.toPx())
+        val radius = size.width * 1.9f
+        scale(scaleX = 1f, scaleY = 300.dp.toPx() / radius, pivot = centre) {
+            drawCircle(Brush.radialGradient(*stops, center = centre, radius = radius), radius = radius, center = centre)
+        }
+    }
+}

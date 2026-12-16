@@ -7,13 +7,13 @@ import app.maalu.ui.components.elevation
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -51,7 +51,6 @@ import app.maalu.data.isAmount
 import app.maalu.data.kept
 import app.maalu.data.rangeLabel
 import app.maalu.ui.components.MoneyText
-import app.maalu.ui.components.SummaryBlue
 import app.maalu.ui.components.searchCardColor
 import app.maalu.ui.theme.ChartColors
 
@@ -65,50 +64,60 @@ fun typeTint(type: String?): Color = when (type) {
 }
 
 /**
- * The top of the transactions list, as on iOS: one raised card with the search field and the Filters button. A type or
- * "Planned" that is on shows as a token in the field, the other filters as chips to drop one at a time, and once the list is
- * narrowed, what the matching rows add up to.
+ * Transactions' search, in the stage's header beside the bell: the field, a type or "Planned" that is on as a token in it, Clear, and
+ * the Filters button. The same height and look as the bell, so the header reads as one row.
  */
 @Composable
-fun TransactionSearchCard(
-    query: String, onQuery: (String) -> Unit, filters: TxFilters, onFilters: (TxFilters) -> Unit,
-    totals: Totals?, onOpenFilters: () -> Unit,
-) {
+fun TransactionSearchField(query: String, onQuery: (String) -> Unit, filters: TxFilters, onFilters: (TxFilters) -> Unit, onOpenFilters: () -> Unit) {
     val focus = LocalFocusManager.current
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(
+        shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth().height(40.dp),
+    ) {
+        Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(Icons.Outlined.Search, null, Modifier.size(18.dp), tint = quiet)
+            filters.type?.let { type -> Token(type.replaceFirstChar { it.uppercase() }) { onFilters(filters.copy(type = null)) } }
+            if (filters.planned) Token("Planned") { onFilters(filters.copy(planned = false)) }
+            BasicTextField(
+                value = query, onValueChange = onQuery, singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+                modifier = Modifier.weight(1f),
+                decorationBox = { field ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (query.isEmpty()) Text("Search", style = MaterialTheme.typography.bodyMedium, color = quiet, maxLines = 1)
+                        field()
+                    }
+                },
+            )
+            if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }, Modifier.size(32.dp)) { Icon(Icons.Outlined.Clear, "Clear search", Modifier.size(18.dp)) }
+            val count = filters.detailCount()
+            IconButton(onClick = { focus.clearFocus(); onOpenFilters() }, Modifier.size(40.dp)) {
+                Icon(Icons.Outlined.Tune, if (count > 0) "Filters, $count on" else "Filters", Modifier.size(20.dp), tint = if (count > 0) MaterialTheme.colorScheme.primary else quiet)
+            }
+        }
+    }
+}
+
+/**
+ * What narrows the list, at its top: the filters the sheet applied as chips to drop one at a time, and once the list is narrowed,
+ * what the matching rows add up to. Nothing when neither is there.
+ */
+@Composable
+fun TransactionNarrowing(filters: TxFilters, onFilters: (TxFilters) -> Unit, totals: Totals?) {
+    if (filters.detailCount() == 0 && totals == null) return
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = searchCardColor(),
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp).elevation(3, RoundedCornerShape(20.dp)),
     ) {
-        Column(Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
-            Row(Modifier.heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Outlined.Search, null, Modifier.size(20.dp), tint = quiet)
-                filters.type?.let { type -> Token(type.replaceFirstChar { it.uppercase() }) { onFilters(filters.copy(type = null)) } }
-                if (filters.planned) Token("Planned") { onFilters(filters.copy(planned = false)) }
-                BasicTextField(
-                    value = query, onValueChange = onQuery, singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-                    modifier = Modifier.weight(1f),
-                    decorationBox = { field ->
-                        Box(contentAlignment = Alignment.CenterStart) {
-                            if (query.isEmpty()) Text("Search", style = MaterialTheme.typography.bodyLarge, color = quiet, maxLines = 1)
-                            field()
-                        }
-                    },
-                )
-                if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }, Modifier.size(32.dp)) { Icon(Icons.Outlined.Clear, "Clear search", Modifier.size(18.dp)) }
-                val count = filters.detailCount()
-                IconButton(onClick = { focus.clearFocus(); onOpenFilters() }) {
-                    Icon(Icons.Outlined.Tune, if (count > 0) "Filters, $count on" else "Filters", tint = if (count > 0) SummaryBlue else quiet)
-                }
-            }
+        Column(Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()).padding(top = 8.dp)) {
             ActiveFilters(filters, onChange = onFilters)
             if (totals != null) {
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                if (filters.detailCount() > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = 16.dp, vertical = 14.dp)) {
                     val net = kept(totals.income, totals.expense)
                     val good = incomeInk()

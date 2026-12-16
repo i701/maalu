@@ -7,7 +7,7 @@ import app.maalu.ui.components.DangerButton
 import app.maalu.ui.components.fadingEdges
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.BottomSheetDefaults
-import app.maalu.ui.components.glowSheet
+import app.maalu.ui.components.GlowDragHandle
 import app.maalu.ui.components.fadeInOnAppear
 import app.maalu.ui.components.BottomReveal
 import app.maalu.ui.components.springItem
@@ -236,7 +236,7 @@ private fun SelectionBar(count: Int, total: Int, loaded: Int, busy: Boolean, onR
 
 @Composable
 private fun TrashSheet(t: Transaction, onClose: () -> Unit, onRestore: () -> Unit, onDelete: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onClose, containerColor = androidx.compose.ui.graphics.Color.Transparent, modifier = Modifier.glowSheet(BottomSheetDefaults.ContainerColor)) {
+    ModalBottomSheet(onDismissRequest = onClose, containerColor = BottomSheetDefaults.ContainerColor, dragHandle = { GlowDragHandle() }) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(t.title(), style = MaterialTheme.typography.titleMedium)
             MoneyText(t.amount, t.currency, prefix = signPrefix(t), style = MaterialTheme.typography.titleLarge, color = amountColor(t))

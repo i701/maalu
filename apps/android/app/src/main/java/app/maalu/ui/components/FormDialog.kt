@@ -37,8 +37,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
 /**
- * The frame every full-screen form shares: a close button and title on top, the scrolling fields, a message line
- * and a Save button floating over the foot (it locks while saving), and a snackbar for problems.
+ * The frame every form shares. On the stage the fields scroll over the page with the problem under them, and the bar holds the way
+ * out: Cancel (and back) on the left, [saveLabel] on the right, both locked while saving. Off the stage, and for a [secure] form, it
+ * is a full-screen window: a close button and title on top, and Save floating over the foot.
  */
 @Composable
 fun FormDialog(
@@ -52,6 +53,21 @@ fun FormDialog(
     secure: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val onStage = !secure && stageSheet {
+        Box(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                content()
+                error?.let { FormError(it) }
+                Spacer(Modifier.height(16.dp))
+            }
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+        }
+    }
+    // a form showing secrets keeps its own window, which is kept out of screenshots; the app's own window is not
+    if (onStage) {
+        StageTask(title, done = if (busy) "Saving…" else saveLabel, onDone = { if (!busy) onSave() }, onCancel = { if (!busy) onClose() })
+        return
+    }
     Dialog(onDismissRequest = { if (!busy) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         if (secure) SecureWindow()
         BackdropPage {

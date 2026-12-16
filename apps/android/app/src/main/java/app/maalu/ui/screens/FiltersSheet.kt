@@ -1,8 +1,13 @@
 package app.maalu.ui.screens
 
-import androidx.compose.material.icons.outlined.SwapHoriz
+import app.maalu.ui.components.FormTextRow
+import app.maalu.ui.components.FormRowStyle
+import app.maalu.ui.components.FormNote
+import androidx.compose.material.icons.outlined.Event
+import app.maalu.ui.components.FormSwitchRow
+import app.maalu.ui.components.SegmentedPills
 import androidx.compose.material3.BottomSheetDefaults
-import app.maalu.ui.components.glowSheet
+import app.maalu.ui.components.GlowDragHandle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -55,7 +60,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import app.maalu.ui.components.ChoiceChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDateRangePickerState
@@ -88,7 +92,8 @@ import java.time.ZoneOffset
 
 private class Options(val accounts: List<Account>, val categories: List<CategoryItem>, val tags: List<TagItem>, val cards: List<Card> = emptyList())
 
-private val KINDS = listOf("need" to "Needs", "want" to "Wants", "unsorted" to "Not sorted")
+private val TYPES = listOf<Pair<String?, String>>("income" to "Income", "expense" to "Expense", "transfer" to "Transfer")
+private val KINDS = listOf<Pair<String?, String>>("need" to "Needs", "want" to "Wants", "unsorted" to "Not sorted")
 
 /**
  * Everything beyond the search text: type, planned, dates, account, category, tags, payment method, need or want and an
@@ -114,7 +119,7 @@ fun FiltersSheet(api: Api, initial: TxFilters, onApply: (TxFilters) -> Unit, onD
         )
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = androidx.compose.ui.graphics.Color.Transparent, modifier = Modifier.glowSheet(MaterialTheme.colorScheme.surfaceContainerLow)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surfaceContainerLow, dragHandle = { GlowDragHandle() }) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Box(Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = androidx.compose.ui.Alignment.Center) {
@@ -124,17 +129,8 @@ fun FiltersSheet(api: Api, initial: TxFilters, onApply: (TxFilters) -> Unit, onD
                 TextButton(shapes = ButtonDefaults.shapes(), onClick = { draft = draft.clearDetails() }, enabled = draft.detailCount() > 0) { Text("Reset") }
             }
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Section("Type", Icons.Outlined.SwapHoriz) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(null to "Any", "income" to "Income", "expense" to "Expense", "transfer" to "Transfer").forEach { (value, label) ->
-                            ChoiceChip(selected = draft.type == value, onClick = { draft = draft.copy(type = value) }, label = { Text(label) })
-                        }
-                    }
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Text("Planned only", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                        Switch(checked = draft.planned, onCheckedChange = { draft = draft.copy(planned = it) })
-                    }
-                }
+                // the three name themselves, so no heading; none chosen is any type, and tapping the chosen one lets it go
+                SegmentedPills(TYPES, draft.type, { v -> draft = draft.copy(type = if (draft.type == v) null else v) }, Modifier.padding(top = 8.dp))
                 Section("Date", Icons.Outlined.CalendarMonth) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         DatePreset.entries.forEachIndexed { i, p ->
@@ -153,29 +149,36 @@ fun FiltersSheet(api: Api, initial: TxFilters, onApply: (TxFilters) -> Unit, onD
                 if (o == null) {
                     Text("Loading your accounts, categories and tags…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
-                    Section("Account", Icons.Outlined.AccountBalance) {
+                    // where it went, what it was and how it was paid: one group of tiles, each named once inside its tile
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         PickerField(
                             title = "Account", value = draft.account, placeholder = "Any account",
                             entries = o.accounts.map { Ref(it.id, it.name) },
                             detail = { r -> o.accounts.firstOrNull { it.id == r.id }?.let(::accountDetail) },
                             onPick = { draft = draft.copy(account = it) },
+                            row = FormRowStyle("Account", Icons.Outlined.AccountBalance, first = true),
                         )
-                    }
-                    if (o.cards.isNotEmpty()) Section("Card", Icons.Outlined.CreditCard) {
-                        PickerField(
+                        if (o.cards.isNotEmpty()) PickerField(
                             title = "Card", value = draft.card, placeholder = "Any card",
                             entries = o.cards.map { Ref(it.id, it.text()) },
                             detail = { r -> o.cards.firstOrNull { it.id == r.id }?.account?.name },
                             onPick = { draft = draft.copy(card = it) },
+                            row = FormRowStyle("Card", Icons.Outlined.CreditCard),
                         )
-                    }
-                    Section("Category", Icons.Outlined.Category) {
                         PickerField(
                             title = "Category", value = draft.category, placeholder = "Any category",
                             searchable = true,
                             entries = categoryEntries(o.categories),
                             onPick = { draft = draft.copy(category = it) },
+                            row = FormRowStyle("Category", Icons.Outlined.Category),
                         )
+                        PickerField(
+                            title = "Paid by", value = draft.method?.let { Ref(it, PaymentMethodLabels[it] ?: it) }, placeholder = "Any way",
+                            entries = PaymentMethodLabels.map { (value, label) -> Ref(value, label) },
+                            onPick = { draft = draft.copy(method = it?.id) },
+                            row = FormRowStyle("Paid by", Icons.Outlined.Payments),
+                        )
+                        FormSwitchRow(FormRowStyle("Planned only", Icons.Outlined.Event, last = true), "Only what is not paid yet", draft.planned, true) { draft = draft.copy(planned = it) }
                     }
                     if (o.tags.isNotEmpty()) Section("Tags", Icons.Outlined.Sell) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -187,34 +190,20 @@ fun FiltersSheet(api: Api, initial: TxFilters, onApply: (TxFilters) -> Unit, onD
                                 )
                             }
                         }
-                        if (draft.tags.size > 1) Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            Text("Must have all of them", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                            Switch(checked = draft.tagMatch == "all", onCheckedChange = { draft = draft.copy(tagMatch = if (it) "all" else "any") })
+                        if (draft.tags.size > 1) FormSwitchRow(FormRowStyle("Must have all of them", Icons.Outlined.Sell, first = true, last = true), "Otherwise any one of them will do", draft.tagMatch == "all", true) {
+                            draft = draft.copy(tagMatch = if (it) "all" else "any")
                         }
                     }
                 }
 
-                Section("Paid by", Icons.Outlined.Payments) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PaymentMethodLabels.forEach { (value, label) ->
-                            ChoiceChip(selected = draft.method == value, onClick = { draft = draft.copy(method = if (draft.method == value) null else value) }, label = { Text(label) })
-                        }
-                    }
-                }
                 Section("Need or want", Icons.Outlined.Balance) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        KINDS.forEach { (value, label) ->
-                            ChoiceChip(selected = draft.kind == value, onClick = { draft = draft.copy(kind = if (draft.kind == value) null else value) }, label = { Text(label) })
-                        }
-                    }
+                    SegmentedPills(KINDS, draft.kind, { v -> draft = draft.copy(kind = if (draft.kind == v) null else v) })
                 }
-                Section("Amount", Icons.Outlined.Numbers) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        CompactField(draft.min, { draft = draft.copy(min = cleanAmount(it)) }, "Min", Modifier.weight(1f), KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                        CompactField(draft.max, { draft = draft.copy(max = cleanAmount(it)) }, "Max", Modifier.weight(1f), KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                    }
-                    Text("In each transaction's own currency.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    FormTextRow(FormRowStyle("At least", Icons.Outlined.Numbers, first = true), draft.min, { draft = draft.copy(min = cleanAmount(it)) }, hint = "Any amount", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                    FormTextRow(FormRowStyle("At most", Icons.Outlined.Numbers, last = true), draft.max, { draft = draft.copy(max = cleanAmount(it)) }, hint = "Any amount", keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 }
+                FormNote("Amounts are in each transaction's own currency.")
             }
             PrimaryButton(onClick = { onApply(draft) },
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 24.dp),

@@ -5,7 +5,13 @@ package app.maalu.ui.screens
 import app.maalu.ui.components.SecondaryButton
 import app.maalu.ui.components.SaveButtonRoom
 import app.maalu.ui.components.FloatingSave
-import app.maalu.ui.theme.ChartColors
+import app.maalu.ui.components.StageTask
+import app.maalu.ui.components.stageSheet
+import app.maalu.ui.components.LocalStageSheets
+import app.maalu.ui.components.BarAction
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.BorderStroke
 import app.maalu.ui.components.BackdropPage
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.outlined.Event
@@ -44,6 +50,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -148,6 +155,7 @@ import app.maalu.data.withAccount
 import app.maalu.data.withDate
 import app.maalu.data.withVendor
 import app.maalu.ui.components.CompactField
+import app.maalu.ui.components.FormTextRow
 import app.maalu.ui.components.PickerField
 import app.maalu.ui.components.VendorPickerField
 import app.maalu.ui.components.SegmentedPills
@@ -175,9 +183,16 @@ private val TYPES = listOf("expense" to "Expense", "income" to "Income", "transf
  * The new-transaction form as a full-screen dialog: type, amount, account, category, vendor, when, how
  * it was paid, tags and a note. Foreign accounts bring their rate along; a transfer between currencies asks
  * what arrived. The form locks while it saves and stays open, with what was typed, if the server refuses.
+ * [onStage] (the bar's own Add and Edit) draws it on the stage instead, its name on the dial and Cancel and Save on the bar; opened
+ * by a page on the stage (a duplicate, from an account), it is handed to the stage the same way, and only off the stage is it a window.
  */
 @Composable
-fun AddTransactionScreen(api: Api, onClose: () -> Unit, onSaved: () -> Unit, editing: Transaction? = null, initial: AddForm? = null, onAdded: (() -> Unit)? = null) {
+fun AddTransactionScreen(
+    api: Api, onClose: () -> Unit, onSaved: () -> Unit, editing: Transaction? = null, initial: AddForm? = null, onAdded: (() -> Unit)? = null,
+    onStage: Boolean = false,
+    // false while the form fades out after closing, so it no longer holds the bar
+    active: Boolean = true,
+) {
     var options by remember { mutableStateOf<FormOptions?>(null) }
     var loadError by remember { mutableStateOf<String?>(null) }
     // editing starts from the saved transaction; the form to compare changes against stays as it was loaded
@@ -185,7 +200,10 @@ fun AddTransactionScreen(api: Api, onClose: () -> Unit, onSaved: () -> Unit, edi
     var form by remember { mutableStateOf(before ?: initial ?: AddForm()) }
     var error by remember { mutableStateOf<String?>(null) }
     var errorField by remember { mutableStateOf<FormField?>(null) }
-    val snackbar = remember { SnackbarHostState() }
+    val own = remember { SnackbarHostState() }
+    // on the stage, the bar's own form or one a page hands it, the frame's snackbar shows the messages above the bar; only the
+    // window off the stage draws its own host
+    val snackbar = (if (onStage || LocalStageSheets.current != null) LocalSnackbar.current else null) ?: own
     var busy by remember { mutableStateOf(false) }
     var pickingTemplate by remember { mutableStateOf(false) }
     var savingTemplate by remember { mutableStateOf(false) }
@@ -208,9 +226,11 @@ fun AddTransactionScreen(api: Api, onClose: () -> Unit, onSaved: () -> Unit, edi
             // a new transaction starts in the default account (or the first one), with its currency's rate and usual way of
             // paying; an edit keeps what the transaction has
             val start = list.firstOrNull { it.id == me.data.defaultAccountId } ?: list.firstOrNull { !it.isLiability } ?: list.firstOrNull()
-            if (editing == null && initial == null && start != null) form = form.copy(accountId = start.id, rate = tidyRate(start.exchangeRate), method = suggestedMethod(start.group))
-            // a form started from somewhere (repaying a card) that has no source account yet takes an everyday one
-            if (editing == null && initial != null && initial.accountId == null) {
+            // a form seeded with only what it is (a type from the bar, a template with no accounts) starts as a blank one does
+            val bare = initial == null || (initial.accountId == null && initial.toAccountId == null)
+            if (editing == null && bare && start != null) form = form.copy(accountId = start.id, rate = tidyRate(start.exchangeRate), method = suggestedMethod(start.group))
+            // a form started from somewhere (repaying a card) that has no source account yet takes an everyday one, never the card it pays
+            if (editing == null && initial != null && initial.accountId == null && initial.toAccountId != null) {
                 list.firstOrNull { !it.isLiability && it.id != initial.toAccountId }?.let { form = form.copy(accountId = it.id, rate = tidyRate(it.exchangeRate), method = suggestedMethod(it.group)) }
             }
         } else {
@@ -257,7 +277,72 @@ fun AddTransactionScreen(api: Api, onClose: () -> Unit, onSaved: () -> Unit, edi
         }
     }
 
-    androidx.compose.runtime.CompositionLocalProvider(LocalApi provides api) { Dialog(onDismissRequest = { if (!busy) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    val title = (if (editing == null) "New " else "Edit ") + TYPES.first { it.first == form.type }.second.lowercase()
+    // the template picker, a link to attach and naming a template, over the form wherever it is drawn
+    val overlays: @Composable () -> Unit = {
+        val o = options
+        if (pickingTemplate && o != null) PickerSheet(
+            title = "Start from a template", anyLabel = null, entries = o.templates.map { Ref(it.id, it.name) }, selectedId = null,
+            searchable = o.templates.size > 8, allowCreate = false, detail = { r -> o.templates.firstOrNull { it.id == r.id }?.let(::templateSummary) },
+            onQuery = null,
+            onPick = { r ->
+                pickingTemplate = false
+                o.templates.firstOrNull { it.id == r?.id }?.let { t ->
+                    val f = formFromTemplate(t, o.accounts)
+                    // a template with no account of its own keeps the one the form already has
+                    form = if (f.accountId != null) f else f.copy(accountId = form.accountId, rate = form.rate)
+                    errorField = null
+                }
+            },
+            onDismiss = { pickingTemplate = false },
+        )
+        if (addingLink) AddLinkDialog(pendingLinks.size, onClose = { addingLink = false }, onAdd = { url, title -> addingLink = false; pendingLinks += url to title })
+        if (savingTemplate && o != null) SaveTemplateDialog(
+            api, form, o.accounts, onClose = { savingTemplate = false },
+            onSaved = { savingTemplate = false; scope.launch { snackbar.showSnackbar("Template saved.") } },
+        )
+    }
+
+    // the bar is held here, where the form lives, so it lets go the moment the form closes rather than when it has faded out
+    val stageBar: @Composable () -> Unit = {
+        val o = options
+        StageTask(
+            title, done = if (busy) "Saving…" else "Save", onDone = { if (!busy && o != null) save(o, false) }, onCancel = { if (!busy) onClose() }, active = active,
+            // saving and starting the next one sits on the bar beside Save, not at the foot of the form
+            more = if (editing == null && onAdded != null) BarAction("Add another", "Save and add another") { if (!busy && o != null) save(o, true) } else null,
+        )
+    }
+    val stageBody: @Composable () -> Unit = { androidx.compose.runtime.CompositionLocalProvider(LocalApi provides api) {
+        val o = options
+        // an empty handler still takes every touch, so the page under the form gets none while it loads
+        Column(Modifier.fillMaxSize().pointerInput(Unit) {}) {
+            if (editing == null && o != null) Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (o.templates.isNotEmpty()) TaskPill("Use a template", Icons.Outlined.Bookmark, !busy) { pickingTemplate = true }
+                TaskPill("Save as template", Icons.Outlined.BookmarkAdd, !busy) { savingTemplate = true }
+            }
+            when {
+                loadError != null -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(loadError ?: "", color = MaterialTheme.colorScheme.error)
+                }
+                o == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                else -> Form(
+                    o, "Save", form, { errorField = null; form = it }, error, errorField, busy, Modifier.weight(1f),
+                    // files picked before saving are for a new transaction; an edit has its own on its sheet
+                    extra = if (editing == null) ({ PendingReceipts(pendingFiles, pendingLinks, busy, onProblem = { m -> scope.launch { snackbar.showSnackbar(m) } }, onAddLink = { addingLink = true }) }) else null,
+                    onSave = { save(o, false) },
+                    floating = false,
+                )
+            }
+        }
+        overlays()
+    } }
+
+    if (onStage) {
+        stageBar()
+        stageBody()
+    // opened by a page (a duplicate, from an account or a template): the stage draws it over the page, in Transactions' light
+    } else if (stageSheet(TransactionsGlow, stageBody)) stageBar()
+    else androidx.compose.runtime.CompositionLocalProvider(LocalApi provides api) { Dialog(onDismissRequest = { if (!busy) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         BackdropPage {
             Scaffold(
                  containerColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -266,7 +351,7 @@ fun AddTransactionScreen(api: Api, onClose: () -> Unit, onSaved: () -> Unit, edi
                 topBar = {
                     TopAppBar(
                         colors = glowTopBarColors(),
-                        title = { Text((if (editing == null) "New " else "Edit ") + (TYPES.first { it.first == form.type }.second.lowercase())) },
+                        title = { Text(title) },
                         navigationIcon = { IconButton(onClick = onClose, enabled = !busy) { Icon(Icons.Outlined.Close, "Close") } },
                         actions = {
                             // starting from a saved template, and saving what is on the form as one (a new transaction only)
@@ -296,35 +381,29 @@ fun AddTransactionScreen(api: Api, onClose: () -> Unit, onSaved: () -> Unit, edi
                 }
             }
         }
-        val o = options
-        if (pickingTemplate && o != null) PickerSheet(
-            title = "Start from a template", anyLabel = null, entries = o.templates.map { Ref(it.id, it.name) }, selectedId = null,
-            searchable = o.templates.size > 8, allowCreate = false, detail = { r -> o.templates.firstOrNull { it.id == r.id }?.let(::templateSummary) },
-            onQuery = null,
-            onPick = { r ->
-                pickingTemplate = false
-                o.templates.firstOrNull { it.id == r?.id }?.let { t ->
-                    val f = formFromTemplate(t, o.accounts)
-                    // a template with no account of its own keeps the one the form already has
-                    form = if (f.accountId != null) f else f.copy(accountId = form.accountId, rate = form.rate)
-                    errorField = null
-                }
-            },
-            onDismiss = { pickingTemplate = false },
-        )
-        if (addingLink) AddLinkDialog(pendingLinks.size, onClose = { addingLink = false }, onAdd = { url, title -> addingLink = false; pendingLinks += url to title })
-        if (savingTemplate && o != null) SaveTemplateDialog(
-            api, form, o.accounts, onClose = { savingTemplate = false },
-            onSaved = { savingTemplate = false; scope.launch { snackbar.showSnackbar("Template saved.") } },
-        )
+        overlays()
     } }
 }
 
-/** Each type's own colour, as on iOS: income green, expense red, transfer blue. */
+/** A quiet pill at the top of a form on the stage, for what the dialog's top bar held. */
+@Composable
+private fun TaskPill(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, enabled: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick, enabled = enabled, shape = RoundedCornerShape(20.dp), color = Color.Transparent,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(icon, null, Modifier.size(18.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        }
+    }
+}
+
+/** Each type's own colour, from the palette: income in the accent, transfer in amber, expense in coral. */
 @Composable
 private fun typeTint(type: String): Color = when (type) {
-    "income" -> ChartColors.IncomeLight
-    "transfer" -> ChartColors.Line
+    "income" -> MaterialTheme.colorScheme.primary
+    "transfer" -> MaterialTheme.colorScheme.tertiary
     else -> MaterialTheme.colorScheme.error
 }
 
@@ -363,7 +442,12 @@ private fun SaveTemplateDialog(api: Api, form: AddForm, accounts: List<Account>,
 }
 
 @Composable
-private fun Form(o: FormOptions, saveLabel: String, form: AddForm, onForm: (AddForm) -> Unit, error: String?, errorField: FormField?, busy: Boolean, modifier: Modifier, onSave: () -> Unit, onSaveAnother: (() -> Unit)? = null, extra: (@Composable () -> Unit)? = null) {
+private fun Form(
+    o: FormOptions, saveLabel: String, form: AddForm, onForm: (AddForm) -> Unit, error: String?, errorField: FormField?, busy: Boolean, modifier: Modifier,
+    onSave: () -> Unit, onSaveAnother: (() -> Unit)? = null, extra: (@Composable () -> Unit)? = null,
+    // false on the stage, where Save is on the bar
+    floating: Boolean = true,
+) {
     val base = o.me.baseCurrency
     val account = o.accounts.firstOrNull { it.id == form.accountId }
     val toAccount = o.accounts.firstOrNull { it.id == form.toAccountId }
@@ -410,13 +494,12 @@ private fun Form(o: FormOptions, saveLabel: String, form: AddForm, onForm: (AddF
                     }
                     VendorSection(form, onForm)
                 }
-                FormRow(FormRowStyle("Date", Icons.Outlined.CalendarMonth, first = form.type == "transfer", last = true), dateLabel(form.date, LocalDate.now()), "", onClick = { if (!busy) pickingDate = true })
+                FormRow(FormRowStyle("Date", Icons.Outlined.CalendarMonth, first = form.type == "transfer", last = !foreign), dateLabel(form.date, LocalDate.now()), "", onClick = { if (!busy) pickingDate = true })
+                if (foreign) FormTextRow(
+                    FormRowStyle("Exchange rate", Icons.Outlined.SwapHoriz, last = true), form.rate, { onForm(form.copy(rate = cleanAmount(it))) }, hint = "1 $currency = ? $base",
+                    keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), enabled = !busy, isError = errorField == FormField.Rate,
+                )
             }
-            if (foreign) CompactField(
-                form.rate, { onForm(form.copy(rate = cleanAmount(it))) }, "Exchange rate",
-                keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), enabled = !busy, isError = errorField == FormField.Rate,
-                placeholder = "1 $currency = ? $base",
-            )
 
             // open from the start when something in it is already set (editing, a template), and again when that changes
             val detailsSet = form.hasDetails()
@@ -466,19 +549,13 @@ private fun Form(o: FormOptions, saveLabel: String, form: AddForm, onForm: (AddF
                         }
 
                         FieldGroup("Extras") {
-                            CompactField(form.note, { onForm(form.copy(note = it.take(500))) }, "Add a note", Modifier.fillMaxWidth().padding(bottom = 8.dp), singleLine = false, enabled = !busy)
-                            if (form.type != "transfer" && o.tags.isNotEmpty()) FlowRow(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                o.tags.forEach { tag ->
-                                    val on = tag.name in form.tags
-                                    ChoiceChip(on, { onForm(form.copy(tags = if (on) form.tags - tag.name else form.tags + tag.name)) }, { Text(tag.name) })
-                                }
-                            }
+                            FormTextRow(FormRowStyle("Note", Icons.Outlined.Notes, first = true), form.note, { onForm(form.copy(note = it.take(500))) }, hint = "Optional", singleLine = false, enabled = !busy)
                             // where it happened, marked on a map; the Places screen shows where spending went
                             val api = LocalApi.current
                             var marking by remember { mutableStateOf(false) }
                             val marked = form.latitude.isNotBlank() && form.longitude.isNotBlank()
                             FormRow(
-                                FormRowStyle("Location", Icons.Outlined.LocationOn, first = true, last = true),
+                                FormRowStyle("Location", Icons.Outlined.LocationOn, last = true),
                                 if (marked) app.maalu.data.placeLabel(form.place, form.latitude, form.longitude) else null, "Optional",
                                 onClick = { if (!busy) marking = true },
                                 trailing = if (!marked) null else ({ IconButton(onClick = { onForm(form.copy(latitude = "", longitude = "", place = "")) }, enabled = !busy) { Icon(Icons.Outlined.Close, "Remove the location") } }),
@@ -488,6 +565,12 @@ private fun Form(o: FormOptions, saveLabel: String, form: AddForm, onForm: (AddF
                                 onClose = { marking = false },
                                 onDone = { spot -> marking = false; onForm(if (spot == null) form.copy(latitude = "", longitude = "", place = "") else form.copy(latitude = spot.latitude, longitude = spot.longitude, place = spot.place)) },
                             )
+                            if (form.type != "transfer" && o.tags.isNotEmpty()) FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                o.tags.forEach { tag ->
+                                    val on = tag.name in form.tags
+                                    ChoiceChip(on, { onForm(form.copy(tags = if (on) form.tags - tag.name else form.tags + tag.name)) }, { Text(tag.name) })
+                                }
+                            }
                         }
                         extra?.invoke()
                     }
@@ -495,11 +578,16 @@ private fun Form(o: FormOptions, saveLabel: String, form: AddForm, onForm: (AddF
             }
             // the second way to save is the last thing in the form; only Save floats
             if (onSaveAnother != null) SecondaryButton(onClick = onSaveAnother, enabled = !busy, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Save and add another") }
+            if (!floating) error?.let {
+                Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.errorContainer) {
+                    Text(it, Modifier.fillMaxWidth().padding(12.dp), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
             // room to scroll the last row clear of the floating button
-            Spacer(Modifier.height(SaveButtonRoom))
+            Spacer(Modifier.height(if (floating) SaveButtonRoom else 24.dp))
         }
 
-        FloatingSave(saveLabel, busy, error, onSave, Modifier.align(Alignment.BottomCenter))
+        if (floating) FloatingSave(saveLabel, busy, error, onSave, Modifier.align(Alignment.BottomCenter))
     }
 
     if (pickingDate) {
