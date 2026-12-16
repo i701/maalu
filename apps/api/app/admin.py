@@ -75,8 +75,12 @@ def ask_for_password() -> str | None:
 
 
 # What reset-data leaves alone: who can sign in (accounts, their sessions, two-factor and recovery
-# codes) and the exchange-rate cache. Every other table is data and goes, including later ones.
-KEEP_ON_RESET = frozenset({"users", "sessions", "recovery_codes", "exchange_rates"})
+# codes), the bank sign-ins (a reset keeps you connected; the bank ledger goes, and the next read
+# fills it again in full) and the exchange-rate cache. Every other table is data and goes,
+# including later ones.
+KEEP_ON_RESET = frozenset(
+    {"users", "sessions", "recovery_codes", "bank_connections", "exchange_rates"}
+)
 LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 
 

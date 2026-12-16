@@ -1,3 +1,5 @@
+import uuid
+from datetime import date
 from decimal import Decimal
 
 from app import admin
@@ -95,3 +97,25 @@ def test_the_command_refuses_a_remote_database(monkeypatch, capsys):
     monkeypatch.setattr(admin.settings, "database_url", "postgresql+asyncpg://u:p@db:5432/maalu")
     assert admin.main(["reset-data"]) == 1
     assert "this machine" in capsys.readouterr().err
+
+
+async def test_reset_data_keeps_the_bank_sign_in_and_clears_its_ledger(client: AsyncClient, auth):
+    from app.enums import PaymentMethod, TransactionType
+    from app.models import BankConnection, BankEntry
+
+    me = {"id": uuid.UUID((await client.get("/api/v1/users/me", headers=auth)).json()["id"])}
+    async with client.session_factory() as db:
+        db.add(BankConnection(user_id=me["id"], bank="bml", credentials="sealed", accounts=[]))
+        db.add(
+            BankEntry(
+                user_id=me["id"], bank="bml", remote_account_id="a", kind="booked",
+                external_id="x|1|1", state="booked", type=TransactionType.INCOME,
+                amount=Decimal(1), currency="MVR", happened_on=date(2026, 1, 1),
+                payment_method=PaymentMethod.BANK_TRANSFER, raw={},
+            )
+        )  # fmt: skip
+        await db.commit()
+    await admin.reset_data(client.session_factory)
+    async with client.session_factory() as db:
+        assert await count(db, BankConnection) == 1  # still connected
+        assert await count(db, BankEntry) == 0  # read again in full on the next read
