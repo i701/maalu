@@ -632,6 +632,36 @@
       ]
     },
     {
+      "id": "ledger",
+      "area": "accounts",
+      "name": "Separate ledger",
+      "summary": "A ledger in the backend kept apart from accounts and transactions. Wanted, not started: what it records and how it is shown are still to be decided.",
+      "web": {
+        "status": "missing"
+      },
+      "android": {
+        "status": "missing"
+      },
+      "ios": {
+        "status": "missing"
+      }
+    },
+    {
+      "id": "bank-linked-lock",
+      "area": "accounts",
+      "name": "Lock bank-linked accounts",
+      "summary": "An account linked to a bank takes its transactions from the bank, so adding them by hand there is locked or disabled. Wanted, not started: how it works (planned rows, edits, transfers from other accounts) is still to be decided.",
+      "web": {
+        "status": "missing"
+      },
+      "android": {
+        "status": "missing"
+      },
+      "ios": {
+        "status": "missing"
+      }
+    },
+    {
       "id": "tx-quiet-list",
       "area": "transactions",
       "name": "Quiet list and detail sheet",
