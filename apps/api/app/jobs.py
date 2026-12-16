@@ -17,6 +17,7 @@ from app.database import SessionLocal
 from app.services import (
     AttachmentService,
     BankConnectionService,
+    BankLedgerService,
     NotificationService,
     SessionService,
     SnapshotService,
@@ -156,13 +157,39 @@ async def keep_bank_connections_fresh(session_factory=SessionLocal) -> int:
 
 
 @app.periodic(cron="35 * * * *")
-@app.task(name="keep_bank_connections_fresh", queueing_lock="keep_bank_connections_fresh")
+@app.task(
+    name="keep_bank_connections_fresh",
+    queueing_lock="keep_bank_connections_fresh",
+    lock="bank-read",  # never at the same time as a read: they would share the refresh token
+)
 async def keep_bank_connections_fresh_job(timestamp: int) -> None:
     """Hourly, at minute 35: renew each bank connection's refresh token twice a day, so it does
     not run out between fetches. Each refresh is logged under `maalu.banks`."""
     refreshed = await keep_bank_connections_fresh()
     if refreshed:
         logger.info("refreshed %d bank connections", refreshed)
+
+
+async def read_bank_ledgers(session_factory=SessionLocal) -> int:
+    """Read every working bank connection into the bank ledger, then look for the notifications
+    that brings (rows waiting for review, a bank wanting its sign-in again); returns how many
+    connections were read."""
+    async with session_factory() as session:
+        read = await BankLedgerService(session).read_all()
+        await session.commit()
+        await NotificationService(session).sync()
+        await session.commit()
+    return read
+
+
+@app.periodic(cron="50 */3 * * *")
+@app.task(name="read_bank_ledgers", queueing_lock="read_bank_ledgers", lock="bank-read")
+async def read_bank_ledgers_job(timestamp: int) -> None:
+    """Every 3 hours, at minute 50: read each bank connection's accounts into the ledger (new rows,
+    two weeks looked at again, the holds). Each call to the bank is logged under `maalu.banks`."""
+    read = await read_bank_ledgers()
+    if read:
+        logger.info("read %d bank connections", read)
 
 
 async def email_notifications(session_factory=SessionLocal) -> int:

@@ -847,7 +847,11 @@ export interface paths {
         delete: operations["delete_bank_connection_api_v1_bank_connections__connection_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update Bank Connection
+         * @description Change how far back the ledger reads the bank. An earlier day is read on the next read.
+         */
+        patch: operations["update_bank_connection_api_v1_bank_connections__connection_id__patch"];
         trace?: never;
     };
     "/api/v1/bank-connections/{connection_id}/preview": {
@@ -861,10 +865,33 @@ export interface paths {
         put?: never;
         /**
          * Preview Bank Rows
-         * @description Fetch an account's new rows from the bank and say what is in them, like a statement
-         *     preview. Nothing is saved: send the rows you want to `POST /imports`.
+         * @description An account's rows read from the bank and waiting for review, like a statement preview.
+         *     Reads the ledger only. Nothing is saved: send the rows you want to `POST /imports`; the ones
+         *     you import are matched in the ledger, the ones you leave out are ignored.
          */
         post: operations["preview_bank_rows_api_v1_bank_connections__connection_id__preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-connections/{connection_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Bank
+         * @description Read the bank into the ledger now, as the worker does every 3 hours. Answers at once (202)
+         *     and reads after the response: a first read of a year takes minutes. The read is done when the
+         *     connection's `last_fetched_at` changes; a failure shows as its `last_error` or `status`.
+         */
+        post: operations["read_bank_api_v1_bank_connections__connection_id__read_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3545,11 +3572,16 @@ export interface components {
             account_name: string | null;
             /**
              * Can Fetch
-             * @description Whether its history can be fetched (current and savings accounts for now)
+             * @description Whether its history is read (current and savings accounts for now)
              */
             can_fetch: boolean;
             /** Currency */
             currency: string;
+            /**
+             * Held
+             * @description What the bank is holding now (pending card payments)
+             */
+            held: string;
             /**
              * Kind
              * @description "casa" (current or savings), "card" or "loan"
@@ -3559,6 +3591,11 @@ export interface components {
             name: string;
             /** Number */
             number: string;
+            /**
+             * Waiting
+             * @description Rows read from the bank and waiting for review
+             */
+            waiting: number;
         };
         /** BankConnectionCreate */
         BankConnectionCreate: {
@@ -3572,6 +3609,11 @@ export interface components {
              * @description The Device-ID the refresh token was made with
              */
             device_id: string;
+            /**
+             * Read From
+             * @description The ledger reads the bank back to this day; left out, everything the bank keeps (BML: about a year)
+             */
+            read_from?: string | null;
             /**
              * Refresh Token
              * @description Used once to check it works; BML may replace it, so do not reuse it
@@ -3596,14 +3638,30 @@ export interface components {
             id: string;
             /** Last Error */
             last_error: string | null;
-            /** Last Fetched At */
+            /**
+             * Last Fetched At
+             * @description When the bank was last read
+             */
             last_fetched_at: string | null;
+            /**
+             * Read From
+             * @description How far back the ledger reads the bank; null: everything it keeps
+             */
+            read_from: string | null;
             /**
              * Status
              * @description "reconnect" once the bank refused the stored sign-in: connect again
              * @enum {string}
              */
             status: "ok" | "reconnect";
+        };
+        /** BankConnectionUpdate */
+        BankConnectionUpdate: {
+            /**
+             * Read From
+             * @description Read the bank back to this day, or null for everything it keeps; an earlier day is read on the next read
+             */
+            read_from: string | null;
         };
         /** BankFetch */
         BankFetch: {
@@ -3614,7 +3672,7 @@ export interface components {
             account_id: string;
             /**
              * Since
-             * @description Leave out rows before this day. Without it the fetch goes back to the rows an earlier import already brought in
+             * @description Leave out waiting rows from before this day
              */
             since?: string | null;
         };
@@ -5327,7 +5385,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "payment_due" | "payment_overdue" | "installments_done" | "budget_warning" | "budget_over" | "goal_reached" | "split_waiting" | "money_short" | "card_due" | "card_overdue" | "card_limit" | "subscription_candidate" | "approval_waiting";
+            kind: "payment_due" | "payment_overdue" | "installments_done" | "budget_warning" | "budget_over" | "goal_reached" | "split_waiting" | "money_short" | "card_due" | "card_overdue" | "card_limit" | "subscription_candidate" | "approval_waiting" | "bank_rows_waiting" | "bank_reconnect";
             /**
              * Link
              * @description A page of the app to open for it
@@ -8601,6 +8659,41 @@ export interface operations {
             };
         };
     };
+    update_bank_connection_api_v1_bank_connections__connection_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankConnectionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankConnectionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     preview_bank_rows_api_v1_bank_connections__connection_id__preview_post: {
         parameters: {
             query?: never;
@@ -8623,6 +8716,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_bank_api_v1_bank_connections__connection_id__read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankConnectionResponse"];
                 };
             };
             /** @description Validation Error */
@@ -13279,7 +13403,7 @@ export const importSkippedOutcomeValues: ReadonlyArray<FlattenedDeepRequired<com
 export const intervalUnitValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["IntervalUnit"]> = ["week", "month", "year"];
 export const kindShareKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["KindShare"]["kind"]> = ["need", "want", "unsorted"];
 export const netWorthDriverKeyValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NetWorthDriver"]["key"]> = ["income", "spending", "adjustments", "transfers", "exchange_rates"];
-export const notificationResponseKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NotificationResponse"]["kind"]> = ["payment_due", "payment_overdue", "installments_done", "budget_warning", "budget_over", "goal_reached", "split_waiting", "money_short", "card_due", "card_overdue", "card_limit", "subscription_candidate", "approval_waiting"];
+export const notificationResponseKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NotificationResponse"]["kind"]> = ["payment_due", "payment_overdue", "installments_done", "budget_warning", "budget_over", "goal_reached", "split_waiting", "money_short", "card_due", "card_overdue", "card_limit", "subscription_candidate", "approval_waiting", "bank_rows_waiting", "bank_reconnect"];
 export const paymentMethodValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PaymentMethod"]> = ["cash", "bank_transfer", "debit_card", "credit_card", "other"];
 export const previewRowDuplicateAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PreviewRow"]["duplicate"]> = ["reference", "transfer", "possible"];
 export const previewRowTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PreviewRow"]["type"]> = ["income", "expense"];

@@ -14,6 +14,8 @@ describe("KIND_META", () => {
 	it("labels every kind", () => {
 		expect(Object.keys(KIND_META).toSorted()).toEqual([
 			"approval_waiting",
+			"bank_reconnect",
+			"bank_rows_waiting",
 			"budget_over",
 			"budget_warning",
 			"card_due",

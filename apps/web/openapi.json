@@ -1680,12 +1680,17 @@
             "title": "Account Name"
           },
           "can_fetch": {
-            "description": "Whether its history can be fetched (current and savings accounts for now)",
+            "description": "Whether its history is read (current and savings accounts for now)",
             "title": "Can Fetch",
             "type": "boolean"
           },
           "currency": {
             "title": "Currency",
+            "type": "string"
+          },
+          "held": {
+            "description": "What the bank is holding now (pending card payments)",
+            "title": "Held",
             "type": "string"
           },
           "kind": {
@@ -1700,6 +1705,11 @@
           "number": {
             "title": "Number",
             "type": "string"
+          },
+          "waiting": {
+            "description": "Rows read from the bank and waiting for review",
+            "title": "Waiting",
+            "type": "integer"
           }
         },
         "required": [
@@ -1709,7 +1719,9 @@
           "kind",
           "account_id",
           "account_name",
-          "can_fetch"
+          "can_fetch",
+          "waiting",
+          "held"
         ],
         "title": "BankAccountLink",
         "type": "object"
@@ -1727,6 +1739,19 @@
             "minLength": 1,
             "title": "Device Id",
             "type": "string"
+          },
+          "read_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The ledger reads the bank back to this day; left out, everything the bank keeps (BML: about a year)",
+            "title": "Read From"
           },
           "refresh_token": {
             "description": "Used once to check it works; BML may replace it, so do not reuse it",
@@ -1788,7 +1813,21 @@
                 "type": "null"
               }
             ],
+            "description": "When the bank was last read",
             "title": "Last Fetched At"
+          },
+          "read_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How far back the ledger reads the bank; null: everything it keeps",
+            "title": "Read From"
           },
           "status": {
             "description": "\"reconnect\" once the bank refused the stored sign-in: connect again",
@@ -1806,10 +1845,33 @@
           "status",
           "last_error",
           "last_fetched_at",
+          "read_from",
           "created_at",
           "accounts"
         ],
         "title": "BankConnectionResponse",
+        "type": "object"
+      },
+      "BankConnectionUpdate": {
+        "properties": {
+          "read_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Read the bank back to this day, or null for everything it keeps; an earlier day is read on the next read",
+            "title": "Read From"
+          }
+        },
+        "required": [
+          "read_from"
+        ],
+        "title": "BankConnectionUpdate",
         "type": "object"
       },
       "BankFetch": {
@@ -1829,7 +1891,7 @@
                 "type": "null"
               }
             ],
-            "description": "Leave out rows before this day. Without it the fetch goes back to the rows an earlier import already brought in",
+            "description": "Leave out waiting rows from before this day",
             "title": "Since"
           }
         },
@@ -5628,7 +5690,9 @@
               "card_overdue",
               "card_limit",
               "subscription_candidate",
-              "approval_waiting"
+              "approval_waiting",
+              "bank_rows_waiting",
+              "bank_reconnect"
             ],
             "title": "Kind",
             "type": "string"
@@ -12487,11 +12551,68 @@
         "tags": [
           "bank-connections"
         ]
+      },
+      "patch": {
+        "description": "Change how far back the ledger reads the bank. An earlier day is read on the next read.",
+        "operationId": "update_bank_connection_api_v1_bank_connections__connection_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankConnectionUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankConnectionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Update Bank Connection",
+        "tags": [
+          "bank-connections"
+        ]
       }
     },
     "/api/v1/bank-connections/{connection_id}/preview": {
       "post": {
-        "description": "Fetch an account's new rows from the bank and say what is in them, like a statement\npreview. Nothing is saved: send the rows you want to `POST /imports`.",
+        "description": "An account's rows read from the bank and waiting for review, like a statement preview.\nReads the ledger only. Nothing is saved: send the rows you want to `POST /imports`; the ones\nyou import are matched in the ledger, the ones you leave out are ignored.",
         "operationId": "preview_bank_rows_api_v1_bank_connections__connection_id__preview_post",
         "parameters": [
           {
@@ -12543,6 +12664,55 @@
           }
         ],
         "summary": "Preview Bank Rows",
+        "tags": [
+          "bank-connections"
+        ]
+      }
+    },
+    "/api/v1/bank-connections/{connection_id}/read": {
+      "post": {
+        "description": "Read the bank into the ledger now, as the worker does every 3 hours. Answers at once (202)\nand reads after the response: a first read of a year takes minutes. The read is done when the\nconnection's `last_fetched_at` changes; a failure shows as its `last_error` or `status`.",
+        "operationId": "read_bank_api_v1_bank_connections__connection_id__read_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankConnectionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Read Bank",
         "tags": [
           "bank-connections"
         ]

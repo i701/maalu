@@ -5,12 +5,14 @@ import uuid
 from datetime import timedelta
 from decimal import Decimal
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.banks import bml
 from app.enums import TransactionType
 from app.models import (
     Account,
+    BankEntry,
     ImportAlias,
     ImportBatch,
     ImportRow,
@@ -303,6 +305,10 @@ class ImportService:
         skipped: list[ImportSkipped] = []
         seen: set[str] = set()
         imported = left_out = 0
+        # rows read from the bank: what became of each goes back to its ledger row
+        from_bank = data.profile == bml.PROFILE
+        matched: dict[str, uuid.UUID] = {}
+        ignored: set[str] = set()
         for index, row in enumerate(data.rows):
             made: Transaction | None = None
             outcome, reason = "imported", None
@@ -324,6 +330,10 @@ class ImportService:
                 imported += 1
                 if row.reference:
                     seen.add(row.reference)
+                    if from_bank and made is not None:
+                        matched[row.reference] = made.id
+            elif outcome == "left_out" and from_bank and row.reference:
+                ignored.add(row.reference)
             elif outcome != "left_out":
                 skipped.append(ImportSkipped(index=index, outcome=outcome, reason=reason or ""))
             self.db.add(
@@ -344,8 +354,32 @@ class ImportService:
             )
         batch.imported_count = imported
         batch.skipped_count = left_out + len(skipped)
+        await self._settle_ledger(user_id, matched, ignored)
         await self.db.flush()
         return batch, skipped
+
+    async def _settle_ledger(
+        self, user_id: uuid.UUID, matched: dict[str, uuid.UUID], ignored: set[str]
+    ) -> None:
+        """Bank ledger rows the review imported are `matched` to their transaction; ones it left
+        out are `ignored`, so they stop waiting."""
+        waiting = (
+            BankEntry.user_id == user_id,
+            BankEntry.kind == "booked",
+            BankEntry.status == "new",
+        )
+        for ref, transaction_id in matched.items():
+            await self.db.execute(
+                update(BankEntry)
+                .where(*waiting, BankEntry.external_id == ref)
+                .values(status="matched", transaction_id=transaction_id)
+            )
+        if ignored:
+            await self.db.execute(
+                update(BankEntry)
+                .where(*waiting, BankEntry.external_id.in_(ignored))
+                .values(status="ignored")
+            )
 
     # --- history and undo ------------------------------------------------------------------
 

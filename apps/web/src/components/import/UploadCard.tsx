@@ -1,5 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import DownloadIcon from "@mui/icons-material/Download";
+import RefreshIcon from "@mui/icons-material/Refresh";
 import UploadFileIcon from "@mui/icons-material/UploadFile";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
@@ -11,16 +12,17 @@ import Typography from "@mui/material/Typography";
 import { useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
-import { todayIso } from "#/lib/format";
+import { formatMoney, todayIso } from "#/lib/format";
 import { accountForFilename } from "#/lib/imports";
 import { useAction } from "#/lib/use-action";
 import { fetchBankRowsFn } from "#/server/bank-connections";
+import { useReadNow } from "../bank-connections/useReadNow";
 import type { Account, BankConnection, ImportPreview } from "#/types/api";
 import AccountPicker from "../transaction-form/AccountPicker";
 
 const schema = z.object({ account_id: z.string(), since: z.string() });
 
-/** The bank connection that can fetch an account's rows, and the bank account it is there. */
+/** The bank connection that reads an account's rows, and the bank account it is there. */
 function fetchableFrom(connections: BankConnection[], accountId: string) {
 	for (const connection of connections) {
 		const link = connection.accounts.find((a) => a.can_fetch && a.account_id === accountId);
@@ -31,8 +33,8 @@ function fetchableFrom(connections: BankConnection[], accountId: string) {
 
 /** Step one: say which account a statement belongs to and pick the file. The API reads it and
  * answers with what is inside (nothing is saved yet). The account is guessed from the file name
- * when it contains an account's number. An account a bank connection reaches can instead have its
- * new rows fetched from the bank, into the same review. */
+ * when it contains an account's number. For an account a bank connection reaches, the rows read
+ * from the bank (the bank ledger, read every 3 hours or with Read now) go into the same review. */
 export default function UploadCard({
 	accounts,
 	connections,
@@ -53,8 +55,9 @@ export default function UploadCard({
 	const [accountId, since] = useWatch({ control: form.control, name: ["account_id", "since"] });
 	const bank = fetchableFrom(connections, accountId);
 	const fetching = useAction();
+	const reading = useReadNow();
 
-	/** The account's new rows from the bank, back to what an earlier import brought in. */
+	/** The account's rows waiting for review, from the ledger. */
 	async function fetchFromBank() {
 		if (!bank) return;
 		setError(null);
@@ -71,7 +74,7 @@ export default function UploadCard({
 				);
 			else await fetching.fail(res);
 		} catch {
-			setError("Could not fetch from the bank.");
+			setError("Could not open the rows from the bank.");
 		} finally {
 			setBusy(false);
 		}
@@ -134,21 +137,32 @@ export default function UploadCard({
 						)}
 					/>
 					{bank && (
-						<Controller
-							name="since"
-							control={form.control}
-							render={({ field }) => (
-								<TextField
-									{...field}
-									label="Fetch from (optional)"
-									type="date"
-									helperText={`Leave it empty to fetch everything ${bank.connection.bank.toUpperCase()} has since your last import into this account`}
-									slotProps={{ inputLabel: { shrink: true } }}
-								/>
-							)}
-						/>
+						<>
+							<Typography variant="body2" sx={{ color: "text.secondary" }}>
+								{bank.link.waiting
+									? `${bank.link.waiting} ${bank.link.waiting === 1 ? "row" : "rows"} read from ${bank.connection.bank.toUpperCase()} ${bank.link.waiting === 1 ? "is" : "are"} waiting for review.`
+									: `Nothing from ${bank.connection.bank.toUpperCase()} is waiting for review.`}
+								{Number(bank.link.held) > 0 &&
+									` ${formatMoney(bank.link.held, bank.link.currency)} is held at the bank (card payments not booked yet).`}
+							</Typography>
+							<Controller
+								name="since"
+								control={form.control}
+								render={({ field }) => (
+									<TextField
+										{...field}
+										label="Only rows from (optional)"
+										type="date"
+										helperText="Leave it empty to review every row waiting"
+										slotProps={{ inputLabel: { shrink: true } }}
+									/>
+								)}
+							/>
+						</>
 					)}
-					{(error ?? fetching.error) && <Alert severity="error">{error ?? fetching.error}</Alert>}
+					{(error ?? fetching.error ?? reading.error) && (
+						<Alert severity="error">{error ?? fetching.error ?? reading.error}</Alert>
+					)}
 					<Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}>
 						<Button
 							variant="contained"
@@ -162,10 +176,20 @@ export default function UploadCard({
 							<Button
 								variant="outlined"
 								startIcon={<DownloadIcon />}
-								disabled={busy}
+								disabled={busy || !bank.link.waiting}
 								onClick={() => void fetchFromBank()}
 							>
-								Fetch from {bank.connection.bank.toUpperCase()}
+								Review rows from {bank.connection.bank.toUpperCase()}
+							</Button>
+						)}
+						{bank && (
+							<Button
+								startIcon={<RefreshIcon />}
+								loading={reading.reading}
+								disabled={busy}
+								onClick={() => void reading.readNow(bank.connection)}
+							>
+								Read now
 							</Button>
 						)}
 					</Stack>

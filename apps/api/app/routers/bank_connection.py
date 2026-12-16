@@ -1,16 +1,28 @@
 import uuid
 
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Response, status
 
 from app.banks import BankAuthError, BankUnavailableError
-from app.dependencies import BankConnectionServiceDep, CurrentUserId
-from app.schemas import BankConnectionCreate, BankConnectionResponse, BankFetch, ImportPreview
+from app.dependencies import (
+    BankConnectionServiceDep,
+    BankLedgerServiceDep,
+    CurrentUserId,
+    SessionFactoryDep,
+)
+from app.schemas import (
+    BankConnectionCreate,
+    BankConnectionResponse,
+    BankConnectionUpdate,
+    BankFetch,
+    ImportPreview,
+)
 from app.services import (
     AccountNotFoundError,
     BankConnectionNotFoundError,
     BankFetchError,
     TransactionRuleError,
 )
+from app.services.bank_ledger import read_now_in_background
 
 router = APIRouter(prefix="/bank-connections", tags=["bank-connections"])
 
@@ -43,6 +55,44 @@ async def create_bank_connection(
     return (await service.present(user_id, [connection]))[0]
 
 
+@router.patch("/{connection_id}", response_model=BankConnectionResponse)
+async def update_bank_connection(
+    connection_id: uuid.UUID,
+    data: BankConnectionUpdate,
+    user_id: CurrentUserId,
+    service: BankConnectionServiceDep,
+):
+    """Change how far back the ledger reads the bank. An earlier day is read on the next read."""
+    try:
+        connection = await service.set_read_from(user_id, connection_id, data.read_from)
+    except BankConnectionNotFoundError:
+        raise _NOT_FOUND from None
+    return (await service.present(user_id, [connection]))[0]
+
+
+@router.post(
+    "/{connection_id}/read",
+    response_model=BankConnectionResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def read_bank(
+    connection_id: uuid.UUID,
+    user_id: CurrentUserId,
+    service: BankConnectionServiceDep,
+    background: BackgroundTasks,
+    sessions: SessionFactoryDep,
+):
+    """Read the bank into the ledger now, as the worker does every 3 hours. Answers at once (202)
+    and reads after the response: a first read of a year takes minutes. The read is done when the
+    connection's `last_fetched_at` changes; a failure shows as its `last_error` or `status`."""
+    try:
+        connection = await service.get(user_id, connection_id)
+    except BankConnectionNotFoundError:
+        raise _NOT_FOUND from None
+    background.add_task(read_now_in_background, connection.id, sessions)
+    return (await service.present(user_id, [connection]))[0]
+
+
 @router.delete("/{connection_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_bank_connection(
     connection_id: uuid.UUID, user_id: CurrentUserId, service: BankConnectionServiceDep
@@ -60,15 +110,16 @@ async def preview_bank_rows(
     connection_id: uuid.UUID,
     data: BankFetch,
     user_id: CurrentUserId,
-    service: BankConnectionServiceDep,
+    ledger: BankLedgerServiceDep,
 ):
-    """Fetch an account's new rows from the bank and say what is in them, like a statement
-    preview. Nothing is saved: send the rows you want to `POST /imports`."""
+    """An account's rows read from the bank and waiting for review, like a statement preview.
+    Reads the ledger only. Nothing is saved: send the rows you want to `POST /imports`; the ones
+    you import are matched in the ledger, the ones you leave out are ignored."""
     try:
-        return await service.preview(user_id, connection_id, data)
+        return await ledger.preview(user_id, connection_id, data)
     except BankConnectionNotFoundError:
         raise _NOT_FOUND from None
     except AccountNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Account not found") from None
-    except (TransactionRuleError, BankFetchError, BankAuthError, BankUnavailableError) as exc:
+    except (TransactionRuleError, BankFetchError) as exc:
         raise _bank_error(exc) from None

@@ -634,23 +634,35 @@
     {
       "id": "ledger",
       "area": "accounts",
-      "name": "Separate ledger",
-      "summary": "A ledger in the backend kept apart from accounts and transactions. Wanted, not started: what it records and how it is shown are still to be decided.",
+      "name": "Bank ledger",
+      "summary": "What the bank reported, read in the background and kept beside the transactions (what happened), so Maalu can tell what the bank settled from what was recorded: booked rows and holds, waiting for review, matched to the transactions they explain.",
       "web": {
-        "status": "missing"
+        "status": "partial",
+        "note": "Stage 1: BML current and savings accounts read every 3 hours or with Read now (in the background), everything the bank keeps (about a year) or from a chosen day, holds kept and released, the review fed from the ledger, imported rows matched and left-out ones ignored, notifications. Not built: matching to planned and hand-entered transactions, and reconciliation (settled amounts, released holds, the balance gap).",
+        "evidence": [
+          "apps/web/src/components/bank-connections/BankConnectionsCard.tsx",
+          "apps/web/src/components/bank-connections/ReadFromDialog.tsx",
+          "apps/web/src/components/import/UploadCard.tsx",
+          "apps/web/src/components/bank-connections/useReadNow.ts"
+        ]
       },
       "android": {
-        "status": "missing"
+        "status": "missing",
+        "note": "Nothing to show on the phones yet: the ledger is read by the server and reviewed on the web."
       },
       "ios": {
-        "status": "missing"
-      }
+        "status": "missing",
+        "note": "Nothing to show on the phones yet: the ledger is read by the server and reviewed on the web."
+      },
+      "api": [
+        "/api/v1/bank-connections/{connection_id}/read"
+      ]
     },
     {
       "id": "bank-linked-lock",
       "area": "accounts",
       "name": "Lock bank-linked accounts",
-      "summary": "An account linked to a bank takes its transactions from the bank, so adding them by hand there is locked or disabled. Wanted, not started: how it works (planned rows, edits, transfers from other accounts) is still to be decided.",
+      "summary": "An account linked to a bank takes its transactions from the bank ledger: from the link date, adding, deleting or changing the amount, date or account of a transaction there is refused (planned ones, and your own category, vendor, notes and splits, stay free). Decided 2026-12-16, not started.",
       "web": {
         "status": "missing"
       },
@@ -1219,7 +1231,7 @@
       "summary": "Connect a bank and fetch an account's new rows into the import review, instead of downloading a statement. Maalu keeps only what reading needs, never a password or an authenticator secret.",
       "web": {
         "status": "partial",
-        "note": "BML current and savings accounts, connected with the device id and refresh token `just bml-link` gets from the BML sign-in in the browser. MIB, Fahipay, BML cards and a scheduled fetch are not built.",
+        "note": "BML current and savings accounts, connected with the device id and refresh token `just bml-link` gets from the BML sign-in in the browser; rows come through the bank ledger. MIB, Fahipay and BML cards are not built.",
         "evidence": [
           "apps/web/src/components/bank-connections/BankConnectionsCard.tsx",
           "apps/web/src/components/import/UploadCard.tsx"

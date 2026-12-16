@@ -1,5 +1,6 @@
 import datetime as dt
 import uuid
+from decimal import Decimal
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -13,6 +14,18 @@ class BankConnectionCreate(BaseModel):
     refresh_token: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)
     ] = Field(description="Used once to check it works; BML may replace it, so do not reuse it")
+    read_from: dt.date | None = Field(
+        default=None,
+        description="The ledger reads the bank back to this day; left out, everything the bank "
+        "keeps (BML: about a year)",
+    )
+
+
+class BankConnectionUpdate(BaseModel):
+    read_from: dt.date | None = Field(
+        description="Read the bank back to this day, or null for everything it keeps; an earlier "
+        "day is read on the next read"
+    )
 
 
 class BankAccountLink(BaseModel):
@@ -23,8 +36,10 @@ class BankAccountLink(BaseModel):
     account_id: uuid.UUID | None = Field(description="The Maalu account with this number, if any")
     account_name: str | None
     can_fetch: bool = Field(
-        description="Whether its history can be fetched (current and savings accounts for now)"
+        description="Whether its history is read (current and savings accounts for now)"
     )
+    waiting: int = Field(description="Rows read from the bank and waiting for review")
+    held: Decimal = Field(description="What the bank is holding now (pending card payments)")
 
 
 class BankConnectionResponse(BaseModel):
@@ -36,7 +51,10 @@ class BankConnectionResponse(BaseModel):
         description='"reconnect" once the bank refused the stored sign-in: connect again'
     )
     last_error: str | None
-    last_fetched_at: dt.datetime | None
+    last_fetched_at: dt.datetime | None = Field(description="When the bank was last read")
+    read_from: dt.date | None = Field(
+        description="How far back the ledger reads the bank; null: everything it keeps"
+    )
     created_at: dt.datetime
     accounts: list[BankAccountLink]
 
@@ -44,7 +62,5 @@ class BankConnectionResponse(BaseModel):
 class BankFetch(BaseModel):
     account_id: uuid.UUID
     since: dt.date | None = Field(
-        default=None,
-        description="Leave out rows before this day. Without it the fetch goes back to the rows "
-        "an earlier import already brought in",
+        default=None, description="Leave out waiting rows from before this day"
     )

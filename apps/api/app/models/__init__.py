@@ -4,6 +4,7 @@ from app.models.approval import Approval
 from app.models.attachment import TransactionAttachment
 from app.models.balance_snapshot import BalanceSnapshot, SnapshotDirty
 from app.models.bank_connection import BankConnection
+from app.models.bank_entry import BankEntry
 from app.models.base import Base
 from app.models.budget import Budget, BudgetLine, BudgetLineCategory, BudgetMove
 from app.models.card import Card
@@ -33,6 +34,7 @@ __all__ = [
     "Approval",
     "BalanceSnapshot",
     "BankConnection",
+    "BankEntry",
     "Base",
     "Budget",
     "BudgetLine",

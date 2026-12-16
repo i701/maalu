@@ -11,10 +11,10 @@ import pytest
 from app import jobs
 from app.banks import bml
 from app.enums import TransactionType
-from app.models import BankConnection
+from app.models import BankConnection, BankEntry
 from app.two_factor import decrypt_secret, encrypt_secret
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from tests.test_imports import commit, make_account, rows_from
 
@@ -55,6 +55,8 @@ class FakeBml:
         # like BML: API calls left this minute, sent as x-ratelimit-remaining; when none are left
         # BML answers 500 "Something went wrong" with no count. None: no limit, no header.
         self.calls_left: int | None = None
+        self.pages = [list(page) for page in PAGES]
+        self.holds: list[dict] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path.removeprefix("/internetbanking")
@@ -88,9 +90,13 @@ class FakeBml:
             return httpx.Response(200, json={"success": True, "payload": {"dashboard": dashboard}})
         if path.startswith("/api/mobile/account/casa1/history/"):
             page = int(path.rsplit("/", 1)[1])
-            history = PAGES[page - 1] if page <= len(PAGES) else []
-            payload = {"totalPages": len(PAGES), "history": history}
+            history = self.pages[page - 1] if page <= len(self.pages) else []
+            payload = {"totalPages": len(self.pages), "history": history}
             return httpx.Response(200, json={"success": True, "payload": payload})
+        if path == "/api/mobile/history/pending/casa1":
+            if not self.holds:  # how BML says the list is empty
+                return httpx.Response(200, json={"success": False, "message": "No records found"})
+            return httpx.Response(200, json={"success": True, "payload": self.holds})
         return httpx.Response(404)
 
 
@@ -101,14 +107,29 @@ def fake_bml(monkeypatch) -> FakeBml:
     return fake
 
 
-async def connect(client, auth, token="good-1", expect=201) -> dict:
-    body = {"bank": "bml", "device_id": "dev-1", "refresh_token": token}
+READ_FROM = "2026-11-01"  # before every made-up row, whatever day the tests run
+
+
+async def connect(client, auth, token="good-1", expect=201, read_from=READ_FROM) -> dict:
+    body = {"bank": "bml", "device_id": "dev-1", "refresh_token": token, "read_from": read_from}
     resp = await client.post(URL, json=body, headers=auth)
     assert resp.status_code == expect, resp.text
     return resp.json()
 
 
-async def fetch(client, auth, connection, account, expect=200, **extra) -> dict:
+async def read_now(client, auth, connection, expect=202) -> dict:
+    """Read now: answered at once, the read runs after the response (and before the test's request
+    returns). Returns the connection as listed after the read."""
+    resp = await client.post(f"{URL}/{connection['id']}/read", headers=auth)
+    assert resp.status_code == expect, resp.text
+    return await listed(client, auth)
+
+
+async def listed(client, auth) -> dict:
+    return (await client.get(URL, headers=auth)).json()[0]
+
+
+async def review(client, auth, connection, account, expect=200, **extra) -> dict:
     resp = await client.post(
         f"{URL}/{connection['id']}/preview",
         json={"account_id": account["id"], **extra},
@@ -118,9 +139,20 @@ async def fetch(client, auth, connection, account, expect=200, **extra) -> dict:
     return resp.json()
 
 
+async def fetch(client, auth, connection, account, expect=200, **extra) -> dict:
+    """Read the bank into the ledger, then review what waits."""
+    await read_now(client, auth, connection)
+    return await review(client, auth, connection, account, expect, **extra)
+
+
 async def stored(client) -> BankConnection:
     async with client.session_factory() as db:
         return (await db.scalars(select(BankConnection))).one()
+
+
+async def entries(client) -> dict[str, BankEntry]:
+    async with client.session_factory() as db:
+        return {e.external_id: e for e in (await db.scalars(select(BankEntry))).all()}
 
 
 async def test_connecting_keeps_the_new_token_and_matches_accounts(
@@ -128,7 +160,7 @@ async def test_connecting_keeps_the_new_token_and_matches_accounts(
 ):
     account = await make_account(client, auth, account_number=NUMBER)
     made = await connect(client, auth)
-    assert made["status"] == "ok"
+    assert (made["status"], made["read_from"]) == ("ok", READ_FROM)
     main, card = made["accounts"]
     assert (main["account_id"], main["can_fetch"]) == (account["id"], True)
     assert (card["account_id"], card["can_fetch"]) == (None, False)
@@ -143,25 +175,148 @@ async def test_a_refused_token_saves_nothing(client: AsyncClient, auth, fake_bml
     assert (await client.get(URL, headers=auth)).json() == []
 
 
-async def test_fetch_previews_new_rows_and_stops_at_what_was_imported(
+async def test_reading_keeps_rows_in_the_ledger_and_the_review_shows_them(
     client: AsyncClient, auth, fake_bml
 ):
     account = await make_account(client, auth, account_number=NUMBER, opening_amount="0")
     connection = await connect(client, auth)
-    data = await fetch(client, auth, connection, account)
+    after = await read_now(client, auth, connection)
+    assert after["accounts"][0]["waiting"] == 4
+    assert after["last_fetched_at"] is not None
+    kept = await entries(client)
+    assert {
+        k: (e.kind, e.status, e.account_id is not None) for k, e in kept.items()
+    } == dict.fromkeys(("T1", "T2", "T3", "T4"), ("booked", "new", True))
+    data = await review(client, auth, connection, account)
     assert data["profile"] == "bml-live"
     assert [r["reference"] for r in data["rows"]] == ["T1", "T2", "T3", "T4"]  # oldest first
     purchase = data["rows"][-1]
     assert (purchase["time"], purchase["payment_method"]) == (None, "debit_card")
     assert Decimal(data["closing_balance"]) == Decimal("405")
     assert data["balance_matches"] is True  # 0 - 20 - 500 + 1000 - 75 is what BML holds
-    await commit(client, auth, account, rows_from(data), profile="bml-live")
-
     fake_bml.requests.clear()
-    again = await fetch(client, auth, connection, account)
-    assert again["rows"] == []
-    history = [p for p in fake_bml.requests if "/history/" in p]
-    assert history == ["/api/mobile/account/casa1/history/1"]  # stopped at the first known row
+    await review(client, auth, connection, account)
+    assert fake_bml.requests == []  # the review reads the ledger, not the bank
+
+
+async def test_importing_matches_rows_and_left_out_ones_are_ignored(
+    client: AsyncClient, auth, fake_bml
+):
+    account = await make_account(client, auth, account_number=NUMBER)
+    connection = await connect(client, auth)
+    data = await fetch(client, auth, connection, account)
+    rows = rows_from(data)
+    rows[0]["skip"] = True  # T1 left out
+    await commit(client, auth, account, rows, profile="bml-live")
+    kept = await entries(client)
+    assert kept["T1"].status == "ignored"
+    assert {kept[k].status for k in ("T2", "T3", "T4")} == {"matched"}
+    assert all(kept[k].transaction_id for k in ("T2", "T3", "T4"))
+    assert (await review(client, auth, connection, account))["rows"] == []
+    again = await read_now(client, auth, connection)
+    assert again["accounts"][0]["waiting"] == 0
+    assert len(await entries(client)) == 4  # read again, nothing added
+
+
+async def test_undoing_an_import_puts_its_rows_back_for_review(client: AsyncClient, auth, fake_bml):
+    account = await make_account(client, auth, account_number=NUMBER)
+    connection = await connect(client, auth)
+    data = await fetch(client, auth, connection, account)
+    made = await commit(client, auth, account, rows_from(data), profile="bml-live")
+    resp = await client.delete(f"/api/v1/imports/{made['batch']['id']}", headers=auth)
+    assert resp.status_code == 200, resp.text
+    assert len((await fetch(client, auth, connection, account))["rows"]) == 4
+
+
+async def test_moving_read_from_earlier_reads_back_to_it(client: AsyncClient, auth, fake_bml):
+    await make_account(client, auth, account_number=NUMBER)
+    connection = await connect(client, auth, read_from="2026-12-05")
+    await read_now(client, auth, connection)
+    assert set(await entries(client)) == {"T2", "T3", "T4"}  # T1 (1 Dec) is before
+    resp = await client.patch(
+        f"{URL}/{connection['id']}", json={"read_from": "2026-11-01"}, headers=auth
+    )
+    assert resp.json()["read_from"] == "2026-11-01"
+    await read_now(client, auth, connection)
+    assert set(await entries(client)) == {"T1", "T2", "T3", "T4"}
+
+
+async def test_a_new_connection_reads_everything_the_bank_keeps(
+    client: AsyncClient, auth, fake_bml
+):
+    await make_account(client, auth, account_number=NUMBER)
+    connection = await connect(client, auth, read_from=None)
+    assert connection["read_from"] is None
+    await read_now(client, auth, connection)
+    assert set(await entries(client)) == {"T1", "T2", "T3", "T4"}
+    snapshot = (await stored(client)).accounts[0]
+    assert snapshot["read_to_end"] is True  # read to BML's last page
+
+
+async def test_everything_can_be_chosen_as_the_start(client: AsyncClient, auth, fake_bml):
+    await make_account(client, auth, account_number=NUMBER)
+    connection = await connect(client, auth, read_from="2026-12-05")
+    await read_now(client, auth, connection)
+    resp = await client.patch(f"{URL}/{connection['id']}", json={"read_from": None}, headers=auth)
+    assert resp.json()["read_from"] is None
+    await read_now(client, auth, connection)
+    assert set(await entries(client)) == {"T1", "T2", "T3", "T4"}
+
+
+async def test_an_emptied_ledger_is_read_again_in_full(client: AsyncClient, auth, fake_bml):
+    await make_account(client, auth, account_number=NUMBER)
+    connection = await connect(client, auth, read_from=None)
+    await read_now(client, auth, connection)
+    async with client.session_factory() as db:  # as a reset would, keeping the connection
+        await db.execute(delete(BankEntry))
+        await db.commit()
+    await read_now(client, auth, connection)
+    assert len(await entries(client)) == 4
+
+
+async def test_rows_read_before_the_number_was_set_join_the_account_later(
+    client: AsyncClient, auth, fake_bml
+):
+    account = await make_account(client, auth)
+    connection = await connect(client, auth)
+    await read_now(client, auth, connection)
+    assert all(e.account_id is None for e in (await entries(client)).values())
+    resp = await client.patch(
+        f"/api/v1/accounts/{account['id']}", json={"account_number": NUMBER}, headers=auth
+    )
+    assert resp.status_code == 200, resp.text
+    assert len((await fetch(client, auth, connection, account))["rows"]) == 4
+
+
+async def test_holds_are_kept_beside_the_rows_and_released_when_gone(
+    client: AsyncClient, auth, fake_bml
+):
+    account = await make_account(client, auth, account_number=NUMBER)
+    connection = await connect(client, auth)
+    fake_bml.holds = [
+        {"LockedID": "L1", "FromDate": "2026-12-15", "LockedAmount": 50, "Description": "CAFE ONE"}
+    ]
+    after = await read_now(client, auth, connection)
+    assert Decimal(after["accounts"][0]["held"]) == Decimal("50")
+    assert len((await review(client, auth, connection, account))["rows"]) == 4  # holds wait apart
+    fake_bml.holds = []
+    after = await read_now(client, auth, connection)
+    assert Decimal(after["accounts"][0]["held"]) == 0
+    assert (await entries(client))["L1"].state == "released"
+
+
+async def test_new_rows_and_a_refused_sign_in_are_notified(client: AsyncClient, auth, fake_bml):
+    await make_account(client, auth, account_number=NUMBER, name="BML Current")
+    connection = await connect(client, auth)
+    await read_now(client, auth, connection)
+    notes = (await client.get("/api/v1/notifications", headers=auth)).json()
+    assert [(n["kind"], n["title"]) for n in notes if n["kind"].startswith("bank")] == [
+        ("bank_rows_waiting", "4 new rows from the bank for BML Current")
+    ]
+    await age_refresh(client, hours=0, refresh_token="revoked", expired=True)
+    await read_now(client, auth, connection)
+    notes = (await client.get("/api/v1/notifications", headers=auth)).json()
+    assert "bank_reconnect" in {n["kind"] for n in notes}
 
 
 def minute_passes(fake_bml, monkeypatch) -> list[float]:
@@ -204,15 +359,15 @@ async def test_a_500_with_calls_left_is_an_error_at_once(
     client: AsyncClient, auth, fake_bml, monkeypatch
 ):
     waits = minute_passes(fake_bml, monkeypatch)
-    account = await make_account(client, auth, account_number=NUMBER)
+    await make_account(client, auth, account_number=NUMBER)
     connection = await connect(client, auth)
     fake_bml.calls_left = 30
     original = fake_bml.api
     fake_bml.api = lambda path: (  # type: ignore[method-assign]
         httpx.Response(500, json={"success": False}) if "/history/" in path else original(path)
     )
-    resp = await fetch(client, auth, connection, account, expect=502)
-    assert "error (500)" in resp["detail"]
+    after = await read_now(client, auth, connection)
+    assert "error (500)" in after["last_error"]  # shown on the connection
     assert waits == []
 
 
@@ -229,23 +384,16 @@ async def test_an_account_the_sign_in_does_not_reach_is_refused(
     account = await make_account(client, auth, account_number="7730000000999")
     connection = await connect(client, auth)
     resp = await fetch(client, auth, connection, account, expect=422)
-    assert "account number BML shows" in resp["detail"]
+    assert "account number the bank shows" in resp["detail"]
 
 
 async def test_a_refused_refresh_asks_to_reconnect(client: AsyncClient, auth, fake_bml):
-    account = await make_account(client, auth, account_number=NUMBER)
+    await make_account(client, auth, account_number=NUMBER)
     connection = await connect(client, auth)
-    async with client.session_factory() as db:  # the access token ran out, and BML says no
-        row = (await db.scalars(select(BankConnection))).one()
-        creds = json.loads(decrypt_secret(row.credentials))
-        creds["expires_at"] = "2000-01-01T00:00:00+00:00"
-        creds["refresh_token"] = "revoked"
-        row.credentials = encrypt_secret(json.dumps(creds))
-        await db.commit()
-    await fetch(client, auth, connection, account, expect=422)
-    listed = (await client.get(URL, headers=auth)).json()[0]
-    assert listed["status"] == "reconnect"  # kept although the request failed
-    assert "refresh token" in listed["last_error"]
+    await age_refresh(client, hours=0, refresh_token="revoked", expired=True)
+    after = await read_now(client, auth, connection)
+    assert after["status"] == "reconnect"
+    assert "refresh token" in after["last_error"]
 
 
 async def test_connections_are_private_and_can_be_removed(
@@ -254,6 +402,7 @@ async def test_connections_are_private_and_can_be_removed(
     connection = await connect(client, auth)
     other = await signup("bob@example.com")
     assert (await client.delete(f"{URL}/{connection['id']}", headers=other)).status_code == 404
+    assert (await client.post(f"{URL}/{connection['id']}/read", headers=other)).status_code == 404
     assert (await client.delete(f"{URL}/{connection['id']}", headers=auth)).status_code == 204
     assert (await client.get(URL, headers=auth)).json() == []
 
@@ -312,14 +461,19 @@ def test_a_row_where_nothing_moved_is_skipped():
 # --- keeping the sign-in fresh, and the logs ---------------------------------------------------
 
 
-async def age_refresh(client, hours: int, refresh_token: str | None = None) -> None:
-    """Pretend the stored tokens were refreshed `hours` ago (and swap the refresh token)."""
+async def age_refresh(
+    client, hours: int, refresh_token: str | None = None, expired: bool = False
+) -> None:
+    """Pretend the stored tokens were refreshed `hours` ago (swap the refresh token, and let the
+    access token run out)."""
     async with client.session_factory() as db:
         row = (await db.scalars(select(BankConnection))).one()
         creds = json.loads(decrypt_secret(row.credentials))
         creds["refreshed_at"] = (datetime.now(UTC) - timedelta(hours=hours)).isoformat()
         if refresh_token:
             creds["refresh_token"] = refresh_token
+        if expired:
+            creds["expires_at"] = "2000-01-01T00:00:00+00:00"
         row.credentials = encrypt_secret(json.dumps(creds))
         await db.commit()
 
@@ -367,3 +521,28 @@ async def test_bank_calls_are_logged_without_tokens(client: AsyncClient, auth, f
     assert "invalid_grant" in text  # a failure shows what BML said
     for secret in ("good-1", "good-2", "acc-good-2", "wrong"):
         assert secret not in text
+
+
+async def test_the_ledger_is_in_backups_and_the_sign_in_is_not(
+    client: AsyncClient, auth, signup, fake_bml
+):
+    account = await make_account(client, auth, account_number=NUMBER)
+    connection = await connect(client, auth)
+    data = await fetch(client, auth, connection, account)
+    await commit(client, auth, account, rows_from(data), profile="bml-live")
+    backup = (await client.get("/api/v1/backup", headers=auth)).content
+    assert b"bank_entries" in backup
+    assert b"good-2" not in backup  # never a token
+    other = await signup("restore@example.com")
+    resp = await client.post("/api/v1/backup/restore", content=backup, headers=other)
+    assert resp.status_code == 200, resp.text
+    async with client.session_factory() as db:
+        by_user: dict = {}
+        for e in (await db.scalars(select(BankEntry))).all():
+            by_user.setdefault(e.user_id, []).append(e)
+    assert sorted(len(rows) for rows in by_user.values()) == [4, 4]  # restored into the new user
+    assert all(
+        e.status == "matched" and e.transaction_id for rows in by_user.values() for e in rows
+    )
+    # each user's rows point at that user's own transactions
+    assert len({e.transaction_id for rows in by_user.values() for e in rows}) == 8

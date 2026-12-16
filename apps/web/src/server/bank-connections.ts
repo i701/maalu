@@ -31,7 +31,28 @@ export const removeBankConnectionFn = createServerFn({ method: "POST" })
 		apiRequest<void>(`/bank-connections/${data.id}`, { method: "DELETE" }),
 	);
 
-/** An account's new rows from the bank, as an import preview (nothing is saved). */
+/** Read the bank into the ledger now (the worker does it every 3 hours). The API answers at once
+ * and reads after the response; the read has ended when the connection's `last_fetched_at` (or
+ * `last_error`, or `status`) changes. */
+export const readBankFn = createServerFn({ method: "POST" })
+	.validator(z.object({ id: z.uuid() }))
+	.handler(async ({ data }) =>
+		apiRequest<BankConnection>(`/bank-connections/${data.id}/read`, { method: "POST" }),
+	);
+
+/** How far back the ledger reads the bank (null: everything it keeps); an earlier day is read on
+ * the next read. */
+export const setReadFromFn = createServerFn({ method: "POST" })
+	.validator(z.object({ id: z.uuid(), read_from: z.iso.date().nullable() }))
+	.handler(async ({ data }) =>
+		apiRequest<BankConnection>(`/bank-connections/${data.id}`, {
+			method: "PATCH",
+			body: { read_from: data.read_from },
+		}),
+	);
+
+/** An account's rows read from the bank and waiting for review, as an import preview. Reads the
+ * ledger, not the bank (nothing is saved). */
 export const fetchBankRowsFn = createServerFn({ method: "POST" })
 	.validator(z.object({ id: z.uuid(), account_id: z.uuid(), since: z.iso.date().optional() }))
 	.handler(async ({ data }) =>

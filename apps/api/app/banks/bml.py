@@ -163,6 +163,8 @@ async def _get(http: httpx.AsyncClient, access_token: str, path: str) -> dict:
     if response.status_code >= 500:
         raise BankUnavailableError(f"BML answered with an error ({response.status_code})")
     body = _json(response)
+    if isinstance(body, dict) and body.get("message") == "No records found":
+        return {"success": True, "payload": []}  # how BML says a list is empty
     if not isinstance(body, dict) or not body.get("success"):
         message = body.get("message") if isinstance(body, dict) else None
         raise BankUnavailableError(f"BML said no: {message}" if message else "BML said no")
@@ -203,6 +205,42 @@ async def history_page(
     body = await _get(http, access_token, f"/api/mobile/account/{account_id}/history/{page}")
     payload = body.get("payload") or {}
     return list(payload.get("history") or []), int(payload.get("totalPages") or 0)
+
+
+@dataclass(frozen=True)
+class Hold:
+    """An amount BML is holding on an account (a card payment not yet booked)."""
+
+    id: str
+    day: date
+    amount: Decimal  # positive; always money going out
+    description: str
+
+
+async def holds(http: httpx.AsyncClient, access_token: str, account_id: str) -> list[Hold]:
+    """What BML is holding on a current or savings account. The fields are Thijooree's
+    (`LockedID`, `FromDate`, `LockedAmount`, `Description`); none has been seen on a real account
+    yet, so one that cannot be read is skipped rather than failing the read."""
+    body = await _get(http, access_token, f"/api/mobile/history/pending/{account_id}")
+    found = []
+    for item in body.get("payload") or []:
+        amount = _decimal(item.get("LockedAmount"))
+        try:
+            day = date.fromisoformat(str(item.get("FromDate") or "")[:10])
+        except ValueError:
+            day = None
+        if not amount or day is None or not item.get("LockedID"):
+            logger.warning("skipped a hold Maalu cannot read: %s", sorted(item))
+            continue
+        found.append(
+            Hold(
+                id=str(item["LockedID"]),
+                day=day,
+                amount=abs(amount),
+                description=_clean(str(item.get("Description") or "")),
+            )
+        )
+    return found
 
 
 def _when(narratives: list[str], booking: str) -> tuple[date, time | None]:

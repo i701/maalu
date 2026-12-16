@@ -5,10 +5,10 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app import api_scopes, rate_limit
-from app.database import get_db
+from app.database import get_db, get_session_factory
 from app.models import ApiKey, User, UserSession
 from app.services import (
     AccountService,
@@ -18,6 +18,7 @@ from app.services import (
     AvailableService,
     BackupService,
     BankConnectionService,
+    BankLedgerService,
     BudgetService,
     CardService,
     CategoryService,
@@ -50,6 +51,7 @@ from app.services.approval import DRY_RUN_HEADER
 # client that refetches the moment it hears back (the web app does, after every mutation) can read
 # the old data, and a failed commit would never reach the client at all.
 DbSession = Annotated[AsyncSession, Depends(get_db, scope="function")]
+SessionFactoryDep = Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)]
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
@@ -142,6 +144,10 @@ def get_bank_connection_service(db: DbSession) -> BankConnectionService:
     return BankConnectionService(db)
 
 
+def get_bank_ledger_service(db: DbSession) -> BankLedgerService:
+    return BankLedgerService(db)
+
+
 def get_notification_service(db: DbSession) -> NotificationService:
     return NotificationService(db)
 
@@ -185,6 +191,7 @@ AttachmentServiceDep = Annotated[AttachmentService, Depends(get_attachment_servi
 GroupServiceDep = Annotated[GroupService, Depends(get_group_service)]
 ImportServiceDep = Annotated[ImportService, Depends(get_import_service)]
 BankConnectionServiceDep = Annotated[BankConnectionService, Depends(get_bank_connection_service)]
+BankLedgerServiceDep = Annotated[BankLedgerService, Depends(get_bank_ledger_service)]
 NotificationServiceDep = Annotated[NotificationService, Depends(get_notification_service)]
 TransferLinkServiceDep = Annotated[TransferLinkService, Depends(get_transfer_link_service)]
 LinkServiceDep = Annotated[LinkService, Depends(get_link_service)]

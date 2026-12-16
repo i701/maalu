@@ -35,6 +35,7 @@ CHUNK = 1000
 # Tables with a `user_id` column: the user's own rows.
 OWNED = (
     "accounts",
+    "bank_entries",
     "budget_lines",
     "budget_moves",
     "budgets",

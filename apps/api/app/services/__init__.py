@@ -31,6 +31,7 @@ from app.services.bank_connection import (
     BankConnectionService,
     BankFetchError,
 )
+from app.services.bank_ledger import BankLedgerService
 from app.services.budget import (
     BudgetCategoryTakenError,
     BudgetLineNotFoundError,
@@ -129,6 +130,7 @@ __all__ = [
     "BankConnectionNotFoundError",
     "BankConnectionService",
     "BankFetchError",
+    "BankLedgerService",
     "BudgetCategoryTakenError",
     "BudgetLineNotFoundError",
     "BudgetLineRuleError",

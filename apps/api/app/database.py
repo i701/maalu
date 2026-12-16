@@ -18,3 +18,9 @@ async def get_db() -> AsyncIterator[AsyncSession]:
         except Exception:
             await session.rollback()
             raise
+
+
+def get_session_factory() -> async_sessionmaker[AsyncSession]:
+    """For work that runs after the response, when the request's session is closed (tests point
+    it at their own database)."""
+    return SessionLocal
