@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, Response, status
 
 from app.banks import BankAuthError, BankUnavailableError
 from app.dependencies import BankConnectionServiceDep, CurrentUserId
+from app.pagination import PageDep, set_total
 from app.schemas import BankConnectionCreate, BankConnectionResponse, BankFetch, ImportPreview
 from app.services import (
     AccountNotFoundError,
@@ -25,9 +26,14 @@ def _bank_error(exc: Exception) -> HTTPException:
 
 
 @router.get("", response_model=list[BankConnectionResponse])
-async def list_bank_connections(user_id: CurrentUserId, service: BankConnectionServiceDep):
-    """Your bank connections and the accounts each reaches, matched to your accounts by number."""
-    return await service.present(user_id, await service.list_for_user(user_id))
+async def list_bank_connections(
+    user_id: CurrentUserId, service: BankConnectionServiceDep, response: Response, page: PageDep
+):
+    """Your bank connections and the accounts each reaches, matched to your accounts by number.
+    All of them unless `limit` is given; the total is in `X-Total-Count`."""
+    found = await service.list_for_user(user_id, limit=page.limit, offset=page.offset)
+    set_total(response, await service.count_for_user(user_id))
+    return await service.present(user_id, found)
 
 
 @router.post("", response_model=BankConnectionResponse, status_code=status.HTTP_201_CREATED)

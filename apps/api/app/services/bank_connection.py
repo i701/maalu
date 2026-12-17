@@ -6,7 +6,7 @@ from collections.abc import Awaitable
 from datetime import UTC, datetime, timedelta
 
 import httpx
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.banks import BankAuthError, BankUnavailableError, bml
@@ -65,13 +65,22 @@ class BankConnectionService:
         self.db = db
         self.imports = ImportService(db)
 
-    async def list_for_user(self, user_id: uuid.UUID) -> list[BankConnection]:
+    async def list_for_user(
+        self, user_id: uuid.UUID, *, limit: int | None = None, offset: int = 0
+    ) -> list[BankConnection]:
         stmt = (
             select(BankConnection)
             .where(BankConnection.user_id == user_id)
-            .order_by(BankConnection.created_at)
+            .order_by(BankConnection.created_at, BankConnection.id)
+            .offset(offset)
         )
+        if limit is not None:
+            stmt = stmt.limit(limit)
         return list((await self.db.scalars(stmt)).all())
+
+    async def count_for_user(self, user_id: uuid.UUID) -> int:
+        stmt = select(func.count(BankConnection.id)).where(BankConnection.user_id == user_id)
+        return (await self.db.scalar(stmt)) or 0
 
     async def get(self, user_id: uuid.UUID, connection_id: uuid.UUID, *, lock: bool = False):
         stmt = select(BankConnection).where(

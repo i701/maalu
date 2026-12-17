@@ -815,6 +815,7 @@ export interface paths {
         /**
          * List Bank Connections
          * @description Your bank connections and the accounts each reaches, matched to your accounts by number.
+         *     All of them unless `limit` is given; the total is in `X-Total-Count`.
          */
         get: operations["list_bank_connections_api_v1_bank_connections_get"];
         put?: never;
@@ -8521,7 +8522,11 @@ export interface operations {
     };
     list_bank_connections_api_v1_bank_connections_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Omit for all rows */
+                limit?: number | null;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -8535,6 +8540,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BankConnectionResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

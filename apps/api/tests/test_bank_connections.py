@@ -9,7 +9,7 @@ from decimal import Decimal
 import httpx
 import pytest
 from app import jobs
-from app.banks import bml
+from app.banks import bml, log_calls
 from app.enums import TransactionType
 from app.models import BankConnection
 from app.two_factor import decrypt_secret, encrypt_secret
@@ -248,6 +248,16 @@ async def test_a_refused_refresh_asks_to_reconnect(client: AsyncClient, auth, fa
     assert "refresh token" in listed["last_error"]
 
 
+async def test_the_connections_list_pages_like_the_others(client: AsyncClient, auth, fake_bml):
+    first = await connect(client, auth)
+    second = await connect(client, auth, token="good-2")  # the first one's token, replaced since
+    resp = await client.get(URL, params={"limit": 1, "offset": 1}, headers=auth)
+    assert [c["id"] for c in resp.json()] == [second["id"]]
+    assert resp.headers["x-total-count"] == "2"
+    every = await client.get(URL, headers=auth)  # no limit: all of them
+    assert [c["id"] for c in every.json()] == [first["id"], second["id"]]
+
+
 async def test_connections_are_private_and_can_be_removed(
     client: AsyncClient, auth, signup, fake_bml
 ):
@@ -347,6 +357,45 @@ def test_the_keep_fresh_job_is_scheduled():
         p.task.name == "keep_bank_connections_fresh"
         for p in jobs.app.periodic_registry.periodic_tasks.values()
     )
+
+
+async def test_a_429_with_a_count_is_waited_out_and_tried_again(monkeypatch):
+    # a 429 that says how many calls are left (0) used to end the call at once, while one
+    # without the count was waited out and tried again
+    answers = [
+        httpx.Response(429, headers={"x-ratelimit-remaining": "0"}, json={"success": False}),
+        httpx.Response(200, headers={"x-ratelimit-remaining": "59"}, json={"success": True}),
+    ]
+    waits: list[float] = []
+
+    async def wait(seconds: float) -> None:
+        waits.append(seconds)
+
+    monkeypatch.setattr(bml, "_sleep", wait)
+    monkeypatch.setattr(bml, "_transport", httpx.MockTransport(lambda request: answers.pop(0)))
+    async with bml.client() as http:
+        assert await bml._get(http, "token", "/api/mobile/dashboard") == {"success": True}
+    assert waits == [bml.LIMIT_WAIT_SECONDS]
+
+
+async def test_a_long_token_in_a_logged_answer_is_blanked_whole():
+    # the answer is cut to 600 characters for the log; cut before blanking, a 700-character token
+    # lost its closing quote and most of it reached the log
+    lines: list[str] = []
+    handler = logging.Handler()
+    handler.emit = lambda record: lines.append(record.getMessage())  # type: ignore[method-assign]
+    logging.getLogger("maalu.banks").addHandler(handler)
+    hooks = log_calls("bml")
+    request = httpx.Request("POST", "https://bml.invalid/internetbanking/oauth/token")
+    body = {"error": "invalid_request", "refresh_token": "t" * 700}
+    try:
+        await hooks["request"][0](request)
+        await hooks["response"][0](httpx.Response(400, json=body, request=request))
+    finally:
+        logging.getLogger("maalu.banks").removeHandler(handler)
+    text = "\n".join(lines)
+    assert "invalid_request" in text
+    assert "t" * 20 not in text
 
 
 async def test_bank_calls_are_logged_without_tokens(client: AsyncClient, auth, fake_bml):

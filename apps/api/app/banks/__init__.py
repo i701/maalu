@@ -59,7 +59,9 @@ def log_calls(bank: str) -> dict:
         )
         kind = response.headers.get("content-type", "")
         if response.status_code >= 400 or "json" not in kind:
-            text = _TOKEN.sub(r'\1"…"', " ".join(response.text[:600].split()))
+            # blanked before it is cut: cut first, a long token could lose its closing quote and
+            # slip past the pattern, most of it in the log
+            text = _TOKEN.sub(r'\1"…"', " ".join(response.text.split()))[:600]
             retry = response.headers.get("retry-after")
             log.warning(
                 "%s %s answered %s (%s%s): %s",
