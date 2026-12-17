@@ -17,6 +17,7 @@ from sqlalchemy import (
     Uuid,
     and_,
     case,
+    exists,
     false,
     func,
     or_,
@@ -27,6 +28,7 @@ from sqlalchemy.orm import Mapped, aliased, column_property, mapped_column, rela
 from app.enums import ADJUSTMENT_LABEL, PaymentMethod, TransactionType
 from app.models.account import Account
 from app.models.attachment import TransactionAttachment
+from app.models.bank_entry import BankEntry
 from app.models.base import Base
 from app.models.card import Card
 from app.models.category import Category
@@ -341,4 +343,13 @@ Transaction.link_count = column_property(  # type: ignore[attr-defined]
     .where(TransactionLink.transaction_id == Transaction.id)
     .correlate_except(TransactionLink)
     .scalar_subquery()
+)
+
+# Whether the bank gave its time: a row of the bank ledger behind it has one (a transfer's does; a
+# purchase's has none). That time is the bank's; one added to a row without it is the user's, to
+# change or clear. Loaded with every transaction like `attachment_count`, for the form's lock.
+Transaction.bank_time = column_property(  # type: ignore[attr-defined]
+    exists()
+    .where(BankEntry.transaction_id == Transaction.id, BankEntry.happened_at.is_not(None))
+    .correlate_except(BankEntry)
 )

@@ -4,7 +4,7 @@ from collections import Counter
 from datetime import UTC, date, datetime
 from decimal import ROUND_HALF_EVEN, Decimal
 
-from sqlalchemy import case, func, literal, or_, select
+from sqlalchemy import case, exists, func, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.allocation import allocate_base
@@ -18,6 +18,7 @@ from app.enums import ADJUSTMENT_LABEL, CardKind, CategoryKind, PaymentMethod, T
 from app.export import EXPORT_LIMIT, build_workbook
 from app.models import (
     Account,
+    BankEntry,
     Card,
     Category,
     Subscription,
@@ -1524,7 +1525,14 @@ class TransactionService:
             raise TransactionRuleError(
                 "A balance adjustment can't be edited. Delete it and make a new one"
             )
-        facts_before, time_before = transaction.bank_facts(), transaction.transaction_time
+        facts_before = transaction.bank_facts()
+        # the time is locked only when the bank gave it: one added by hand to a row the bank gave
+        # none (a purchase) is the user's to change or clear
+        time_before = (
+            transaction.transaction_time
+            if facts_before and await self._bank_gave_time(transaction.id)
+            else None
+        )
         changes = data.model_dump(exclude_unset=True)
         sent_time = changes.get("transaction_time")
         if (  # a form shows minutes: the bank's seconds stay
@@ -1696,10 +1704,25 @@ class TransactionService:
         await self.db.refresh(transaction)
         return transaction
 
+    async def _bank_gave_time(self, transaction_id: uuid.UUID) -> bool:
+        """Whether a bank ledger row behind the transaction has a time (`Transaction.bank_time`,
+        asked here rather than read, as the transaction may not have it loaded)."""
+        return bool(
+            await self.db.scalar(
+                select(
+                    exists().where(
+                        BankEntry.transaction_id == transaction_id,
+                        BankEntry.happened_at.is_not(None),
+                    )
+                )
+            )
+        )
+
     @staticmethod
     def _check_bank_facts(t: Transaction, before: frozenset[tuple], time_before) -> None:
         """Refuse a change by hand to what a linked account's bank says: the amount, day, account
-        or direction there, or a time the bank gave (a purchase has none: yours to add)."""
+        or direction there, or a time the bank gave (`time_before`, None when it gave none: a
+        purchase's, yours to add, change or clear)."""
         after = t.bank_facts()
         if after != before:
             changed = before or after

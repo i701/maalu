@@ -9190,6 +9190,12 @@
             "title": "Bank Held",
             "type": "boolean"
           },
+          "bank_time": {
+            "default": false,
+            "description": "The bank gave its time, so with `bank_held` that is the bank's too; false when the bank gave none (a card purchase): a time added to it is yours to change or clear",
+            "title": "Bank Time",
+            "type": "boolean"
+          },
           "base_amount": {
             "title": "Base Amount",
             "type": "string"

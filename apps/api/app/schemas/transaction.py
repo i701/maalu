@@ -286,6 +286,11 @@ class TransactionResponse(BaseModel):
         "bank's and can't be changed by hand, nor can it be deleted (leave it out instead); the "
         "category, vendor, tags, notes and splits are yours"
     )
+    bank_time: bool = Field(
+        default=False,
+        description="The bank gave its time, so with `bank_held` that is the bank's too; false "
+        "when the bank gave none (a card purchase): a time added to it is yours to change or clear",
+    )
     adjustment: bool = Field(
         default=False,
         description="A balance adjustment: it moves the account's balance but is not income or "

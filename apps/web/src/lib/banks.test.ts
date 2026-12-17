@@ -129,15 +129,13 @@ describe("bankGapText", () => {
 
 describe("bankLock and usableDefault", () => {
 	it("locks a bank row's fields, and its time only when the bank gave one", () => {
-		expect(bankLock({ bank_held: true, transaction_time: "11:21:13" })).toEqual({
-			fields: true,
-			time: true,
-		});
-		expect(bankLock({ bank_held: true, transaction_time: null })).toEqual({
+		expect(bankLock({ bank_held: true, bank_time: true })).toEqual({ fields: true, time: true });
+		// a purchase: no time from the bank, so one added to it stays open
+		expect(bankLock({ bank_held: true, bank_time: false })).toEqual({
 			fields: true,
 			time: false,
 		});
-		expect(bankLock({ bank_held: false, transaction_time: "09:00:00" })).toEqual({
+		expect(bankLock({ bank_held: false, bank_time: true })).toEqual({
 			fields: false,
 			time: false,
 		});

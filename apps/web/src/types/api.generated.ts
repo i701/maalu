@@ -7156,6 +7156,12 @@ export interface components {
              * @description It comes from a linked account's bank: its amount, day and account are the bank's and can't be changed by hand, nor can it be deleted (leave it out instead); the category, vendor, tags, notes and splits are yours
              */
             bank_held: boolean;
+            /**
+             * Bank Time
+             * @description The bank gave its time, so with `bank_held` that is the bank's too; false when the bank gave none (a card purchase): a time added to it is yours to change or clear
+             * @default false
+             */
+            bank_time: boolean;
             /** Base Amount */
             base_amount: string;
             card: components["schemas"]["CardRef"] | null;

@@ -680,6 +680,25 @@ async def test_saving_a_bank_rows_time_to_the_minute_keeps_the_banks_seconds(
     ).status_code == 422
 
 
+async def test_a_time_added_to_a_bank_row_without_one_stays_yours(
+    client: AsyncClient, auth, fake_bml
+):
+    _, _, made = await linked_with_rows(client, auth, since="2026-12-01")
+    cafe = made["CAFE ONE"]  # a purchase: the bank gave its day but no time
+    assert (cafe["bank_held"], cafe["bank_time"]) == (True, False)
+    url = f"{TX}/{cafe['id']}"
+    for when in ("08:30", "08:31", None):  # added, changed, cleared
+        resp = await client.patch(url, json={"transaction_time": when}, headers=auth)
+        assert resp.status_code == 200, (when, resp.text)
+        assert resp.json()["transaction_time"] == (f"{when}:00" if when else None)
+    sent = made["ALI AHMED"]  # a transfer: 15:10:25 is the bank's
+    assert sent["bank_time"] is True
+    cleared = await client.patch(
+        f"{TX}/{sent['id']}", json={"transaction_time": None}, headers=auth
+    )
+    assert cleared.status_code == 422
+
+
 async def test_a_linked_accounts_starting_balance_and_number_are_the_banks(
     client: AsyncClient, auth, fake_bml
 ):

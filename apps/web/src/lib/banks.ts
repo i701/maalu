@@ -1,6 +1,6 @@
 import bmlLogo from "#/assets/banks/bml.svg";
 import mibLogo from "#/assets/banks/mib.svg";
-import type { BankAccountLink, BankLedgerSummary } from "#/types/api";
+import type { BankAccountLink, BankLedgerSummary, Transaction } from "#/types/api";
 import { formatMoney } from "./format";
 
 /** A bank the app knows the look of: its logo and its colour (the chip's tint). */
@@ -102,11 +102,11 @@ export function bankGapText(summary: BankLedgerSummary, currency: string): strin
 
 /** What the transaction form locks on a transaction from a linked account's bank (the API
  * refuses changing them): the amount, account, day and Planned (`fields`), and the time when the
- * bank gave one (`time`; a purchase has none, so it is yours to add). A transfer's two accounts
- * stay open, as one side may be yours. */
-export function bankLock(transaction?: { bank_held: boolean; transaction_time: string | null }) {
+ * bank gave it (`time`, from `bank_time`: a purchase has none, so a time added to it stays yours
+ * to change or clear). A transfer's two accounts stay open, as one side may be yours. */
+export function bankLock(transaction?: Pick<Transaction, "bank_held" | "bank_time">) {
 	const fields = transaction?.bank_held === true;
-	return { fields, time: fields && Boolean(transaction?.transaction_time) };
+	return { fields, time: fields && transaction.bank_time };
 }
 
 /** The account a new transaction starts in: the default one, unless a linked account's bank holds
