@@ -26,8 +26,9 @@ export default function ConfirmDelete({
 	onClose: () => void;
 	/** The red button, for example "Move to trash". */
 	confirmLabel?: string;
-	/** What the confirmation toast says. */
-	doneMessage?: string;
+	/** What the confirmation toast says; a function when it depends on the answer (asked after
+	 * `onConfirm` succeeded): how many of a selection went, and why the rest did not. */
+	doneMessage?: string | (() => { text: string; severity: "success" | "warning" });
 }) {
 	const { run, pending, error } = useAction();
 	const notify = useNotify();
@@ -61,7 +62,11 @@ export default function ConfirmDelete({
 					loading={pending}
 					onClick={async () => {
 						if (await run(onConfirm)) {
-							notify(doneMessage);
+							const done =
+								typeof doneMessage === "function"
+									? doneMessage()
+									: { text: doneMessage, severity: "success" as const };
+							notify(done.text, done.severity);
 							sheet.close();
 						}
 					}}

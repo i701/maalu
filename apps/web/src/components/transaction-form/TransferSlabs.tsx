@@ -17,6 +17,9 @@ import type { TransferSide } from "#/lib/transfer";
 import type { AccountChoice } from "./AccountPicker";
 import type { TxValues } from "./schema";
 
+/** The options the keyboard moves between: not one that is disabled. */
+const ENABLED_OPTION = '[role="option"]:not([disabled])';
+
 const SLAB = 124;
 const GAP = 3;
 const BLOCK = SLAB * 2 + GAP;
@@ -382,12 +385,13 @@ function AccountList({
 	blocked?: (a: AccountChoice) => string | null;
 }) {
 	const list = useRef<HTMLDivElement | null>(null);
-	const options = () => [...(list.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])];
+	// an account the bank holds is shown but can't be picked: the arrows go past it
+	const options = () => [...(list.current?.querySelectorAll<HTMLElement>(ENABLED_OPTION) ?? [])];
 
 	// the account already picked (else the first) takes the keyboard when the list opens
 	useEffect(() => {
 		const frame = requestAnimationFrame(() => {
-			const all = [...(list.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])];
+			const all = [...(list.current?.querySelectorAll<HTMLElement>(ENABLED_OPTION) ?? [])];
 			(all.find((o) => o.getAttribute("aria-selected") === "true") ?? all[0])?.focus();
 		});
 		return () => cancelAnimationFrame(frame);

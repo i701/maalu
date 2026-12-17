@@ -2,6 +2,7 @@ import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Collapse from "@mui/material/Collapse";
+import Typography from "@mui/material/Typography";
 import { useEffect, useId, useState } from "react";
 import FieldTable from "#/components/FieldTable";
 import { bankRowFn } from "#/server/bank-connections";
@@ -13,20 +14,30 @@ import { bankRowFn } from "#/server/bank-connections";
  */
 export default function BankRowFacts({ transactionId }: { transactionId: string }) {
 	const id = useId();
-	const [row, setRow] = useState<Awaited<ReturnType<typeof bankRowFn>>>(null);
+	// null while it is asked for
+	const [found, setFound] = useState<Awaited<ReturnType<typeof bankRowFn>> | null>(null);
 	const [open, setOpen] = useState(false);
 
 	useEffect(() => {
 		let current = true;
-		void bankRowFn({ data: { transaction_id: transactionId } }).then((res) => {
-			if (current) setRow(res);
-		});
+		bankRowFn({ data: { transaction_id: transactionId } }).then(
+			(res) => current && setFound(res),
+			() => current && setFound({ ok: false, status: 0, error: "Could not reach Maalu" }),
+		);
 		return () => {
 			current = false;
 		};
 	}, [transactionId]);
 
-	if (!row) return null;
+	if (!found) return null; // still asking
+	if (!found.ok)
+		return (
+			<Typography variant="caption" sx={{ display: "block", pt: 1, color: "text.secondary" }}>
+				What the bank sent could not be loaded: {found.error}
+			</Typography>
+		);
+	const row = found.data;
+	if (!row) return null; // no bank row backs it
 	return (
 		<Box sx={{ pt: 1 }}>
 			<Button

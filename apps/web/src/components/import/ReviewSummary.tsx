@@ -18,6 +18,7 @@ export default function ReviewSummary({
 	error,
 	startAtOpening,
 	onStartAtOpening,
+	changed,
 }: {
 	preview: ImportPreview;
 	filename: string;
@@ -25,8 +26,10 @@ export default function ReviewSummary({
 	error: string | null;
 	startAtOpening: boolean;
 	onStartAtOpening: (on: boolean) => void;
+	/** Rows left out or brought in since the review opened (`decisionsChanged`). */
+	changed: boolean;
 }) {
-	const note = balanceNote(preview, startAtOpening);
+	const note = balanceNote(preview, startAtOpening, changed);
 	const opening = preview.opening_suggestion;
 	return (
 		<Stack sx={{ gap: 2, mb: 2 }}>

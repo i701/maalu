@@ -47,15 +47,18 @@ export function bankBlocks(account: BankLink, day: string, planned: boolean): st
 const rowCount = (n: number) => `${n} ${n === 1 ? "row" : "rows"}`;
 
 /** What a read of a bank left, in a sentence or three: linked accounts are up to date (their rows
- * came in by themselves), rows of accounts in Maalu wait for review on the Import page, and rows
- * of bank accounts not in Maalu yet wait until they are linked. */
+ * came in by themselves), rows of accounts in Maalu wait for review on the Import page (a linked
+ * account's too: from before its link day, or perhaps entered by hand already), and rows of bank
+ * accounts not in Maalu yet wait until they are linked. */
 export function readSummary(
 	bank: string,
 	accounts: Pick<BankAccountLink, "account_name" | "linked" | "waiting" | "can_fetch">[],
 ): string {
 	const read = accounts.filter((a) => a.can_fetch);
-	const linked = read.filter((a) => a.linked).map((a) => a.account_name ?? "an account");
-	const review = read.filter((a) => !a.linked && a.account_name);
+	const linked = read
+		.filter((a) => a.linked && a.waiting === 0)
+		.map((a) => a.account_name ?? "an account");
+	const review = read.filter((a) => a.account_name && (!a.linked || a.waiting > 0));
 	const unknown = read.filter((a) => !a.account_name && a.waiting > 0);
 	const parts: string[] = [];
 	if (linked.length)

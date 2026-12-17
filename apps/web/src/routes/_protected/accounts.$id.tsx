@@ -1,5 +1,5 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { z } from "zod";
 import AccountActions from "#/components/account/AccountActions";
 import AccountBankLedger from "#/components/account/AccountBankLedger";
@@ -158,6 +158,21 @@ export const Route = createFileRoute("/_protected/accounts/$id")({
 				params: { id: params.id },
 				search: { ...deps, page: last },
 			});
+		// the same for From BML: its last waiting row on its last page was left out, say
+		const lastBank = bankRows.ok
+			? lastPageIfOutOfRange({
+					page: deps.bankPage ?? 1,
+					pageSize: deps.bankPageSize ?? BANK_PAGE_SIZE,
+					total: bankRows.total ?? 0,
+					itemCount: bankRows.data.length,
+				})
+			: null;
+		if (lastBank)
+			throw redirect({
+				to: "/accounts/$id",
+				params: { id: params.id },
+				search: { ...deps, bankPage: lastBank },
+			});
 		return {
 			account: unwrap(account),
 			...rows,
@@ -222,16 +237,25 @@ function accountStats(account: Account, bank: BankConnection | null) {
 	return stats;
 }
 
-/** A row of From BML opened: its transaction, fetched for the list's edit form. */
+/** A row of From BML opened: its transaction, fetched for the list's edit form. Only the last
+ * row clicked opens: an earlier click answered later must not swap the form's transaction under
+ * the values it was filled with. */
 function useOpenTransaction() {
 	const [opened, setOpened] = useState<Transaction | null>(null);
+	const latest = useRef(0);
 	const notify = useNotify();
 	async function open(id: string) {
+		const asked = ++latest.current;
 		const res = await getTransactionFn({ data: { id } });
+		if (asked !== latest.current) return; // another row was clicked since, or the form closed
 		if (res.ok) setOpened(res.data);
 		else notify(res.error);
 	}
-	return { opened, open: (id: string) => void open(id), close: () => setOpened(null) };
+	function close() {
+		latest.current += 1;
+		setOpened(null);
+	}
+	return { opened, open: (id: string) => void open(id), close };
 }
 
 /** From BML, with its filter and page kept in the URL; nothing when no bank reaches the account. */

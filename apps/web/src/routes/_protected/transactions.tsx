@@ -12,7 +12,15 @@ import TableCell from "@mui/material/TableCell";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
-import { memo, startTransition, useCallback, useMemo, useOptimistic, useState } from "react";
+import {
+	memo,
+	startTransition,
+	useCallback,
+	useMemo,
+	useOptimistic,
+	useRef,
+	useState,
+} from "react";
 import { z } from "zod";
 import ActiveFilters from "#/components/ActiveFilters";
 import BudgetAlert from "#/components/BudgetAlert";
@@ -49,7 +57,7 @@ import TransactionDrawer from "#/components/transactions/TransactionDrawer";
 import { TxAmount } from "#/components/transactions/TxParts";
 import UpcomingCard from "#/components/UpcomingCard";
 import { excludedNote } from "#/lib/accounts";
-import { transactionCount } from "#/lib/bulk-message";
+import { bulkMessage, transactionCount } from "#/lib/bulk-message";
 import { CardMorph } from "#/lib/card-morph";
 import { cardFilterLabel } from "#/lib/cards";
 import { formatMoney, formatWhen } from "#/lib/format";
@@ -488,6 +496,8 @@ function TransactionList({
 	// The ids the open dialog is about, fixed when it opened (the selection resets once rows move).
 	const [editing, setEditing] = useState<string[] | null>(null);
 	const [deleting, setDeleting] = useState<string[] | null>(null);
+	// what the trash took of the selection: a linked account's bank rows stay, and say why
+	const trashed = useRef<ReturnType<typeof bulkMessage> | null>(null);
 	const [grouping, setGrouping] = useState<string[] | null>(null);
 	// two selected transactions that are the two sides of one transfer can be made one
 	const pair = useMemo(
@@ -609,10 +619,19 @@ function TransactionList({
 					title="Move to trash"
 					message={`Move ${transactionCount(deleting.length)} to the trash? They stop counting toward your totals, and you can restore them from the Trash page.`}
 					confirmLabel="Move to trash"
-					doneMessage={`Moved ${transactionCount(deleting.length)} to the trash`}
+					doneMessage={() =>
+						trashed.current ?? {
+							text: `Moved ${transactionCount(deleting.length)} to the trash`,
+							severity: "success",
+						}
+					}
 					onConfirm={async () => {
 						const res = await bulkTrashFn({ data: { ids: deleting } });
 						if (!res.ok) return res;
+						trashed.current = bulkMessage(
+							(n) => `Moved ${transactionCount(n)} to the trash`,
+							res.data,
+						);
 						selection.clear();
 						return { ok: true as const, data: undefined };
 					}}

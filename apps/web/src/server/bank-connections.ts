@@ -92,16 +92,18 @@ export const fetchBankRowsFn = createServerFn({ method: "POST" })
 		}),
 	);
 
-/** What the bank sent for a transaction imported from it, as name and text in the bank's order.
- * Null when no bank row backs it, or when it can't be read: the drawer then leaves it out. */
+/** What the bank sent for a transaction imported from it, as name and text in the bank's order:
+ * null data when no bank row backs it (the drawer leaves it out), a failed result when it could
+ * not be asked (the drawer says so, rather than look as if there were none). */
 export const bankRowFn = createServerFn({ method: "GET" })
 	.validator(z.object({ transaction_id: z.uuid() }))
 	.handler(async ({ data }) => {
 		const res = await apiRequest<BankRow | null>(
 			`/bank-connections/transactions/${data.transaction_id}`,
 		);
-		if (!res.ok || !res.data) return null;
-		return { bank: res.data.bank, fields: bankRowFields(res.data.raw) };
+		if (!res.ok) return res;
+		const row = res.data && { bank: res.data.bank, fields: bankRowFields(res.data.raw) };
+		return { ok: true as const, data: row };
 	});
 
 /** Link a bank account to a Maalu account (null: the one with its number, or a new one made from
@@ -131,6 +133,14 @@ export const unlinkBankAccountFn = createServerFn({ method: "POST" })
 			method: "POST",
 			body: { number: data.number },
 		}),
+	);
+
+/** End an account's link from the account itself, with or without a connection that reaches its
+ * bank account (one removed, or a backup restored without its sign-ins). */
+export const unlinkAccountFn = createServerFn({ method: "POST" })
+	.validator(z.object({ account_id: z.uuid() }))
+	.handler(async ({ data }) =>
+		apiRequest<void>(`/bank-connections/accounts/${data.account_id}/unlink`, { method: "POST" }),
 	);
 
 /** Leave out a transaction that came from the bank (a linked account's can't be deleted): it goes

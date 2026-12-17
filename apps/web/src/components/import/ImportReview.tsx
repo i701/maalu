@@ -2,7 +2,7 @@ import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { useMemo, useState } from "react";
-import { commitRows, offersOpening, plural } from "#/lib/imports";
+import { commitRows, decisionsChanged, offersOpening, plural } from "#/lib/imports";
 import { useAction } from "#/lib/use-action";
 import { importRowsFn } from "#/server/imports";
 import type { Account, Category, ImportPreview, ImportResult, Vendor } from "#/types/api";
@@ -75,6 +75,7 @@ export default function ImportReview({
 				error={error}
 				startAtOpening={startAtOpening}
 				onStartAtOpening={setStartAtOpening}
+				changed={decisionsChanged(review.rows)}
 			/>
 
 			<TableCard>

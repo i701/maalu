@@ -4,6 +4,7 @@ import Link from "@mui/material/Link";
 import TableCell from "@mui/material/TableCell";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
+import { useRouter } from "@tanstack/react-router";
 import { memo } from "react";
 import { bankGapText } from "#/lib/banks";
 import { formatAgo, formatDate, formatMoney, formatTime } from "#/lib/format";
@@ -37,27 +38,40 @@ function RowChips({ row, bank }: { row: BankLedgerRow; bank: string }) {
 	);
 }
 
-/** Leave a waiting row out, or bring back one left out; nothing for one in Maalu. */
+/** Leave a waiting row out, or bring back one left out; nothing for one in Maalu. A refusal shows
+ * under the button, and the rows are read again (another tab may have changed this one). */
 function RowAction({ row }: { row: BankLedgerRow }) {
-	const { run, pending } = useAction();
+	const { run, pending, error } = useAction();
+	const router = useRouter();
 	if (row.status === "matched") return null;
 	const waiting = row.status === "new";
+
+	async function act() {
+		const done = await run(() =>
+			waiting
+				? leaveOutEntryFn({ data: { id: row.id } })
+				: bringBackEntryFn({ data: { id: row.id } }),
+		);
+		if (!done) await router.invalidate();
+	}
+
 	return (
-		<Button
-			size="small"
-			color="inherit"
-			loading={pending}
-			onClick={() =>
-				void run(() =>
-					waiting
-						? leaveOutEntryFn({ data: { id: row.id } })
-						: bringBackEntryFn({ data: { id: row.id } }),
-				)
-			}
-			sx={{ color: "text.secondary", whiteSpace: "nowrap" }}
-		>
-			{waiting ? "Leave out" : "Bring back"}
-		</Button>
+		<Box>
+			<Button
+				size="small"
+				color="inherit"
+				loading={pending}
+				onClick={() => void act()}
+				sx={{ color: "text.secondary", whiteSpace: "nowrap" }}
+			>
+				{waiting ? "Leave out" : "Bring back"}
+			</Button>
+			{error && (
+				<Typography variant="caption" sx={{ display: "block", color: "error.main" }}>
+					{error}
+				</Typography>
+			)}
+		</Box>
 	);
 }
 

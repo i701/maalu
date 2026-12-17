@@ -213,6 +213,8 @@ function TransactionDialogs({
 		<>
 			{(adding || editing) && (
 				<TransactionForm
+					// a fresh form for each transaction: its values are filled once, on mounting
+					key={editing?.id ?? "new"}
 					transaction={editing ?? undefined}
 					seed={editing ? undefined : seed}
 					defaultAccountId={account.id}

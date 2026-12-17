@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 import { useSheet } from "#/lib/sheet";
@@ -18,9 +18,13 @@ import type { BmlSignInStart } from "#/types/api";
 import FormDialog from "../FormDialog";
 import FormTextField from "../FormTextField";
 
-/** Start a BML sign-in on the server: its link and sealed note, or why it could not start. */
+/** Start a BML sign-in on the server: its link and sealed note, or why it could not start (Maalu
+ * not reached included). */
 function beginSignIn(done: (started: BmlSignInStart | null, error: string | null) => void) {
-	void startBmlSignInFn().then((res) => done(res.ok ? res.data : null, res.ok ? null : res.error));
+	startBmlSignInFn().then(
+		(res) => done(res.ok ? res.data : null, res.ok ? null : res.error),
+		() => done(null, "Could not reach Maalu to start the sign-in. Try Start again"),
+	);
 }
 
 /**
@@ -36,6 +40,9 @@ export default function ConnectBmlDialog({ onClose }: { onClose: () => void }) {
 	// the sign-in started for this dialog: BML's link, and the sealed note finishing it needs
 	const [started, setStarted] = useState<BmlSignInStart | null>(null);
 	const [startError, setStartError] = useState<string | null>(null);
+	// the newest sign-in started: an older one answering late must not replace it, or Connect
+	// would send BML's address with the other sign-in's note
+	const attempt = useRef(0);
 	const signIn = useForm({
 		resolver: zodResolver(bmlSignInSchema),
 		defaultValues: { address: "" },
@@ -45,17 +52,31 @@ export default function ConnectBmlDialog({ onClose }: { onClose: () => void }) {
 		defaultValues: { device_id: "", refresh_token: "" },
 	});
 
+	/** The answer for sign-in number `mine`, kept only while it is the newest one. */
+	const answer = (mine: number) => (begun: BmlSignInStart | null, failed: string | null) => {
+		if (mine !== attempt.current) return;
+		setStarted(begun);
+		setStartError(failed);
+	};
+
 	useEffect(() => {
-		let current = true;
+		const mine = ++attempt.current;
 		beginSignIn((begun, failed) => {
-			if (!current) return;
+			if (mine !== attempt.current) return;
 			setStarted(begun);
 			setStartError(failed);
 		});
 		return () => {
-			current = false;
+			attempt.current += 1; // closed: whatever answers now is nobody's
 		};
 	}, []);
+
+	function startAgain() {
+		setStarted(null);
+		setStartError(null);
+		signIn.reset();
+		beginSignIn(answer(++attempt.current));
+	}
 
 	async function finish(values: z.output<typeof bmlSignInSchema>) {
 		if (!started) return;
@@ -126,18 +147,7 @@ export default function ConnectBmlDialog({ onClose }: { onClose: () => void }) {
 						>
 							Open BML sign-in
 						</Button>
-						<Button
-							onClick={() => {
-								setStarted(null);
-								signIn.reset();
-								beginSignIn((begun, failed) => {
-									setStarted(begun);
-									setStartError(failed);
-								});
-							}}
-						>
-							Start again
-						</Button>
+						<Button onClick={startAgain}>Start again</Button>
 					</Stack>
 					<Typography variant="body2" sx={{ color: "text.secondary" }}>
 						2. BML then opens a page at app.bankofmaldives.com.mv that may not load: that is fine.

@@ -1,8 +1,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { todayIso } from "#/lib/format";
 import { useSheet } from "#/lib/sheet";
@@ -46,13 +47,22 @@ export default function LinkBankDialog({
 	const bank = connection.bank.toUpperCase();
 	const choices = accounts.filter((a) => a.currency === link.currency && !a.archived_at);
 	const matched = choices.find((a) => a.id === link.account_id);
-	const { control, handleSubmit } = useForm<
-		z.input<typeof schema>,
-		unknown,
-		z.output<typeof schema>
-	>({
+	// an account has this number already: linking "a new one" would take that one, so it is not
+	// offered; one that can't be chosen here (archived, another currency) is said why
+	const numbered = link.account_id !== null;
+	const unusable = numbered && !matched ? link.account_name : null;
+	const {
+		control,
+		handleSubmit,
+		setValue,
+		formState: { dirtyFields },
+	} = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({
 		resolver: zodResolver(schema),
-		defaultValues: { account_id: matched?.id ?? "new", everything: !matched, since: todayIso() },
+		defaultValues: {
+			account_id: matched?.id ?? (numbered ? "" : "new"),
+			everything: !numbered,
+			since: todayIso(),
+		},
 	});
 	const everything = useWatch({ control, name: "everything" });
 
@@ -83,16 +93,42 @@ export default function LinkBankDialog({
 					Rows before the day you choose wait for review on the Import page. An account with nothing
 					in it yet starts at what {bank} says it held before its first row.
 				</Typography>
-				<FormTextField control={control} name="account_id" select label="Maalu account">
-					<MenuItem value="new">
-						New account: {bank} {link.number.slice(-4)} ({link.currency})
-					</MenuItem>
-					{choices.map((a) => (
-						<MenuItem key={a.id} value={a.id}>
-							{a.name}
-						</MenuItem>
-					))}
-				</FormTextField>
+				<Controller
+					name="account_id"
+					control={control}
+					render={({ field: { ref, onChange, ...field }, fieldState }) => (
+						<TextField
+							{...field}
+							select
+							label="Maalu account"
+							inputRef={ref}
+							value={field.value ?? ""}
+							error={Boolean(fieldState.error)}
+							helperText={
+								fieldState.error?.message ??
+								(unusable
+									? `"${unusable}" has this number but is archived or in another currency: unarchive it or give it the bank's currency to link it`
+									: undefined)
+							}
+							onChange={(event) => {
+								onChange(event);
+								// a new account takes everything, one you have starts today, until you choose
+								if (!dirtyFields.everything) setValue("everything", event.target.value === "new");
+							}}
+						>
+							{!numbered && (
+								<MenuItem value="new">
+									New account: {bank} {link.number.slice(-4)} ({link.currency})
+								</MenuItem>
+							)}
+							{choices.map((a) => (
+								<MenuItem key={a.id} value={a.id}>
+									{a.name}
+								</MenuItem>
+							))}
+						</TextField>
+					)}
+				/>
 				<FormSwitch
 					control={control}
 					name="everything"

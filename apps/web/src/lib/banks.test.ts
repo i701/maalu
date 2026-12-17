@@ -88,6 +88,13 @@ describe("readSummary", () => {
 			"Read BML: nothing new.",
 		);
 	});
+
+	it("does not call a linked account with rows waiting up to date", () => {
+		const linked = bankAccount({ account_name: "BML 0629", linked: true, waiting: 2 });
+		expect(readSummary("BML", [linked])).toBe(
+			"Read BML: 2 rows wait for review on the Import page.",
+		);
+	});
 });
 
 const ledgerSummary = (o: Partial<Parameters<typeof bankGapText>[0]> = {}) => ({
