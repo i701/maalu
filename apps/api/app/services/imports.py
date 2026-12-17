@@ -5,7 +5,7 @@ import uuid
 from datetime import timedelta
 from decimal import Decimal
 
-from sqlalchemy import and_, case, exists, func, or_, select, update
+from sqlalchemy import Update, and_, case, exists, func, literal, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.banks import bml
@@ -51,6 +51,26 @@ class ImportNotFoundError(Exception):
 
 def _signed(row: StatementRow | ImportRowIn) -> Decimal:
     return row.amount if row.type in (TransactionType.INCOME, "income") else -row.amount
+
+
+def _matched_update(waiting: tuple, matched: dict[str, uuid.UUID], account_id: uuid.UUID) -> Update:
+    """Each waiting row's transaction, by its reference, in one statement. The ids are typed as
+    the column is: a transaction read back through asyncpg has asyncpg's own UUID, which SQLAlchemy
+    does not recognise, and Postgres then takes the CASE for text and refuses it (2026-12-17, in
+    production; SQLite, which the tests use, checks no types)."""
+    column = BankEntry.transaction_id.type
+    return (
+        update(BankEntry)
+        .where(*waiting, BankEntry.external_id.in_(matched))
+        .values(
+            status="matched",
+            transaction_id=case(
+                {ref: literal(tid, column) for ref, tid in matched.items()},
+                value=BankEntry.external_id,
+            ),
+            account_id=account_id,
+        )
+    )
 
 
 class ImportService:
@@ -533,15 +553,7 @@ class ImportService:
             ),
         )
         if matched:
-            await self.db.execute(
-                update(BankEntry)
-                .where(*waiting, BankEntry.external_id.in_(matched))
-                .values(
-                    status="matched",
-                    transaction_id=case(matched, value=BankEntry.external_id),
-                    account_id=account.id,
-                )
-            )
+            await self.db.execute(_matched_update(waiting, matched, account.id))
         if ignored:
             await self.db.execute(
                 update(BankEntry)

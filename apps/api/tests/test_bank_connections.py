@@ -5,6 +5,7 @@ import base64
 import hashlib
 import json
 import logging
+import re
 import uuid
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
@@ -18,9 +19,12 @@ from app.enums import TransactionType
 from app.models import Account, BankConnection, BankEntry, Transaction
 from app.services.bank_connection import BankConnectionService
 from app.services.bank_ledger import BankLedgerService
+from app.services.imports import _matched_update
 from app.two_factor import decrypt_secret, encrypt_secret
+from asyncpg.pgproto import pgproto
 from httpx import AsyncClient
 from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql.asyncpg import PGDialect_asyncpg
 
 from tests.test_imports import commit, make_account, rows_from
 
@@ -1930,6 +1934,18 @@ async def test_an_import_under_way_skips_an_account_unlinked_since_it_began(
             await other.commit()
         assert await BankLedgerService(reading)._import_account(conn, loaded) == 0
     assert (await entries(client))["T4"].status == "new"  # it waits for review
+
+
+def test_settling_imported_rows_sends_their_ids_to_postgres_as_uuids():
+    # seen in production, 2026-12-17: ids read back through asyncpg are its own UUID type, which
+    # SQLAlchemy left untyped, so Postgres took the CASE for text and refused the whole import
+    # (the tests run on SQLite, which checks no types: this compiles it for Postgres instead)
+    ids = {f"T{n}|-1|": pgproto.UUID(str(uuid.uuid4())) for n in range(3)}
+    stmt = _matched_update((BankEntry.user_id == uuid.uuid4(),), ids, uuid.uuid4())
+    sql = str(stmt.compile(dialect=PGDialect_asyncpg()))
+    then = re.findall(r"THEN (\S+)", sql)
+    assert len(then) == 3
+    assert all(t.endswith("::UUID") for t in then), then
 
 
 # --- keeping the sign-in fresh, and the logs ---------------------------------------------------
