@@ -259,8 +259,23 @@ class BankConnectionService:
             try:
                 self._remember_accounts(connection, await bml.accounts(http, tokens.access_token))
             except (BankAuthError, BankUnavailableError) as exc:
-                # connected all the same: the accounts are listed again on the first fetch
+                # connected all the same: `list_accounts` (Settings' "List accounts again") tries
+                # again, as a fetch needs an account matched to one of them first
                 connection.last_error = str(exc)
+        await self.db.flush()
+        return connection
+
+    async def list_accounts(self, user_id: uuid.UUID, connection_id: uuid.UUID) -> BankConnection:
+        """Ask the bank again which accounts the sign-in reaches: when it could not say while
+        connecting (a fetch needs an account matched to one of them first, so without this the
+        connection would be stuck), or to pick up a new account. Raises `BankAuthError` (the
+        connection is then `reconnect`) or `BankUnavailableError`."""
+        connection = await self.get(user_id, connection_id, lock=True)
+        async with bml.client() as http:
+            token = await self._access_token(connection, http)
+            found = await self._call(connection, bml.accounts(http, token))
+        self._remember_accounts(connection, found)
+        connection.last_error = None
         await self.db.flush()
         return connection
 
@@ -317,16 +332,21 @@ class BankConnectionService:
         remote: bml.RemoteAccount,
         data: BankFetch,
     ) -> list[StatementRow]:
-        """Pages newest first, until one reaches a row already imported, a day before `since`,
-        the last page or the row limit. Oldest first in the answer, like a statement."""
+        """Pages newest first, until one reaches a row already imported, a day before `since`
+        or the last page. Oldest first in the answer, like a statement. A fetch the page or row
+        limit would cut short is refused (`BankFetchError`), as an oversized CSV is: a review
+        missing older rows would look complete, and the next fetch stops at what it imported, so
+        they could never be fetched."""
         rows: list[StatementRow] = []
         page, pages = 1, 1
+        stopped = False  # by a row already imported, `since`, or an empty page: all is read
         while page <= min(pages, MAX_PAGES) and len(rows) < MAX_STATEMENT_ROWS:
             items, pages = await self._call(
                 connection, bml.history_page(http, token, remote.id, page)
             )
             fetched = [r for r in map(bml.to_row, items) if r is not None]
             if not fetched:
+                stopped = True
                 break
             known = await self.imports._known_refs(
                 user_id, account.id, {r.reference for r in fetched if r.reference}
@@ -338,17 +358,23 @@ class BankConnectionService:
             ]
             reached_since = data.since is not None and min(r.date for r in fetched) < data.since
             if known or reached_since:
+                stopped = True
                 break
             page += 1
         logger.info(
             "connection %s: read %d of %d pages of the account ending %s, %d new rows",
             connection.id,
-            min(page, pages),
+            page if stopped else page - 1,
             pages,
             remote.number[-4:],
             len(rows),
         )
-        rows = rows[:MAX_STATEMENT_ROWS]
+        if not (stopped or page > pages) or len(rows) > MAX_STATEMENT_ROWS:
+            raise BankFetchError(
+                f"BML has more new rows for this account than one review takes (at most "
+                f"{MAX_STATEMENT_ROWS} rows from {MAX_PAGES} pages). Choose a later day under "
+                "“Only rows from”, or import BML's statement as a CSV"
+            )
         rows.reverse()  # BML lists the newest first; same-day rows keep their order
         rows.sort(key=lambda r: r.date)
         return rows

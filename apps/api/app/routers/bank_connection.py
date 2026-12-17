@@ -61,6 +61,22 @@ async def delete_bank_connection(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+@router.post("/{connection_id}/accounts", response_model=BankConnectionResponse)
+async def list_bank_accounts_again(
+    connection_id: uuid.UUID, user_id: CurrentUserId, service: BankConnectionServiceDep
+):
+    """Ask the bank again which accounts this sign-in reaches: when it could not say while
+    connecting, a fetch has no account to match, so the connection would be stuck. 422 when the
+    bank refuses the sign-in, 502 when it cannot be reached."""
+    try:
+        connection = await service.list_accounts(user_id, connection_id)
+    except BankConnectionNotFoundError:
+        raise _NOT_FOUND from None
+    except (BankAuthError, BankUnavailableError) as exc:
+        raise _bank_error(exc) from None
+    return (await service.present(user_id, [connection]))[0]
+
+
 @router.post("/{connection_id}/preview", response_model=ImportPreview)
 async def preview_bank_rows(
     connection_id: uuid.UUID,

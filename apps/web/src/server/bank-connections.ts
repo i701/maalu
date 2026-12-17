@@ -31,6 +31,13 @@ export const removeBankConnectionFn = createServerFn({ method: "POST" })
 		apiRequest<void>(`/bank-connections/${data.id}`, { method: "DELETE" }),
 	);
 
+/** Ask the bank again which accounts a connection reaches, when it could not say while connecting. */
+export const listBankAccountsAgainFn = createServerFn({ method: "POST" })
+	.validator(z.object({ id: z.uuid() }))
+	.handler(async ({ data }) =>
+		apiRequest<BankConnection>(`/bank-connections/${data.id}/accounts`, { method: "POST" }),
+	);
+
 /** An account's new rows from the bank, as an import preview (nothing is saved). */
 export const fetchBankRowsFn = createServerFn({ method: "POST" })
 	.validator(z.object({ id: z.uuid(), account_id: z.uuid(), since: z.iso.date().optional() }))

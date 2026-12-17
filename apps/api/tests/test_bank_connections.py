@@ -55,6 +55,7 @@ class FakeBml:
         # like BML: API calls left this minute, sent as x-ratelimit-remaining; when none are left
         # BML answers 500 "Something went wrong" with no count. None: no limit, no header.
         self.calls_left: int | None = None
+        self.dashboard_down = False  # BML's dashboard answering with its HTML page
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path.removeprefix("/internetbanking")
@@ -78,6 +79,8 @@ class FakeBml:
         return response
 
     def api(self, path: str) -> httpx.Response:
+        if path == "/api/mobile/dashboard" and self.dashboard_down:
+            return httpx.Response(200, text="<html>Something went wrong</html>")
         if path == "/api/mobile/dashboard":
             dashboard = [
                 {"id": "casa1", "account": NUMBER, "account_type": "CASA", "alias": "Main",
@@ -256,6 +259,39 @@ async def test_the_connections_list_pages_like_the_others(client: AsyncClient, a
     assert resp.headers["x-total-count"] == "2"
     every = await client.get(URL, headers=auth)  # no limit: all of them
     assert [c["id"] for c in every.json()] == [first["id"], second["id"]]
+
+
+async def test_the_accounts_can_be_listed_again_when_connecting_could_not(
+    client: AsyncClient, auth, signup, fake_bml
+):
+    # connected, but BML could not list the accounts then: nothing to fetch into without them
+    fake_bml.dashboard_down = True
+    made = await connect(client, auth)
+    assert (made["accounts"], bool(made["last_error"])) == ([], True)
+    fake_bml.dashboard_down = False
+    bob = await signup("bob@example.com")
+    assert (await client.post(f"{URL}/{made['id']}/accounts", headers=bob)).status_code == 404
+    resp = await client.post(f"{URL}/{made['id']}/accounts", headers=auth)
+    assert resp.status_code == 200, resp.text
+    listed = resp.json()
+    assert ([a["number"] for a in listed["accounts"]], listed["last_error"]) == (
+        [NUMBER, "4111XXXXXXXX2222"],
+        None,
+    )
+
+
+async def test_a_fetch_the_limits_would_cut_short_is_refused(
+    client: AsyncClient, auth, fake_bml, monkeypatch
+):
+    # with one page allowed and two to read, the older rows would be left out unseen
+    monkeypatch.setattr("app.services.bank_connection.MAX_PAGES", 1)
+    account = await make_account(client, auth, account_number=NUMBER)
+    connection = await connect(client, auth)
+    refused = await fetch(client, auth, connection, account, expect=422)
+    assert "more new rows" in refused["detail"]
+    # a later day is reached on the first page, so nothing older is left out
+    data = await fetch(client, auth, connection, account, since="2026-12-13")
+    assert [r["reference"] for r in data["rows"]] == ["T4"]
 
 
 async def test_connections_are_private_and_can_be_removed(

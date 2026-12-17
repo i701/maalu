@@ -12532,6 +12532,55 @@
         ]
       }
     },
+    "/api/v1/bank-connections/{connection_id}/accounts": {
+      "post": {
+        "description": "Ask the bank again which accounts this sign-in reaches: when it could not say while\nconnecting, a fetch has no account to match, so the connection would be stuck. 422 when the\nbank refuses the sign-in, 502 when it cannot be reached.",
+        "operationId": "list_bank_accounts_again_api_v1_bank_connections__connection_id__accounts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankConnectionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Bank Accounts Again",
+        "tags": [
+          "bank-connections"
+        ]
+      }
+    },
     "/api/v1/bank-connections/{connection_id}/preview": {
       "post": {
         "description": "Fetch an account's new rows from the bank and say what is in them, like a statement\npreview. Nothing is saved: send the rows you want to `POST /imports`.",

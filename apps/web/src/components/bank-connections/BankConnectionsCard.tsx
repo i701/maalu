@@ -7,7 +7,8 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { memo, useState } from "react";
 import { formatAgo } from "#/lib/format";
-import { removeBankConnectionFn } from "#/server/bank-connections";
+import { useAction } from "#/lib/use-action";
+import { listBankAccountsAgainFn, removeBankConnectionFn } from "#/server/bank-connections";
 import type { BankAccountLink, BankConnection } from "#/types/api";
 import ConfirmDelete from "../ConfirmDelete";
 import { ROW_FILL } from "../ResponsiveTable";
@@ -28,6 +29,7 @@ const ConnectionRow = memo(function ConnectionRow({
 	connection: BankConnection;
 	onRemove: (c: BankConnection) => void;
 }) {
+	const listing = useAction();
 	return (
 		<Stack sx={{ gap: 0.75, px: 2, py: 1.5, bgcolor: ROW_FILL, borderRadius: "var(--shape-md)" }}>
 			<Stack direction="row" sx={{ alignItems: "center", gap: 1, flexWrap: "wrap" }}>
@@ -51,7 +53,28 @@ const ConnectionRow = memo(function ConnectionRow({
 					{a.name || a.kind} · {a.number} · {a.currency} — {linkText(a)}
 				</Typography>
 			))}
+			{connection.accounts.length === 0 && (
+				<Typography variant="caption" sx={{ color: "text.secondary" }}>
+					BML did not say which accounts this sign-in reaches, so there is nothing to fetch yet.
+				</Typography>
+			)}
+			{listing.error && (
+				<Typography variant="body2" sx={{ color: "error.main" }}>
+					{listing.error}
+				</Typography>
+			)}
 			<Stack direction="row" sx={{ gap: 0.5, mt: 0.5, ml: -1 }}>
+				{connection.accounts.length === 0 && (
+					<Button
+						size="small"
+						loading={listing.pending}
+						onClick={() =>
+							listing.run(() => listBankAccountsAgainFn({ data: { id: connection.id } }))
+						}
+					>
+						List accounts again
+					</Button>
+				)}
 				<Button size="small" color="error" onClick={() => onRemove(connection)}>
 					Remove
 				</Button>
