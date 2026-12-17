@@ -70,6 +70,11 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
+def _is_transfer(kind: str | None) -> bool:
+    """A bank row that moved money between accounts ("Transfer Debit", "Transfer Credit")."""
+    return "transfer" in (kind or "").lower()
+
+
 def _ends(
     rows: list[tuple[date | None, Decimal, Decimal | None]],
 ) -> tuple[Decimal | None, Decimal | None]:
@@ -136,7 +141,7 @@ class BankLedgerService:
         except Exception:  # the read is kept all the same; the next read tries the import again
             logger.exception("connection %s: importing into linked accounts failed", connection.id)
         connection.status, connection.last_error = "ok", None
-        connection.last_fetched_at = _now()
+        connection.last_fetched_at = connection.read_ended_at = _now()
         await self.db.flush()
         data_changed(connection.user_id)  # so the bell looks for new rows at its next read
         logger.info(
@@ -186,9 +191,12 @@ class BankLedgerService:
             items, total = await self.connections.call(
                 connection, bml.history_page(http, token, remote.id, page)
             )
-            rows = [(item, row) for item in items if (row := bml.to_row(item)) is not None]
-            if not rows:
+            if not items:
                 break
+            rows = [(item, row) for item in items if (row := bml.to_row(item)) is not None]
+            if not rows:  # nothing Maalu keeps (zero amounts): the pages after it still count
+                page += 1
+                continue
             fresh = False
             for item, row in rows:
                 if read_from is not None and row.date < read_from:
@@ -208,7 +216,9 @@ class BankLedgerService:
                     if entry.state == TODAY:  # BML has settled it: its history's row is the one
                         entry.state, entry.raw, entry.changed_at = "booked", item, _now()
                     entry.last_seen_at = _now()
-            oldest_here = min(row.date for _, row in rows)
+            # BML pages by the day a row was booked; a purchase happened days before that, so its
+            # day would stop the read before a later page's rows booked on or after read_from
+            oldest_here = min(_iso_day(item.get("bookingDate")) or row.date for item, row in rows)
             if read_from is not None and oldest_here < read_from:
                 snapshot["read_back_to"] = read_from.isoformat()  # read all the way back
                 flag_modified(connection, "accounts")
@@ -313,8 +323,9 @@ class BankLedgerService:
 
     @classmethod
     def _update(cls, entry: BankEntry, item: dict, row: StatementRow) -> bool:
-        """Take what the bank changed in a row already kept; True when anything did."""
-        if not cls._take(entry, item, row):
+        """Take what the bank changed in a row already kept; True when anything did (a field
+        Maalu does not read included: the drawer shows the row as the bank sent it)."""
+        if not cls._take(entry, item, row) and entry.raw == item:
             return False
         entry.raw = item
         entry.changed_at = _now()
@@ -329,7 +340,7 @@ class BankLedgerService:
         account: Account | None,
         result: ReadResult,
     ) -> None:
-        holds = await self.connections.call(connection, bml.holds(http, token, remote.id))
+        holds, listed = await self.connections.call(connection, bml.holds(http, token, remote.id))
         found = {h.id: h for h in holds}
         kept = {
             e.external_id: e
@@ -375,7 +386,7 @@ class BankLedgerService:
                     entry.amount, entry.state, entry.changed_at = hold.amount, "pending", _now()
                     result.changed += 1
         for entry in kept.values():  # gone from the bank's list: released (or booked)
-            if entry.state == "pending" and entry.external_id not in found:
+            if entry.state == "pending" and listed is not None and entry.external_id not in listed:
                 entry.state, entry.changed_at = "released", _now()
                 result.changed += 1
 
@@ -446,14 +457,22 @@ class BankLedgerService:
             return
         try:
             await self.read(connection)
-        except BankAuthError:
-            return  # noted on the connection (`reconnect`) and committed already
-        except BankUnavailableError as exc:
-            await self.db.rollback()
+        except BankAuthError:  # noted on the connection (`reconnect`) and committed already
             connection = await self.db.get(BankConnection, connection_id)
             if connection is not None:
-                connection.last_error = str(exc)
+                connection.read_ended_at = _now()
+        except BankUnavailableError as exc:
+            await self._unavailable(connection_id, exc)
         await self.db.commit()
+
+    async def _unavailable(self, connection_id: uuid.UUID, exc: BankUnavailableError) -> None:
+        """A read the bank broke off: none of it is kept (a ledger with this read's history but
+        not its holds or balance would look complete), and the reason is the connection's
+        `last_error`. The tokens a refresh got are kept: they were committed then."""
+        await self.db.rollback()
+        connection = await self.db.get(BankConnection, connection_id)
+        if connection is not None:
+            connection.last_error, connection.read_ended_at = str(exc), _now()
 
     async def read_all(self) -> int:
         """Read every working connection (for the worker); returns how many were read. One that
@@ -471,8 +490,10 @@ class BankLedgerService:
             try:
                 await self.read(connection)
                 read += 1
-            except (BankAuthError, BankUnavailableError):
-                pass  # logged; a refusal is noted on the connection
+            except BankAuthError:
+                pass  # logged, and noted on the connection (`reconnect`)
+            except BankUnavailableError as exc:
+                await self._unavailable(connection_id, exc)
             await self.db.commit()
         return read
 
@@ -497,10 +518,13 @@ class BankLedgerService:
         transaction = await self.imports.transactions.get(user_id, transaction_id)
         if transaction is None:
             return False
-        if entry is None:
+        if entry is None and not transaction.bank_held:
             raise TransactionRuleError("This did not come from your bank: delete it instead")
+        # entered by hand on days the bank now holds (linked after it was added): it only goes,
+        # since no bank row stands for it
         await self.imports.transactions.trash(transaction, by_bank=True)
-        entry.status = "ignored"
+        if entry is not None:
+            entry.status = "ignored"
         await self.db.flush()
         return True
 
@@ -519,7 +543,12 @@ class BankLedgerService:
         )
         if account is None:
             return None
-        connections = await self.connections.list_for_user(user_id)
+        # the latest read first, when two sign-ins reach the same bank account
+        connections = sorted(
+            await self.connections.list_for_user(user_id),
+            key=lambda c: c.last_fetched_at.timestamp() if c.last_fetched_at else 0,
+            reverse=True,
+        )
         for c in connections:
             for r in c.accounts:
                 if r.get("kind") == "casa" and (account.linked_bank, account.linked_ref) == (
@@ -657,12 +686,15 @@ class BankLedgerService:
         if entry.status != "ignored":
             raise TransactionRuleError("Only a row that was left out can be brought back")
         service = self.imports.transactions
+        live = await service.get(user_id, entry.transaction_id) if entry.transaction_id else None
         trashed = (
             await service.get_trashed(user_id, entry.transaction_id)
-            if entry.transaction_id
+            if entry.transaction_id and live is None
             else None
         )
-        if trashed is not None:
+        if live is not None:  # restored from the trash already: it is the row's again
+            entry.status = "matched"
+        elif trashed is not None:
             await service.restore(trashed)
             entry.status = "matched"
         else:
@@ -678,10 +710,12 @@ class BankLedgerService:
     # --- the review ------------------------------------------------------------------------
 
     async def preview(
-        self, user_id: uuid.UUID, connection_id: uuid.UUID, data: BankFetch
+        self, user_id: uuid.UUID, connection_id: uuid.UUID, data: BankFetch, *, whole: bool = False
     ) -> ImportPreview:
         """The account's rows waiting for review, as an import preview. Reads the ledger only: the
-        bank is read in the background (or with "Read now")."""
+        bank is read in the background (or with "Read now"). At most `MAX_STATEMENT_ROWS`, the
+        oldest, so the review can send them all back (the rest wait for the next review), unless
+        `whole` (the linked import, which commits in batches)."""
         account = await self.imports._account(user_id, data.account_id)
         connection = await self.connections.get(user_id, connection_id)
         linked = (account.linked_bank, account.linked_ref)
@@ -699,6 +733,11 @@ class BankLedgerService:
             raise BankFetchError(
                 f'"{account.name}" is not one of the accounts this {connection.bank.upper()} '
                 "sign-in reaches. Give it the account number the bank shows for it"
+            )
+        if remote["currency"] != account.currency:  # its amounts would be taken as the account's
+            raise BankFetchError(
+                f'"{account.name}" is in {account.currency} but {connection.bank.upper()} '
+                f"{remote['number']} is in {remote['currency']}"
             )
         stmt = select(BankEntry).where(
             BankEntry.user_id == user_id,
@@ -754,6 +793,10 @@ class BankLedgerService:
             closing = Decimal(balance) if balance is not None else None
             moved = sum((signed for _, signed, _ in booked), Decimal(0))
             opening = closing - moved if closing is not None else None
+        if not whole and len(rows) > MAX_STATEMENT_ROWS:
+            # the oldest, which the review can send back at once; the rest wait for the next one,
+            # so the bank's closing balance is not what these lead to
+            rows, closing = rows[:MAX_STATEMENT_ROWS], None
         statement = Statement(
             profile=bml.PROFILE, rows=rows, opening_balance=opening, closing_balance=closing
         )
@@ -780,7 +823,10 @@ class BankLedgerService:
     async def _import_account(self, connection: BankConnection, account: Account) -> int:
         user_id = connection.user_id
         preview = await self.preview(
-            user_id, connection.id, BankFetch(account_id=account.id, since=account.linked_since)
+            user_id,
+            connection.id,
+            BankFetch(account_id=account.id, since=account.linked_since),
+            whole=True,
         )
         rows: list[ImportRowIn] = []
         settled = 0
@@ -788,9 +834,13 @@ class BankLedgerService:
         for r in preview.rows:
             if r.duplicate in ("reference", "possible"):
                 continue  # in already, or perhaps entered by hand: it waits for the review
-            if r.duplicate is None and await self._settle_planned(account, r):
-                settled += 1
-                continue
+            if r.duplicate is None:
+                plan = await self._settle_planned(account, r)
+                if plan is None:  # two planned ones fit as well: the review decides which
+                    continue
+                if plan:
+                    settled += 1
+                    continue
             counter = r.transfer_account_id
             if counter is None and r.duplicate is None:
                 counter = await self._other_side(account, r, paired)
@@ -819,7 +869,7 @@ class BankLedgerService:
         name = f"{connection.bank.upper()} {number} {date.today().isoformat()} (linked)"
         made = 0
         for start in range(0, len(rows), MAX_STATEMENT_ROWS):
-            batch, _ = await self.imports.commit(
+            batch, failed = await self.imports.commit(
                 user_id,
                 ImportCommit(
                     account_id=account.id,
@@ -831,6 +881,13 @@ class BankLedgerService:
                 ),
             )
             made += batch.imported_count
+            for f in failed:  # it waits for the review, where the same reason shows
+                logger.warning(
+                    "connection %s: a row could not import itself into account %s: %s",
+                    connection.id,
+                    account.id,
+                    f.reason,
+                )
         if made or settled:
             logger.info(
                 "connection %s: %d rows imported by themselves into account %s, %d planned settled",
@@ -841,11 +898,13 @@ class BankLedgerService:
             )
         return made + settled
 
-    async def _settle_planned(self, account: Account, row: PreviewRow) -> bool:
+    async def _settle_planned(self, account: Account, row: PreviewRow) -> bool | None:
         """Post the planned transaction a linked account's bank row is, if there is one: the same
         direction within `PLANNED_WINDOW` days of its date, and the same amount, or else the vendor
         the row is suggested for (a bill varies) when only one such is planned. It takes the bank's
-        day, time and amount, and is matched to the row."""
+        day, time and amount, and is matched to the row. True when one was settled, False when
+        none is planned for it, None when two fit as well and the vendor does not tell them
+        apart (the row then waits for the review, and both stay planned)."""
         income = row.type == "income"
         kind = TransactionType.INCOME if income else TransactionType.EXPENSE
         side = Transaction.to_account_id if income else Transaction.account_id
@@ -872,15 +931,31 @@ class BankLedgerService:
             return t.to_amount if t.type is TransactionType.TRANSFER and income else t.amount
 
         nearest = sorted(candidates, key=lambda t: abs(t.transaction_date - row.date))
-        found = next((t for t in nearest if moves(t) == row.amount), None)
-        if found is None and row.vendor:
-            vendor_id = await self.db.scalar(
+        vendor_id = (
+            await self.db.scalar(
                 select(Vendor.id).where(
                     Vendor.user_id == account.user_id, Vendor.name == row.vendor
                 )
             )
-            same = [t for t in nearest if vendor_id and t.vendor_id == vendor_id]
-            found = same[0] if len(same) == 1 else None
+            if row.vendor
+            else None
+        )
+
+        def one_by_vendor(ts: list[Transaction]) -> Transaction | None:
+            same = [t for t in ts if vendor_id and t.vendor_id == vendor_id]
+            return same[0] if len(same) == 1 else None
+
+        exact = [t for t in nearest if moves(t) == row.amount]
+        if exact:
+            # the nearest; two as near (rent and insurance, both 500 on the 1st) only by the
+            # vendor, or the row waits for the review rather than settle the wrong one
+            gap = abs(exact[0].transaction_date - row.date)
+            tied = [t for t in exact if abs(t.transaction_date - row.date) == gap]
+            found = tied[0] if len(tied) == 1 else one_by_vendor(tied)
+            if found is None:
+                return None
+        else:
+            found = one_by_vendor(nearest)
         if found is None:
             return False
         service = self.imports.transactions
@@ -922,12 +997,20 @@ class BankLedgerService:
         """Your other account a row's other half arrived in or left: a transfer between two of
         your accounts the bank reads reaches the ledger as an expense on one and an income on the
         other, the same amount within a day. Only when exactly one waiting row fits, so a
-        coincidence never becomes a transfer. The import makes it one transfer, and the other row
-        is left out as its other side when that account is imported or reviewed."""
+        coincidence never becomes a transfer, and only between two of the bank's transfer rows
+        (a purchase and someone's payment of the same amount that day are not one), into an
+        account that is not archived. The import makes it one transfer, and the other row is left
+        out as its other side when that account is imported or reviewed."""
+        if not _is_transfer(row.kind):
+            return None
         found = (
             await self.db.execute(
-                select(BankEntry.id, BankEntry.account_id).where(
+                select(BankEntry.id, BankEntry.account_id)
+                .join(Account, Account.id == BankEntry.account_id)
+                .where(
                     BankEntry.user_id == account.user_id,
+                    Account.archived_at.is_(None),
+                    BankEntry.bank_kind.ilike("%transfer%"),
                     BankEntry.kind == "booked",
                     BankEntry.status == "new",
                     BankEntry.account_id.is_not(None),

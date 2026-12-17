@@ -334,7 +334,13 @@ class ImportService:
         self, user_id: uuid.UUID, data: ImportCommit
     ) -> tuple[ImportBatch, list[ImportSkipped]]:
         account = await self._account(user_id, data.account_id)
+        # rows read from the bank: what became of each goes back to its ledger row
+        from_bank = data.profile == bml.PROFILE
         if data.opening_amount is not None and data.opening_amount != account.opening_amount:
+            if account.linked_ref is not None and not from_bank:
+                raise TransactionRuleError(
+                    f'"{account.name}" is linked to its bank, which says what it starts at'
+                )
             if await self._has_transactions(account):
                 raise TransactionRuleError(
                     f'"{account.name}" already has transactions, so its opening amount stays as '
@@ -352,16 +358,21 @@ class ImportService:
         skipped: list[ImportSkipped] = []
         seen: set[str] = set()
         imported = left_out = 0
-        # rows read from the bank: what became of each goes back to its ledger row
-        from_bank = data.profile == bml.PROFILE
         # the bank's own rows (waiting in the ledger for this account) may go into a linked
-        # account; anything else, a CSV's rows included, is added as if by hand
+        # account, as the bank gave them: a row that says other than its ledger row (another
+        # amount, day or direction), a CSV's rows included, is added as if by hand
         refs = {r.reference for r in data.rows if r.reference}
-        bank_refs: set[str] = (
-            set(
-                (
-                    await self.db.scalars(
-                        select(BankEntry.external_id).where(
+        bank_facts: dict[str, tuple] = (
+            {
+                ref: (kind, amount, day)
+                for ref, kind, amount, day in (
+                    await self.db.execute(
+                        select(
+                            BankEntry.external_id,
+                            BankEntry.type,
+                            BankEntry.amount,
+                            BankEntry.happened_on,
+                        ).where(
                             BankEntry.user_id == user_id,
                             BankEntry.kind == "booked",
                             BankEntry.status == "new",
@@ -370,10 +381,15 @@ class ImportService:
                         )
                     )
                 ).all()
-            )
+            }
             if from_bank and refs
-            else set()
+            else {}
         )
+
+        def as_the_bank_says(row: ImportRowIn) -> bool:
+            facts = bank_facts.get(row.reference or "")
+            return facts is not None and facts == (TransactionType(row.type), row.amount, row.date)
+
         matched: dict[str, uuid.UUID] = {}
         ignored: set[str] = set()
         for index, row in enumerate(data.rows):
@@ -388,7 +404,7 @@ class ImportService:
                     # a savepoint, so one row going wrong undoes only itself
                     async with self.db.begin_nested():
                         made = await self._import_row(
-                            user_id, account, batch, row, by_bank=row.reference in bank_refs
+                            user_id, account, batch, row, by_bank=as_the_bank_says(row)
                         )
                 except (TransactionRuleError, AccountNotFoundError) as exc:
                     outcome, reason = "failed", str(exc) or "Account not found"
@@ -436,11 +452,13 @@ class ImportService:
     ) -> None:
         """Bank ledger rows the review imported are `matched` to their transaction; ones it left
         out are `ignored`, so they stop waiting. Both now belong to the account (a row read before
-        the account had its number has none yet)."""
+        the account had its number has none yet); another account's rows are never touched, a
+        reference sent for this one notwithstanding."""
         waiting = (
             BankEntry.user_id == user_id,
             BankEntry.kind == "booked",
             BankEntry.status == "new",
+            or_(BankEntry.account_id == account_id, BankEntry.account_id.is_(None)),
         )
         for ref, transaction_id in matched.items():
             await self.db.execute(
@@ -518,7 +536,19 @@ class ImportService:
         ids = list((await self.db.scalars(stmt)).all())
         if not ids:
             return BulkResult(updated=0, skipped=[])
-        return await self.transactions.bulk_trash(batch.user_id, ids, by_bank=True)
+        result = await self.transactions.bulk_trash(batch.user_id, ids, by_bank=True)
+        # their bank rows wait for review again now, not only after the next read
+        kept = {s.id for s in result.skipped}
+        await self.db.execute(
+            update(BankEntry)
+            .where(
+                BankEntry.user_id == batch.user_id,
+                BankEntry.status == "matched",
+                BankEntry.transaction_id.in_([i for i in ids if i not in kept]),
+            )
+            .values(status="new", transaction_id=None)
+        )
+        return result
 
     # --- the report ------------------------------------------------------------------------
 

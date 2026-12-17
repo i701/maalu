@@ -211,9 +211,11 @@ async def preview_bank_rows(
     user_id: CurrentUserId,
     ledger: BankLedgerServiceDep,
 ):
-    """An account's rows read from the bank and waiting for review, like a statement preview.
-    Reads the ledger only. Nothing is saved: send the rows you want to `POST /imports`; the ones
-    you import are matched in the ledger, the ones you leave out are ignored."""
+    """An account's rows read from the bank and waiting for review, like a statement preview (at
+    most 2,000, the oldest; the rest wait for the next review). Reads the ledger only. Nothing is
+    saved: send the rows back to `POST /imports`. One imported is matched in the ledger; one sent
+    with `skip: true` is left out (ignored, not offered again); one not sent at all keeps waiting.
+    422 when the account is in another currency than the bank's."""
     try:
         return await ledger.preview(user_id, connection_id, data)
     except BankConnectionNotFoundError:
@@ -265,6 +267,18 @@ async def bank_ledger_summary(
     if found is None:
         raise _NO_BANK_ACCOUNT
     return found
+
+
+@router.post("/accounts/{account_id}/unlink", status_code=status.HTTP_204_NO_CONTENT)
+async def unlink_account(
+    account_id: uuid.UUID, user_id: CurrentUserId, service: BankConnectionServiceDep
+):
+    """End an account's link from the account itself: it needs no bank connection, so an account
+    whose connection was removed (or that came back from a backup, which keeps no sign-in) is
+    not left locked. Its transactions and the ledger stay; new rows wait for review."""
+    if not await service.unlink_account(user_id, account_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Account not found")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/accounts/{account_id}/rows", response_model=list[BankLedgerRow])

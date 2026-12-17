@@ -27,6 +27,9 @@ class BankConnection(Base):
     status: Mapped[str] = mapped_column(String(16), default="ok")
     last_error: Mapped[str | None] = mapped_column(String(500), default=None)
     last_fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    # when the last read ended, well or not (Read now waits for it to change: a failure that
+    # repeats the last one changes nothing else)
+    read_ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     # The ledger reads back to this day (the first read, or after it is moved earlier); later reads
     # only go back far enough to catch what is new or changed.
     read_from: Mapped[date | None] = mapped_column(Date, default=None)

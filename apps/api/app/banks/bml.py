@@ -252,13 +252,22 @@ async def today(http: httpx.AsyncClient, access_token: str, account_id: str) -> 
     return list(payload.get("history") or []) if isinstance(payload, dict) else []
 
 
-async def holds(http: httpx.AsyncClient, access_token: str, account_id: str) -> list[Hold]:
-    """What BML is holding on a current or savings account. The fields are Thijooree's
-    (`LockedID`, `FromDate`, `LockedAmount`, `Description`); none has been seen on a real account
-    yet, so one that cannot be read is skipped rather than failing the read."""
+async def holds(
+    http: httpx.AsyncClient, access_token: str, account_id: str
+) -> tuple[list[Hold], set[str] | None]:
+    """What BML is holding on a current or savings account, and the id of every hold it listed
+    (None when one came without an id, so a hold missing from the list may still be there). The
+    fields are Thijooree's (`LockedID`, `FromDate`, `LockedAmount`, `Description`); none has been
+    seen on a real account yet, so one that cannot be read is skipped rather than failing the
+    read, and its id still counts as listed, so it is not taken for released."""
     body = await _get(http, access_token, f"/api/mobile/history/pending/{account_id}")
     found = []
+    listed: set[str] | None = set()
     for item in body.get("payload") or []:
+        if not item.get("LockedID"):
+            listed = None
+        elif listed is not None:
+            listed.add(str(item["LockedID"]))
         amount = _decimal(item.get("LockedAmount"))
         try:
             day = date.fromisoformat(str(item.get("FromDate") or "")[:10])
@@ -275,7 +284,7 @@ async def holds(http: httpx.AsyncClient, access_token: str, account_id: str) -> 
                 description=_clean(str(item.get("Description") or "")),
             )
         )
-    return found
+    return found, listed
 
 
 def _moment(match: re.Match[str] | None, with_time: bool = True) -> tuple[date, time | None] | None:
@@ -434,7 +443,10 @@ def code_from(pasted: str, state: str | None = None) -> str:
     """The `code` in the address BML ended on, or the text itself when only the code was pasted.
     With `state`, an address carrying another sign-in's state is refused (`BankAuthError`)."""
     pasted = pasted.strip()
-    query = parse_qs(urlparse(pasted).query)
+    try:
+        query = parse_qs(urlparse(pasted).query)
+    except ValueError:  # an address it cannot take apart (a stray "[" in it, say)
+        raise BankAuthError("That address cannot be read: copy the whole address again") from None
     found = query.get("code")
     if not found:
         if "://" in pasted or "?" in pasted:
@@ -449,26 +461,30 @@ async def exchange_code(
     http: httpx.AsyncClient, device_id: str, verifier: str, code: str
 ) -> Tokens:
     """Swap the code from BML's sign-in for tokens. Raises `BankAuthError` when BML refuses it (it
-    works once, and only for a few minutes)."""
-    response = await http.post(
-        "/oauth/token",
-        data={
-            "Device-ID": device_id,
-            "code": code,
-            "grant_type": "authorization_code",
-            "User-Agent": APP_USER_AGENT,
-            "redirect_uri": REDIRECT_URI,
-            "code_verifier": verifier,
-            "client_id": CLIENT_ID,
-            "x-app-version": APP_VERSION,
-        },
-        headers={"User-Agent": WEB_USER_AGENT},
-    )
+    works once, and only for a few minutes), `BankUnavailableError` when BML cannot be reached or
+    answers with an error of its own (not tried again: the code would be spent)."""
     try:
-        body = response.json()
-    except ValueError:
-        body = {}
-    if not body.get("refresh_token") or not body.get("access_token"):
+        response = await http.post(
+            "/oauth/token",
+            data={
+                "Device-ID": device_id,
+                "code": code,
+                "grant_type": "authorization_code",
+                "User-Agent": APP_USER_AGENT,
+                "redirect_uri": REDIRECT_URI,
+                "code_verifier": verifier,
+                "client_id": CLIENT_ID,
+                "x-app-version": APP_VERSION,
+            },
+            headers={"User-Agent": WEB_USER_AGENT},
+        )
+    except httpx.HTTPError as exc:
+        logger.warning("BML code exchange failed (%s: %s)", type(exc).__name__, exc)
+        raise BankUnavailableError("Could not reach BML. Try again later") from exc
+    if response.status_code >= 500:
+        raise BankUnavailableError(f"BML answered with an error ({response.status_code})")
+    body = _json(response)
+    if not isinstance(body, dict) or not body.get("refresh_token") or not body.get("access_token"):
         raise BankAuthError(
             "BML did not take that sign-in: the code works once and for a few minutes. Start again"
         )

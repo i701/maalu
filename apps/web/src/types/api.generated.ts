@@ -873,6 +873,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bank-connections/accounts/{account_id}/unlink": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unlink Account
+         * @description End an account's link from the account itself: it needs no bank connection, so an account
+         *     whose connection was removed (or that came back from a backup, which keeps no sign-in) is
+         *     not left locked. Its transactions and the ledger stay; new rows wait for review.
+         */
+        post: operations["unlink_account_api_v1_bank_connections_accounts__account_id__unlink_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/bank-connections/bml/sign-in": {
         parameters: {
             query?: never;
@@ -1082,9 +1104,11 @@ export interface paths {
         put?: never;
         /**
          * Preview Bank Rows
-         * @description An account's rows read from the bank and waiting for review, like a statement preview.
-         *     Reads the ledger only. Nothing is saved: send the rows you want to `POST /imports`; the ones
-         *     you import are matched in the ledger, the ones you leave out are ignored.
+         * @description An account's rows read from the bank and waiting for review, like a statement preview (at
+         *     most 2,000, the oldest; the rest wait for the next review). Reads the ledger only. Nothing is
+         *     saved: send the rows back to `POST /imports`. One imported is matched in the ledger; one sent
+         *     with `skip: true` is left out (ignored, not offered again); one not sent at all keeps waiting.
+         *     422 when the account is in another currency than the bank's.
          */
         post: operations["preview_bank_rows_api_v1_bank_connections__connection_id__preview_post"];
         delete?: never;
@@ -3900,6 +3924,11 @@ export interface components {
              * @description When the bank was last read
              */
             last_fetched_at: string | null;
+            /**
+             * Read Ended At
+             * @description When the last read ended, well or not: a read started with `.../read` has ended once this changes (`last_fetched_at` changes only when it worked)
+             */
+            read_ended_at?: string | null;
             /**
              * Read From
              * @description How far back the ledger reads the bank; null: everything it keeps
@@ -9160,6 +9189,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BankLedgerSummary"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlink_account_api_v1_bank_connections_accounts__account_id__unlink_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

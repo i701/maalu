@@ -13,11 +13,11 @@ trash. Suggestions only ever propose; nothing is merged without the user saying 
 import uuid
 from datetime import timedelta
 
-from sqlalchemy import delete, exists, or_, select
+from sqlalchemy import delete, exists, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.enums import TransactionType
-from app.models import Category, Transaction, TransactionSplit, TransferDismissal
+from app.models import BankEntry, Category, Transaction, TransactionSplit, TransferDismissal
 from app.schemas import TransactionUpdate
 from app.services.errors import BankHeldError, TransactionRuleError
 from app.services.transaction import TransactionService
@@ -275,6 +275,13 @@ class TransferLinkService:
                 "accounts than the bank says"
             )
         await self.transactions.trash(income, by_bank=by_bank)
+        # the income's bank row is the transfer now: matched to it, or the next read would take
+        # the income for undone and import it again
+        await self.db.execute(
+            update(BankEntry)
+            .where(BankEntry.user_id == user_id, BankEntry.transaction_id == income.id)
+            .values(transaction_id=merged.id, status="matched")
+        )
         await self.db.execute(
             delete(TransferDismissal).where(
                 or_(

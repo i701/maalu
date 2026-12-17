@@ -63,6 +63,11 @@ class BankConnectionResponse(BaseModel):
     )
     last_error: str | None
     last_fetched_at: dt.datetime | None = Field(description="When the bank was last read")
+    read_ended_at: dt.datetime | None = Field(
+        default=None,
+        description="When the last read ended, well or not: a read started with `.../read` has "
+        "ended once this changes (`last_fetched_at` changes only when it worked)",
+    )
     read_from: dt.date | None = Field(
         description="How far back the ledger reads the bank; null: everything it keeps"
     )

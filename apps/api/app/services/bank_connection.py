@@ -155,6 +155,7 @@ class BankConnectionService:
                     status="reconnect" if c.status == "reconnect" else "ok",
                     last_error=c.last_error,
                     last_fetched_at=c.last_fetched_at,
+                    read_ended_at=c.read_ended_at,
                     read_from=c.read_from,
                     created_at=c.created_at,
                     accounts=links,
@@ -217,6 +218,11 @@ class BankConnectionService:
         self._save_tokens(connection, creds["device_id"], tokens)
         # kept even if what follows fails: the old refresh token may already be spent
         await self.db.commit()
+        # the commit ended the lock a read or the worker holds on the connection: take it again,
+        # so a second read still waits for this one
+        await self.db.execute(
+            select(BankConnection.id).where(BankConnection.id == connection.id).with_for_update()
+        )
         logger.info(
             "connection %s: refreshed the BML token (%s); access token good until %s; "
             "refresh token %s -> %s",
@@ -288,27 +294,47 @@ class BankConnectionService:
         and note the accounts it reaches. Raises `BankAuthError` when BML refuses the token."""
         async with bml.client() as http:
             tokens = await bml.refresh(http, data.device_id, data.refresh_token)
-            connection = BankConnection(
-                user_id=user_id,
-                bank=data.bank,
-                accounts=[],
-                read_from=data.read_from,  # None: everything the bank keeps
+            return await self._connect(
+                user_id,
+                http,
+                data.device_id,
+                tokens,
+                data.read_from,
+                f"refresh token {_fingerprint(data.refresh_token)} -> "
+                f"{_fingerprint(tokens.refresh_token)}",
             )
-            self._save_tokens(connection, data.device_id, tokens)
-            self.db.add(connection)
-            await self.db.commit()
-            logger.info(
-                "connection %s: connected BML; access token good until %s; refresh token %s -> %s",
-                connection.id,
-                tokens.expires_at.isoformat(timespec="minutes"),
-                _fingerprint(data.refresh_token),
-                _fingerprint(tokens.refresh_token),
-            )
-            try:
-                self.remember_accounts(connection, await bml.accounts(http, tokens.access_token))
-            except (BankAuthError, BankUnavailableError) as exc:
-                # connected all the same: the next read (or `list_accounts`) lists them again
-                connection.last_error = str(exc)
+
+    async def _connect(
+        self,
+        user_id: uuid.UUID,
+        http: httpx.AsyncClient,
+        device_id: str,
+        tokens: bml.Tokens,
+        read_from: date | None,
+        how: str,
+    ) -> BankConnection:
+        """Save a connection with tokens BML just gave (at once: they may be the only ones that
+        work now), then note the accounts they reach."""
+        connection = BankConnection(
+            user_id=user_id,
+            bank="bml",
+            accounts=[],
+            read_from=read_from,  # None: everything the bank keeps
+        )
+        self._save_tokens(connection, device_id, tokens)
+        self.db.add(connection)
+        await self.db.commit()
+        logger.info(
+            "connection %s: connected BML; access token good until %s; %s",
+            connection.id,
+            tokens.expires_at.isoformat(timespec="minutes"),
+            how,
+        )
+        try:
+            self.remember_accounts(connection, await bml.accounts(http, tokens.access_token))
+        except (BankAuthError, BankUnavailableError) as exc:
+            # connected all the same: the next read (or `list_accounts`) lists them again
+            connection.last_error = str(exc)
         await self.db.flush()
         return connection
 
@@ -357,15 +383,15 @@ class BankConnectionService:
         code = bml.code_from(data.address, note["state"])
         async with bml.client() as http:
             tokens = await bml.exchange_code(http, note["device_id"], note["verifier"], code)
-        return await self.create(
-            user_id,
-            BankConnectionCreate(
-                bank="bml",
-                device_id=note["device_id"],
-                refresh_token=tokens.refresh_token,
-                read_from=data.read_from,
-            ),
-        )
+            # kept as they are: the code worked once, so a refresh failing now must not lose them
+            return await self._connect(
+                user_id,
+                http,
+                note["device_id"],
+                tokens,
+                data.read_from,
+                f"signed in through BML; refresh token {_fingerprint(tokens.refresh_token)}",
+            )
 
     async def delete(self, user_id: uuid.UUID, connection_id: uuid.UUID) -> None:
         await self.db.delete(await self.get(user_id, connection_id))
@@ -410,14 +436,18 @@ class BankConnectionService:
     ) -> BankConnection:
         """Link a bank account to a Maalu account (or one made for it): from `since` on (None:
         everything the bank has), its rows become the account's transactions by themselves
-        (`BankLedgerService.import_linked`). Linking again moves the day."""
-        connection = await self.get(user_id, connection_id)
+        (`BankLedgerService.import_linked`). Linking again moves the day. The connection is
+        locked as a read locks it, so a read in progress finishes first, and the account too, so
+        two links to it at once cannot both pass the checks below."""
+        connection = await self.get(user_id, connection_id, lock=True)
         remote = self._remote(connection, data.number)
         if data.account_id is None:
             account = await self._account_for(user_id, connection, remote)
         else:
             account = await self.db.scalar(
-                select(Account).where(Account.id == data.account_id, Account.user_id == user_id)
+                select(Account)
+                .where(Account.id == data.account_id, Account.user_id == user_id)
+                .with_for_update()
             )
         if account is None:
             raise AccountNotFoundError
@@ -443,13 +473,15 @@ class BankConnectionService:
             )
         account.linked_bank, account.linked_ref = connection.bank, remote["id"]
         account.linked_since = data.since
-        # what the ledger already holds for it belongs to the account now
+        # what the ledger already holds for it belongs to the account now, but a row that is a
+        # transaction already (in the account linked before) stays with it
         await self.db.execute(
             update(BankEntry)
             .where(
                 BankEntry.user_id == user_id,
                 BankEntry.bank == connection.bank,
                 BankEntry.remote_account_id == remote["id"],
+                BankEntry.transaction_id.is_(None),
             )
             .values(account_id=account.id)
         )
@@ -499,8 +531,9 @@ class BankConnectionService:
         )
 
     async def unlink(self, user_id: uuid.UUID, connection_id: uuid.UUID, number: str):
-        """End a link: the account's transactions and the ledger stay, new rows wait for review."""
-        connection = await self.get(user_id, connection_id)
+        """End a link: the account's transactions and the ledger stay, new rows wait for review.
+        Locked as a read locks the connection: a read in progress imports first, not after."""
+        connection = await self.get(user_id, connection_id, lock=True)
         remote = self._remote(connection, number)
         account = self.linked_to(
             await self.linkable_accounts(user_id), connection.bank, remote["id"]
@@ -509,6 +542,22 @@ class BankConnectionService:
             account.linked_bank = account.linked_ref = account.linked_since = None
             await self.db.flush()
         return connection
+
+    async def unlink_account(self, user_id: uuid.UUID, account_id: uuid.UUID) -> bool:
+        """End an account's link from the account itself, with or without a connection that still
+        reaches its bank account (one removed, or a backup restored without connections, which
+        hold no sign-in): its transactions and the ledger stay, and it is the user's again. False
+        when there is no such account of the user's."""
+        account = await self.db.scalar(
+            select(Account)
+            .where(Account.id == account_id, Account.user_id == user_id)
+            .with_for_update()
+        )
+        if account is None:
+            return False
+        account.linked_bank = account.linked_ref = account.linked_since = None
+        await self.db.flush()
+        return True
 
     async def set_read_from(
         self, user_id: uuid.UUID, connection_id: uuid.UUID, read_from: date | None

@@ -411,7 +411,9 @@ class SalarySplitService:
             raise SalarySplitNotAppliedError
         transfer_ids = [m.id for m in made if m.kind == "transfer"]
         if transfer_ids:
-            await self.transactions.bulk_trash(user_id, transfer_ids)
+            result = await self.transactions.bulk_trash(user_id, transfer_ids)
+            if result.skipped:  # one the bank settled stays, so the split cannot be taken back
+                raise SalarySplitError(result.skipped[0].reason)
         for m in made:
             if m.kind == "entry":
                 entry = await self.db.get(GoalEntry, m.id)

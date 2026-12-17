@@ -353,7 +353,7 @@ class NotificationService:
                 user.id,
                 known,
                 kind="bank_rows_waiting",
-                title=f"{rows} from the bank for {name}",
+                title=f"{rows} from the bank for {name}"[:200],  # an account's name may be 200
                 body="Review them on the Import page to add them as transactions.",
                 link="/import",
                 dedupe_key=f"bank-rows:{account_id}:{newest:%Y%m%d%H%M%S}",

@@ -689,6 +689,7 @@
       "api": [
         "/api/v1/bank-connections/{connection_id}/link",
         "/api/v1/bank-connections/{connection_id}/unlink",
+        "/api/v1/bank-connections/accounts/{account_id}/unlink",
         "/api/v1/bank-connections/transactions/{transaction_id}/leave-out"
       ]
     },

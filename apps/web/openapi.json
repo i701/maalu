@@ -1861,6 +1861,19 @@
             "description": "When the bank was last read",
             "title": "Last Fetched At"
           },
+          "read_ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the last read ended, well or not: a read started with `.../read` has ended once this changes (`last_fetched_at` changes only when it worked)",
+            "title": "Read Ended At"
+          },
           "read_from": {
             "anyOf": [
               {
@@ -13167,6 +13180,48 @@
         ]
       }
     },
+    "/api/v1/bank-connections/accounts/{account_id}/unlink": {
+      "post": {
+        "description": "End an account's link from the account itself: it needs no bank connection, so an account\nwhose connection was removed (or that came back from a backup, which keeps no sign-in) is\nnot left locked. Its transactions and the ledger stay; new rows wait for review.",
+        "operationId": "unlink_account_api_v1_bank_connections_accounts__account_id__unlink_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Unlink Account",
+        "tags": [
+          "bank-connections"
+        ]
+      }
+    },
     "/api/v1/bank-connections/bml/sign-in": {
       "post": {
         "description": "Start connecting BML through its own sign-in: open `url` in a browser signed in to BML\nInternet Banking (password and code on BML's site, never here). BML then sends the browser to\nits app's address with a code (the page may not load); send that address back to `.../finish`\nwith `link` within 15 minutes. Nothing is stored until then.",
@@ -13633,7 +13688,7 @@
     },
     "/api/v1/bank-connections/{connection_id}/preview": {
       "post": {
-        "description": "An account's rows read from the bank and waiting for review, like a statement preview.\nReads the ledger only. Nothing is saved: send the rows you want to `POST /imports`; the ones\nyou import are matched in the ledger, the ones you leave out are ignored.",
+        "description": "An account's rows read from the bank and waiting for review, like a statement preview (at\nmost 2,000, the oldest; the rest wait for the next review). Reads the ledger only. Nothing is\nsaved: send the rows back to `POST /imports`. One imported is matched in the ledger; one sent\nwith `skip: true` is left out (ignored, not offered again); one not sent at all keeps waiting.\n422 when the account is in another currency than the bank's.",
         "operationId": "preview_bank_rows_api_v1_bank_connections__connection_id__preview_post",
         "parameters": [
           {
