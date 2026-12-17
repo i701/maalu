@@ -23,11 +23,13 @@ import AccountPicker from "../transaction-form/AccountPicker";
 const schema = z.object({ account_id: z.string(), since: z.string() });
 type UploadValues = z.infer<typeof schema>;
 
-/** The bank connection that reads an account's rows, and the bank account it is there. */
+/** The bank connection that reads an account's rows, and the bank account it is there: a working
+ * one before one that has to be connected again, when two reach the account. */
 type Fetchable = { connection: BankConnection; link: BankAccountLink };
 
 function fetchableFrom(connections: BankConnection[], accountId: string): Fetchable | null {
-	for (const connection of connections) {
+	const working = connections.filter((c) => c.status === "ok");
+	for (const connection of [...working, ...connections.filter((c) => c.status !== "ok")]) {
 		const link = connection.accounts.find((a) => a.can_fetch && a.account_id === accountId);
 		if (link) return { connection, link };
 	}

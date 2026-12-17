@@ -815,6 +815,7 @@ export interface paths {
         /**
          * List Bank Connections
          * @description Your bank connections and the accounts each reaches, matched to your accounts by number.
+         *     All of them unless `limit` is given; the total is in `X-Total-Count`.
          */
         get: operations["list_bank_connections_api_v1_bank_connections_get"];
         put?: never;
@@ -1023,6 +1024,27 @@ export interface paths {
          * @description Change how far back the ledger reads the bank. An earlier day is read on the next read.
          */
         patch: operations["update_bank_connection_api_v1_bank_connections__connection_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/bank-connections/{connection_id}/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List Bank Accounts Again
+         * @description Ask the bank again which accounts this sign-in reaches, without reading their history (a
+         *     read does both). 422 when the bank refuses the sign-in, 502 when it cannot be reached.
+         */
+        post: operations["list_bank_accounts_again_api_v1_bank_connections__connection_id__accounts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/bank-connections/{connection_id}/link": {
@@ -9018,7 +9040,11 @@ export interface operations {
     };
     list_bank_connections_api_v1_bank_connections_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Omit for all rows */
+                limit?: number | null;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -9032,6 +9058,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BankConnectionResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -9351,6 +9386,37 @@ export interface operations {
                 "application/json": components["schemas"]["BankConnectionUpdate"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankConnectionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_bank_accounts_again_api_v1_bank_connections__connection_id__accounts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

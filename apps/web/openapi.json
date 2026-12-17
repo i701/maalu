@@ -12894,8 +12894,41 @@
     },
     "/api/v1/bank-connections": {
       "get": {
-        "description": "Your bank connections and the accounts each reaches, matched to your accounts by number.",
+        "description": "Your bank connections and the accounts each reaches, matched to your accounts by number.\nAll of them unless `limit` is given; the total is in `X-Total-Count`.",
         "operationId": "list_bank_connections_api_v1_bank_connections_get",
+        "parameters": [
+          {
+            "description": "Omit for all rows",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Omit for all rows",
+              "title": "Limit"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -12910,6 +12943,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -13475,6 +13518,55 @@
           }
         ],
         "summary": "Update Bank Connection",
+        "tags": [
+          "bank-connections"
+        ]
+      }
+    },
+    "/api/v1/bank-connections/{connection_id}/accounts": {
+      "post": {
+        "description": "Ask the bank again which accounts this sign-in reaches, without reading their history (a\nread does both). 422 when the bank refuses the sign-in, 502 when it cannot be reached.",
+        "operationId": "list_bank_accounts_again_api_v1_bank_connections__connection_id__accounts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankConnectionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Bank Accounts Again",
         "tags": [
           "bank-connections"
         ]

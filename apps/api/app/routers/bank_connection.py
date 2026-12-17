@@ -46,9 +46,14 @@ def _bank_error(exc: Exception) -> HTTPException:
 
 
 @router.get("", response_model=list[BankConnectionResponse])
-async def list_bank_connections(user_id: CurrentUserId, service: BankConnectionServiceDep):
-    """Your bank connections and the accounts each reaches, matched to your accounts by number."""
-    return await service.present(user_id, await service.list_for_user(user_id))
+async def list_bank_connections(
+    user_id: CurrentUserId, service: BankConnectionServiceDep, response: Response, page: PageDep
+):
+    """Your bank connections and the accounts each reaches, matched to your accounts by number.
+    All of them unless `limit` is given; the total is in `X-Total-Count`."""
+    found = await service.list_for_user(user_id, limit=page.limit, offset=page.offset)
+    set_total(response, await service.count_for_user(user_id))
+    return await service.present(user_id, found)
 
 
 @router.post("", response_model=BankConnectionResponse, status_code=status.HTTP_201_CREATED)
@@ -180,6 +185,21 @@ async def unlink_bank_account(
     except BankConnectionNotFoundError:
         raise _NOT_FOUND from None
     except BankFetchError as exc:
+        raise _bank_error(exc) from None
+    return (await service.present(user_id, [connection]))[0]
+
+
+@router.post("/{connection_id}/accounts", response_model=BankConnectionResponse)
+async def list_bank_accounts_again(
+    connection_id: uuid.UUID, user_id: CurrentUserId, service: BankConnectionServiceDep
+):
+    """Ask the bank again which accounts this sign-in reaches, without reading their history (a
+    read does both). 422 when the bank refuses the sign-in, 502 when it cannot be reached."""
+    try:
+        connection = await service.list_accounts(user_id, connection_id)
+    except BankConnectionNotFoundError:
+        raise _NOT_FOUND from None
+    except (BankAuthError, BankUnavailableError) as exc:
         raise _bank_error(exc) from None
     return (await service.present(user_id, [connection]))[0]
 

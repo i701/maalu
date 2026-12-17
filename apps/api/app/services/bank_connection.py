@@ -68,13 +68,22 @@ class BankConnectionService:
     def __init__(self, db: AsyncSession) -> None:
         self.db = db
 
-    async def list_for_user(self, user_id: uuid.UUID) -> list[BankConnection]:
+    async def list_for_user(
+        self, user_id: uuid.UUID, *, limit: int | None = None, offset: int = 0
+    ) -> list[BankConnection]:
         stmt = (
             select(BankConnection)
             .where(BankConnection.user_id == user_id)
-            .order_by(BankConnection.created_at)
+            .order_by(BankConnection.created_at, BankConnection.id)
+            .offset(offset)
         )
+        if limit is not None:
+            stmt = stmt.limit(limit)
         return list((await self.db.scalars(stmt)).all())
+
+    async def count_for_user(self, user_id: uuid.UUID) -> int:
+        stmt = select(func.count(BankConnection.id)).where(BankConnection.user_id == user_id)
+        return (await self.db.scalar(stmt)) or 0
 
     async def get(self, user_id: uuid.UUID, connection_id: uuid.UUID, *, lock: bool = False):
         stmt = select(BankConnection).where(
@@ -298,8 +307,22 @@ class BankConnectionService:
             try:
                 self.remember_accounts(connection, await bml.accounts(http, tokens.access_token))
             except (BankAuthError, BankUnavailableError) as exc:
-                # connected all the same: the accounts are listed again on the first fetch
+                # connected all the same: the next read (or `list_accounts`) lists them again
                 connection.last_error = str(exc)
+        await self.db.flush()
+        return connection
+
+    async def list_accounts(self, user_id: uuid.UUID, connection_id: uuid.UUID) -> BankConnection:
+        """Ask the bank again which accounts the sign-in reaches: when it could not say while
+        connecting, or to pick up a new account, without reading the history as a read does.
+        Raises `BankAuthError` (the
+        connection is then `reconnect`) or `BankUnavailableError`."""
+        connection = await self.get(user_id, connection_id, lock=True)
+        async with bml.client() as http:
+            token = await self.access_token(connection, http)
+            found = await self.call(connection, bml.accounts(http, token))
+        self.remember_accounts(connection, found)
+        connection.status, connection.last_error = "ok", None  # the sign-in works after all
         await self.db.flush()
         return connection
 

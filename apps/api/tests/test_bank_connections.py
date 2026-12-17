@@ -13,7 +13,7 @@ from urllib.parse import parse_qs, urlparse
 import httpx
 import pytest
 from app import jobs
-from app.banks import bml
+from app.banks import bml, log_calls
 from app.enums import TransactionType
 from app.models import BankConnection, BankEntry, Transaction
 from app.two_factor import decrypt_secret, encrypt_secret
@@ -70,6 +70,8 @@ class FakeBml:
         self.second: list[dict] | None = None  # a second current account's history, if any
         self.second_currency = "MVR"
         self.today: list[dict] = []  # what happened today and is not settled yet
+        self.dashboard_down = False  # BML's dashboard answering with its HTML page
+        self.dashboard_refuses = False  # ... or with a 401
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path.removeprefix("/internetbanking")
@@ -111,6 +113,10 @@ class FakeBml:
         return response
 
     def api(self, path: str) -> httpx.Response:
+        if path == "/api/mobile/dashboard" and self.dashboard_down:
+            return httpx.Response(200, text="<html>Something went wrong</html>")
+        if path == "/api/mobile/dashboard" and self.dashboard_refuses:
+            return httpx.Response(401, json={"success": False})
         if path == "/api/mobile/dashboard":
             dashboard = [
                 {"id": "casa1", "account": NUMBER, "account_type": "CASA", "alias": "Main",
@@ -1095,6 +1101,41 @@ async def test_a_refused_refresh_asks_to_reconnect(client: AsyncClient, auth, fa
     assert "refresh token" in after["last_error"]
 
 
+async def test_the_connections_list_pages_like_the_others(client: AsyncClient, auth, fake_bml):
+    first = await connect(client, auth)
+    second = await connect(client, auth, token="good-2")  # the first one's token, replaced since
+    resp = await client.get(URL, params={"limit": 1, "offset": 1}, headers=auth)
+    assert [c["id"] for c in resp.json()] == [second["id"]]
+    assert resp.headers["x-total-count"] == "2"
+    every = await client.get(URL, headers=auth)  # no limit: all of them
+    assert [c["id"] for c in every.json()] == [first["id"], second["id"]]
+
+
+async def test_the_accounts_can_be_listed_again_when_connecting_could_not(
+    client: AsyncClient, auth, signup, fake_bml
+):
+    # connected, but BML could not list the accounts then: nothing to fetch into without them
+    fake_bml.dashboard_down = True
+    made = await connect(client, auth)
+    assert (made["accounts"], bool(made["last_error"])) == ([], True)
+    fake_bml.dashboard_down = False
+    bob = await signup("bob@example.com")
+    assert (await client.post(f"{URL}/{made['id']}/accounts", headers=bob)).status_code == 404
+    # a refusal asks for a new sign-in, and a later answer shows the sign-in works after all
+    fake_bml.dashboard_refuses = True
+    assert (await client.post(f"{URL}/{made['id']}/accounts", headers=auth)).status_code == 422
+    assert (await client.get(URL, headers=auth)).json()[0]["status"] == "reconnect"
+    fake_bml.dashboard_refuses = False
+    resp = await client.post(f"{URL}/{made['id']}/accounts", headers=auth)
+    assert resp.status_code == 200, resp.text
+    listed = resp.json()
+    assert ([a["number"] for a in listed["accounts"]], listed["status"], listed["last_error"]) == (
+        [NUMBER, "4111XXXXXXXX2222"],
+        "ok",
+        None,
+    )
+
+
 async def test_connections_are_private_and_can_be_removed(
     client: AsyncClient, auth, signup, fake_bml
 ):
@@ -1334,6 +1375,45 @@ def test_the_keep_fresh_job_is_scheduled():
         p.task.name == "keep_bank_connections_fresh"
         for p in jobs.app.periodic_registry.periodic_tasks.values()
     )
+
+
+async def test_a_429_with_a_count_is_waited_out_and_tried_again(monkeypatch):
+    # a 429 that says how many calls are left (0) used to end the call at once, while one
+    # without the count was waited out and tried again
+    answers = [
+        httpx.Response(429, headers={"x-ratelimit-remaining": "0"}, json={"success": False}),
+        httpx.Response(200, headers={"x-ratelimit-remaining": "59"}, json={"success": True}),
+    ]
+    waits: list[float] = []
+
+    async def wait(seconds: float) -> None:
+        waits.append(seconds)
+
+    monkeypatch.setattr(bml, "_sleep", wait)
+    monkeypatch.setattr(bml, "_transport", httpx.MockTransport(lambda request: answers.pop(0)))
+    async with bml.client() as http:
+        assert await bml._get(http, "token", "/api/mobile/dashboard") == {"success": True}
+    assert waits == [bml.LIMIT_WAIT_SECONDS]
+
+
+async def test_a_long_token_in_a_logged_answer_is_blanked_whole():
+    # the answer is cut to 600 characters for the log; cut before blanking, a 700-character token
+    # lost its closing quote and most of it reached the log
+    lines: list[str] = []
+    handler = logging.Handler()
+    handler.emit = lambda record: lines.append(record.getMessage())  # type: ignore[method-assign]
+    logging.getLogger("maalu.banks").addHandler(handler)
+    hooks = log_calls("bml")
+    request = httpx.Request("POST", "https://bml.invalid/internetbanking/oauth/token")
+    body = {"error": "invalid_request", "refresh_token": "t" * 700}
+    try:
+        await hooks["request"][0](request)
+        await hooks["response"][0](httpx.Response(400, json=body, request=request))
+    finally:
+        logging.getLogger("maalu.banks").removeHandler(handler)
+    text = "\n".join(lines)
+    assert "invalid_request" in text
+    assert "t" * 20 not in text
 
 
 async def test_bank_calls_are_logged_without_tokens(client: AsyncClient, auth, fake_bml):

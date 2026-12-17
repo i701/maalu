@@ -1267,6 +1267,7 @@
       "api": [
         "/api/v1/bank-connections",
         "/api/v1/bank-connections/{connection_id}",
+        "/api/v1/bank-connections/{connection_id}/accounts",
         "/api/v1/bank-connections/{connection_id}/preview",
         "/api/v1/bank-connections/bml/sign-in",
         "/api/v1/bank-connections/bml/sign-in/finish"

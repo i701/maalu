@@ -172,10 +172,10 @@ async def _get(http: httpx.AsyncClient, access_token: str, path: str) -> dict:
         left = response.headers.get("x-ratelimit-remaining", "")
         if left.isdigit():
             _calls_left[http] = int(left)
-            break
-        # no count: a 429, or BML's 500 for a used-up limit (or before this client knew the count)
+        # a 429 (with a count or without), or BML's 500 for a used-up limit, which comes with no
+        # count (when the count left was 0 or 1, or not known yet); a 500 with a count is an error
         limited = response.status_code == 429 or (
-            response.status_code >= 500 and _calls_left.get(http, 0) <= 1
+            response.status_code >= 500 and not left.isdigit() and _calls_left.get(http, 0) <= 1
         )
         if not limited or attempt == 2:
             break
