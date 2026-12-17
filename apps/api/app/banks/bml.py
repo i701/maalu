@@ -233,6 +233,17 @@ class Hold:
     description: str
 
 
+async def today(http: httpx.AsyncClient, access_token: str, account_id: str) -> list[dict]:
+    """Today's rows of a current or savings account, at once. The history lists a row only once
+    BML has settled it, hours later or the next day; this list (`history/today`, which BML's own
+    app and the i701bmlbot read, not in Thijooree's notes) has it as soon as it happens, in the
+    same shape: the same fields and an id like the settled row's (`FT263517Z2R1\\MV2`; seen on a
+    real account, 2026-12-17). An empty list may come as "No records found", read as none."""
+    body = await _get(http, access_token, f"/api/mobile/account/{account_id}/history/today")
+    payload = body.get("payload") or {}
+    return list(payload.get("history") or []) if isinstance(payload, dict) else []
+
+
 async def holds(http: httpx.AsyncClient, access_token: str, account_id: str) -> list[Hold]:
     """What BML is holding on a current or savings account. The fields are Thijooree's
     (`LockedID`, `FromDate`, `LockedAmount`, `Description`); none has been seen on a real account

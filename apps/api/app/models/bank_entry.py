@@ -69,7 +69,7 @@ class BankEntry(Base):
     )
     kind: Mapped[str] = mapped_column(String(8))  # "booked" or "hold"
     external_id: Mapped[str] = mapped_column(String(100))  # the bank's id for the row or hold
-    state: Mapped[str] = mapped_column(String(16))  # "booked", "pending" or "released"
+    state: Mapped[str] = mapped_column(String(16))  # "booked", "today", "pending" or "released"
     type: Mapped[TransactionType] = mapped_column(_enum(TransactionType))
     amount: Mapped[Decimal] = mapped_column(Numeric(19, 4))  # positive; `type` is the direction
     currency: Mapped[str] = mapped_column(String(3))
