@@ -135,6 +135,7 @@ export type BankAccountLink = Schemas["BankAccountLink"];
 export type BankRow = Schemas["BankRowResponse"];
 export type BankLedgerSummary = Schemas["BankLedgerSummary"];
 export type BankLedgerRow = Schemas["BankLedgerRow"];
+export type BmlSignInStart = Schemas["BmlSignInStart"];
 /** What an account's bank rows can be narrowed to. */
 export const BANK_LEDGER_SHOWS = ["waiting", "left_out", "not_settled"] as const;
 export type BankLedgerShow = (typeof BANK_LEDGER_SHOWS)[number];

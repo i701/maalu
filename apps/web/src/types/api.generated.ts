@@ -872,6 +872,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bank-connections/bml/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Bml Sign In
+         * @description Start connecting BML through its own sign-in: open `url` in a browser signed in to BML
+         *     Internet Banking (password and code on BML's site, never here). BML then sends the browser to
+         *     its app's address with a code (the page may not load); send that address back to `.../finish`
+         *     with `link` within 15 minutes. Nothing is stored until then.
+         */
+        post: operations["start_bml_sign_in_api_v1_bank_connections_bml_sign_in_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-connections/bml/sign-in/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish Bml Sign In
+         * @description Finish connecting BML: the code in the address BML's sign-in ended on is swapped for tokens
+         *     and the connection made, as with a device id and refresh token. 422 when the sign-in ran out
+         *     or BML refuses the code (it works once, for a few minutes).
+         */
+        post: operations["finish_bml_sign_in_api_v1_bank_connections_bml_sign_in_finish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/bank-connections/entries/{entry_id}/bring-back": {
         parameters: {
             query?: never;
@@ -4016,6 +4061,34 @@ export interface components {
         BankUnlink: {
             /** Number */
             number: string;
+        };
+        /** BmlSignInFinish */
+        BmlSignInFinish: {
+            /**
+             * Address
+             * @description The whole address BML's sign-in ended on (app.bankofmaldives.com.mv/oauth/mobile-callback?code=...), or just the code
+             */
+            address: string;
+            /** Link */
+            link: string;
+            /**
+             * Read From
+             * @description As in connecting: left out, everything the bank keeps
+             */
+            read_from?: string | null;
+        };
+        /** BmlSignInStart */
+        BmlSignInStart: {
+            /**
+             * Link
+             * @description Sealed: send it back with the address BML ends on. Good for 15 minutes
+             */
+            link: string;
+            /**
+             * Url
+             * @description BML's own sign-in, to open in a browser signed in to BML Internet Banking
+             */
+            url: string;
         };
         /** Body_login_api_v1_auth_login_post */
         Body_login_api_v1_auth_login_post: {
@@ -9051,6 +9124,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BankLedgerSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_bml_sign_in_api_v1_bank_connections_bml_sign_in_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BmlSignInStart"];
+                };
+            };
+        };
+    };
+    finish_bml_sign_in_api_v1_bank_connections_bml_sign_in_finish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BmlSignInFinish"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankConnectionResponse"];
                 };
             };
             /** @description Validation Error */

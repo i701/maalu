@@ -11,14 +11,17 @@ With only these, Maalu can read but not move money: a transfer needs an authenti
 """
 
 import asyncio
+import base64
 import hashlib
 import logging
 import re
+import secrets
 import weakref
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
+from urllib.parse import parse_qs, urlencode, urlparse
 
 import httpx
 
@@ -69,6 +72,11 @@ _ACCOUNT_NUMBER = re.compile(r"^\d{10,20}$")
 _CARD_PLACE = re.compile(r"^(?P<town>.*?)\s*(?P<country>[A-Z]{2})\s+[A-Z]{2}\s+\d{6}$")
 _TOWN = re.compile(r"[A-Za-z][A-Za-z ]*")
 _CHANNELS = frozenset({"internet banking", "mobile banking"})
+
+
+# Where BML sends the browser after its sign-in: its own app's address, which a page of ours cannot
+# catch, so the address is pasted back (it may show a 404; that is fine).
+REDIRECT_URI = "https://app.bankofmaldives.com.mv/oauth/mobile-callback"
 
 
 @dataclass(frozen=True)
@@ -382,3 +390,91 @@ def row_key(item: dict, amount: Decimal, balance: Decimal | None) -> str:
         base = "bml:" + hashlib.sha256(raw.encode()).hexdigest()[:24]
     after = format(balance, "f") if balance is not None else ""
     return f"{base}|{format(amount, 'f')}|{after}"[:100]
+
+
+# --- signing in: BML's app's own PKCE flow, in the browser's BML session ------------------------
+
+
+def _url64(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
+@dataclass(frozen=True)
+class SignIn:
+    """One sign-in started: open `url` in a browser signed in to BML Internet Banking; BML sends
+    it on to `REDIRECT_URI` with a code, which `exchange_code` swaps for tokens with `verifier`."""
+
+    device_id: str
+    verifier: str
+    state: str
+    url: str
+
+
+def start_sign_in() -> SignIn:
+    device_id = secrets.token_hex(8)
+    verifier = _url64(secrets.token_bytes(72))
+    challenge = _url64(hashlib.sha256(verifier.encode()).digest())
+    state = _url64(secrets.token_bytes(16))
+    query = {
+        "redirect_uri": REDIRECT_URI,
+        "client_id": CLIENT_ID,
+        "response_type": "code",
+        "state": state,
+        "nonce": _url64(secrets.token_bytes(12)),
+        "code_challenge": challenge,
+        "code_challenge_method": "S256",
+        "Device-ID": device_id,
+        "User-Agent": APP_USER_AGENT,
+        "x-app-version": APP_VERSION,
+    }
+    return SignIn(device_id, verifier, state, f"{BASE_URL}/oauth/authorize?{urlencode(query)}")
+
+
+def code_from(pasted: str, state: str | None = None) -> str:
+    """The `code` in the address BML ended on, or the text itself when only the code was pasted.
+    With `state`, an address carrying another sign-in's state is refused (`BankAuthError`)."""
+    pasted = pasted.strip()
+    query = parse_qs(urlparse(pasted).query)
+    found = query.get("code")
+    if not found:
+        if "://" in pasted or "?" in pasted:
+            raise BankAuthError("That address has no code from BML: copy the whole address again")
+        return pasted
+    if state is not None and query.get("state", [state])[0] != state:
+        raise BankAuthError("That address is from another sign-in: start again")
+    return found[0]
+
+
+async def exchange_code(
+    http: httpx.AsyncClient, device_id: str, verifier: str, code: str
+) -> Tokens:
+    """Swap the code from BML's sign-in for tokens. Raises `BankAuthError` when BML refuses it (it
+    works once, and only for a few minutes)."""
+    response = await http.post(
+        "/oauth/token",
+        data={
+            "Device-ID": device_id,
+            "code": code,
+            "grant_type": "authorization_code",
+            "User-Agent": APP_USER_AGENT,
+            "redirect_uri": REDIRECT_URI,
+            "code_verifier": verifier,
+            "client_id": CLIENT_ID,
+            "x-app-version": APP_VERSION,
+        },
+        headers={"User-Agent": WEB_USER_AGENT},
+    )
+    try:
+        body = response.json()
+    except ValueError:
+        body = {}
+    if not body.get("refresh_token") or not body.get("access_token"):
+        raise BankAuthError(
+            "BML did not take that sign-in: the code works once and for a few minutes. Start again"
+        )
+    seconds = int(body.get("expires_in") or 3600)
+    return Tokens(
+        access_token=body["access_token"],
+        refresh_token=body["refresh_token"],
+        expires_at=datetime.now(UTC) + timedelta(seconds=seconds),
+    )

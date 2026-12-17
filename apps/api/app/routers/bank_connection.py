@@ -21,6 +21,8 @@ from app.schemas import (
     BankLink,
     BankRowResponse,
     BankUnlink,
+    BmlSignInFinish,
+    BmlSignInStart,
     ImportPreview,
 )
 from app.services import (
@@ -57,6 +59,34 @@ async def create_bank_connection(
     token). It is tried at once; BML may replace it, so do not use that token anywhere else."""
     try:
         connection = await service.create(user_id, data)
+    except (BankAuthError, BankUnavailableError) as exc:
+        raise _bank_error(exc) from None
+    return (await service.present(user_id, [connection]))[0]
+
+
+@router.post("/bml/sign-in", response_model=BmlSignInStart)
+async def start_bml_sign_in(user_id: CurrentUserId, service: BankConnectionServiceDep):
+    """Start connecting BML through its own sign-in: open `url` in a browser signed in to BML
+    Internet Banking (password and code on BML's site, never here). BML then sends the browser to
+    its app's address with a code (the page may not load); send that address back to `.../finish`
+    with `link` within 15 minutes. Nothing is stored until then."""
+    url, link = service.start_sign_in(user_id)
+    return BmlSignInStart(url=url, link=link)
+
+
+@router.post(
+    "/bml/sign-in/finish",
+    response_model=BankConnectionResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def finish_bml_sign_in(
+    data: BmlSignInFinish, user_id: CurrentUserId, service: BankConnectionServiceDep
+):
+    """Finish connecting BML: the code in the address BML's sign-in ended on is swapped for tokens
+    and the connection made, as with a device id and refresh token. 422 when the sign-in ran out
+    or BML refuses the code (it works once, for a few minutes)."""
+    try:
+        connection = await service.finish_sign_in(user_id, data)
     except (BankAuthError, BankUnavailableError) as exc:
         raise _bank_error(exc) from None
     return (await service.present(user_id, [connection]))[0]

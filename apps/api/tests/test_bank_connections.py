@@ -1,11 +1,14 @@
 """Bank connections against a fake BML (httpx.MockTransport): no request leaves the test. All
 numbers, names and ids are made up."""
 
+import base64
+import hashlib
 import json
 import logging
 import uuid
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
+from urllib.parse import parse_qs, urlparse
 
 import httpx
 import pytest
@@ -53,6 +56,10 @@ PAGES = [
 class FakeBml:
     def __init__(self) -> None:
         self.refresh_tokens = {"good-1": "good-2", "good-2": "good-3"}
+        self.devices = {"dev-1"}  # device ids BML made tokens for
+        # BML's own sign-in: the one code it hands the browser, and the PKCE challenge it kept
+        self.code: str | None = "code-1"
+        self.challenge: str | None = None
         self.requests: list[str] = []
         # like BML: API calls left this minute, sent as x-ratelimit-remaining; when none are left
         # BML answers 500 "Something went wrong" with no count. None: no limit, no header.
@@ -69,8 +76,26 @@ class FakeBml:
         self.requests.append(path)
         if path == "/oauth/token":
             form = dict(httpx.QueryParams(request.content.decode()))
+            if form.get("grant_type") == "authorization_code":
+                verifier = form.get("code_verifier", "").encode()
+                challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier).digest())
+                if (
+                    form.get("code") != self.code
+                    or challenge.rstrip(b"=").decode() != self.challenge
+                ):
+                    return httpx.Response(400, json={"error": "invalid_grant"})
+                self.code = None  # it works once
+                self.devices.add(form["Device-ID"])
+                return httpx.Response(
+                    200,
+                    json={
+                        "access_token": "acc-good-1",
+                        "refresh_token": "good-1",
+                        "expires_in": 3600,
+                    },
+                )
             new = self.refresh_tokens.pop(form.get("refresh_token", ""), None)
-            if new is None or form.get("Device-ID") != "dev-1":
+            if new is None or form.get("Device-ID") not in self.devices:
                 return httpx.Response(401, json={"error": "invalid_grant"})
             return httpx.Response(
                 200, json={"access_token": f"acc-{new}", "refresh_token": new, "expires_in": 3600}
@@ -1011,6 +1036,54 @@ async def test_an_account_the_sign_in_does_not_reach_is_refused(
     connection = await connect(client, auth)
     resp = await fetch(client, auth, connection, account, expect=422)
     assert "account number the bank shows" in resp["detail"]
+
+
+async def start_sign_in(client, auth, fake_bml) -> tuple[dict, dict]:
+    resp = await client.post(f"{URL}/bml/sign-in", headers=auth)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    query = parse_qs(urlparse(body["url"]).query)
+    fake_bml.challenge = query["code_challenge"][0]  # what BML keeps from its sign-in page
+    return body, query
+
+
+async def test_connecting_through_bmls_own_sign_in(client: AsyncClient, auth, fake_bml):
+    body, query = await start_sign_in(client, auth, fake_bml)
+    assert body["url"].startswith(f"{bml.BASE_URL}/oauth/authorize?")
+    assert (query["client_id"], query["code_challenge_method"]) == ([bml.CLIENT_ID], ["S256"])
+    # BML sends the browser on to its app's address; that address is pasted back
+    address = f"{bml.REDIRECT_URI}?code=code-1&state={query['state'][0]}"
+    finish = {"link": body["link"], "address": address, "read_from": READ_FROM}
+    made = await client.post(f"{URL}/bml/sign-in/finish", json=finish, headers=auth)
+    assert made.status_code == 201, made.text
+    assert made.json()["accounts"][0]["number"] == NUMBER
+    again = await client.post(f"{URL}/bml/sign-in/finish", json=finish, headers=auth)
+    assert again.status_code == 422  # BML's code works once
+    assert "Start again" in again.json()["detail"]
+
+
+async def test_a_sign_in_is_finished_only_by_its_own_start(
+    client: AsyncClient, auth, signup, fake_bml
+):
+    body, query = await start_sign_in(client, auth, fake_bml)
+    other = f"{bml.REDIRECT_URI}?code=code-1&state=someone-else"
+    resp = await client.post(
+        f"{URL}/bml/sign-in/finish", json={"link": body["link"], "address": other}, headers=auth
+    )
+    assert "another sign-in" in resp.json()["detail"]
+    address = f"{bml.REDIRECT_URI}?code=code-1&state={query['state'][0]}"
+    bob = await signup("bob@example.com")
+    for link, who in ((body["link"], bob), ("not-a-sign-in", auth)):
+        resp = await client.post(
+            f"{URL}/bml/sign-in/finish", json={"link": link, "address": address}, headers=who
+        )
+        assert (resp.status_code, "run out" in resp.json()["detail"]) == (422, True)
+    no_code = await client.post(
+        f"{URL}/bml/sign-in/finish",
+        json={"link": body["link"], "address": bml.REDIRECT_URI},
+        headers=auth,
+    )
+    assert "no code" in no_code.json()["detail"]
 
 
 async def test_a_refused_refresh_asks_to_reconnect(client: AsyncClient, auth, fake_bml):

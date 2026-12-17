@@ -9,89 +9,46 @@
 4. It swaps the code for tokens and prints the device id and refresh token to paste into Maalu,
    and the accounts BML lists, with their numbers.
 
-It runs BML's app's own PKCE exchange, the same one `bml.refresh` continues from. Nothing is saved
-and your password never passes through here. The code works once and only for a few minutes.
+It runs BML's app's own PKCE exchange (`bml.start_sign_in`, `bml.exchange_code`), the same one
+Maalu's Connect BML dialog runs on the server; this is for a server with no browser at hand.
+Nothing is saved and your password never passes through here. The code works once and only for
+a few minutes.
 """
 
 import asyncio
-import base64
-import hashlib
-import secrets
 import sys
-from urllib.parse import parse_qs, urlencode, urlparse
 
 from app.banks import BankAuthError, BankUnavailableError, bml
 
-REDIRECT_URI = "https://app.bankofmaldives.com.mv/oauth/mobile-callback"
-
-
-def _url64(raw: bytes) -> str:
-    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
-
-
-def _code_from(pasted: str) -> str:
-    """The `code` from the callback address, or the text itself when only the code was pasted."""
-    pasted = pasted.strip()
-    found = parse_qs(urlparse(pasted).query).get("code")
-    return found[0] if found else pasted
-
 
 def main() -> int:
-    device_id = secrets.token_hex(8)
-    verifier = _url64(secrets.token_bytes(72))
-    challenge = _url64(hashlib.sha256(verifier.encode()).digest())
-    query = {
-        "redirect_uri": REDIRECT_URI,
-        "client_id": bml.CLIENT_ID,
-        "response_type": "code",
-        "state": _url64(secrets.token_bytes(16)),
-        "nonce": _url64(secrets.token_bytes(12)),
-        "code_challenge": challenge,
-        "code_challenge_method": "S256",
-        "Device-ID": device_id,
-        "User-Agent": bml.APP_USER_AGENT,
-        "x-app-version": bml.APP_VERSION,
-    }
+    sign_in = bml.start_sign_in()
     print("\nSigned in to BML Internet Banking in your browser? Open this link in that browser:\n")
-    print(f"{bml.BASE_URL}/oauth/authorize?{urlencode(query)}\n")
+    print(f"{sign_in.url}\n")
     try:
         pasted = input("Paste the address it ends on (app.bankofmaldives.com.mv/...?code=...): ")
     except EOFError:
         return 1
-    code = _code_from(pasted)
+    try:
+        code = bml.code_from(pasted, sign_in.state)
+    except BankAuthError as exc:
+        print(exc)
+        return 1
     if not code:
         print("No code there.")
         return 1
-    return asyncio.run(_exchange(device_id, verifier, code))
+    return asyncio.run(_exchange(sign_in, code))
 
 
-async def _exchange(device_id: str, verifier: str, code: str) -> int:
+async def _exchange(sign_in: bml.SignIn, code: str) -> int:
     async with bml.client() as http:
-        response = await http.post(
-            "/oauth/token",
-            data={
-                "Device-ID": device_id,
-                "code": code,
-                "grant_type": "authorization_code",
-                "User-Agent": bml.APP_USER_AGENT,
-                "redirect_uri": REDIRECT_URI,
-                "code_verifier": verifier,
-                "client_id": bml.CLIENT_ID,
-                "x-app-version": bml.APP_VERSION,
-            },
-            headers={"User-Agent": bml.WEB_USER_AGENT},
-        )
         try:
-            tokens = response.json()
-        except ValueError:
-            tokens = {}
-        if not tokens.get("refresh_token"):
-            print(f"\nBML did not give a token (HTTP {response.status_code}):")
-            print(response.text[:300])
-            print("The code works once and for a few minutes: run this again for a new link.")
+            tokens = await bml.exchange_code(http, sign_in.device_id, sign_in.verifier, code)
+        except (BankAuthError, BankUnavailableError) as exc:
+            print(f"\n{exc}")
             return 1
         try:
-            found = await bml.accounts(http, tokens["access_token"])
+            found = await bml.accounts(http, tokens.access_token)
         except (BankAuthError, BankUnavailableError) as exc:
             found = []
             print(f"\n(Got the token, but listing the accounts failed: {exc})")
@@ -100,8 +57,8 @@ async def _exchange(device_id: str, verifier: str, code: str) -> int:
     for a in found:
         print(f"  {a.number:<20} {a.kind:<5} {a.currency}  {a.name}")
     print("\nPaste these two into Maalu > Settings > Bank connections > Connect BML:\n")
-    print(f"  Device id:      {device_id}")
-    print(f"  Refresh token:  {tokens['refresh_token']}\n")
+    print(f"  Device id:      {sign_in.device_id}")
+    print(f"  Refresh token:  {tokens.refresh_token}\n")
     print("Use this refresh token only in Maalu: BML replaces it when it is used.")
     return 0
 

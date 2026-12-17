@@ -1,62 +1,172 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 import { useSheet } from "#/lib/sheet";
 import { useAction } from "#/lib/use-action";
-import { bmlConnectionSchema, connectBmlFn } from "#/server/bank-connections";
+import {
+	bmlConnectionSchema,
+	bmlSignInSchema,
+	connectBmlFn,
+	finishBmlSignInFn,
+	startBmlSignInFn,
+} from "#/server/bank-connections";
+import type { BmlSignInStart } from "#/types/api";
 import FormDialog from "../FormDialog";
 import FormTextField from "../FormTextField";
 
-/** Connect BML with the device id and refresh token `just bml-link` prints. Maalu never sees the
- * BML password or the authenticator secret. */
+/** Start a BML sign-in on the server: its link and sealed note, or why it could not start. */
+function beginSignIn(done: (started: BmlSignInStart | null, error: string | null) => void) {
+	void startBmlSignInFn().then((res) => done(res.ok ? res.data : null, res.ok ? null : res.error));
+}
+
+/**
+ * Connect BML through its own sign-in: open BML's sign-in from here in a browser signed in to BML
+ * Internet Banking, then paste back the address it ends on, and Maalu does the rest on the server
+ * (`POST /bank-connections/bml/sign-in`, then `.../finish`). Or, for a device id and refresh token
+ * from `just bml-link`, paste those. Maalu never sees the BML password or the authenticator secret.
+ */
 export default function ConnectBmlDialog({ onClose }: { onClose: () => void }) {
 	const { run, pending, error } = useAction();
 	const sheet = useSheet(onClose);
-	const { control, handleSubmit } = useForm({
+	const [withToken, setWithToken] = useState(false);
+	// the sign-in started for this dialog: BML's link, and the sealed note finishing it needs
+	const [started, setStarted] = useState<BmlSignInStart | null>(null);
+	const [startError, setStartError] = useState<string | null>(null);
+	const signIn = useForm({
+		resolver: zodResolver(bmlSignInSchema),
+		defaultValues: { address: "" },
+	});
+	const token = useForm({
 		resolver: zodResolver(bmlConnectionSchema),
 		defaultValues: { device_id: "", refresh_token: "" },
 	});
 
-	async function submit(values: z.output<typeof bmlConnectionSchema>) {
+	useEffect(() => {
+		let current = true;
+		beginSignIn((begun, failed) => {
+			if (!current) return;
+			setStarted(begun);
+			setStartError(failed);
+		});
+		return () => {
+			current = false;
+		};
+	}, []);
+
+	async function finish(values: z.output<typeof bmlSignInSchema>) {
+		if (!started) return;
+		const data = { link: started.link, address: values.address };
+		if (await run(() => finishBmlSignInFn({ data }))) sheet.close();
+	}
+
+	async function connect(values: z.output<typeof bmlConnectionSchema>) {
 		if (await run(() => connectBmlFn({ data: values }))) sheet.close();
 	}
 
 	return (
 		<FormDialog
 			title="Connect BML"
-			error={error}
+			error={error ?? (withToken ? null : startError)}
 			pending={pending}
-			onSubmit={handleSubmit(submit)}
+			onSubmit={withToken ? token.handleSubmit(connect) : signIn.handleSubmit(finish)}
 			sheet={sheet}
 			fullWidth
 			submitLabel="Connect"
+			submitDisabled={!withToken && !started}
 		>
-			<Stack sx={{ gap: 2 }}>
-				<Typography variant="body2" sx={{ color: "text.secondary" }}>
-					Sign in to BML Internet Banking in your browser, run <code>just bml-link</code> on the
-					Maalu server and follow it, then paste the device id and refresh token it prints. Maalu
-					tries them at once and keeps them encrypted. It can read your accounts but not move money.
-					Don&apos;t use this refresh token anywhere else: BML may replace it.
-				</Typography>
-				<FormTextField
-					control={control}
-					name="device_id"
-					label="Device id"
-					autoComplete="off"
-					slotProps={{ htmlInput: { spellCheck: false } }}
-				/>
-				<FormTextField
-					control={control}
-					name="refresh_token"
-					label="Refresh token"
-					autoComplete="off"
-					multiline
-					minRows={3}
-					slotProps={{ htmlInput: { spellCheck: false } }}
-				/>
-			</Stack>
+			{withToken ? (
+				<Stack sx={{ gap: 2 }}>
+					<Typography variant="body2" sx={{ color: "text.secondary" }}>
+						Paste the device id and refresh token <code>just bml-link</code> printed on the Maalu
+						server. Maalu tries them at once and keeps them encrypted. Don&apos;t use this refresh
+						token anywhere else: BML may replace it.
+					</Typography>
+					<FormTextField
+						control={token.control}
+						name="device_id"
+						label="Device id"
+						autoComplete="off"
+						slotProps={{ htmlInput: { spellCheck: false } }}
+					/>
+					<FormTextField
+						control={token.control}
+						name="refresh_token"
+						label="Refresh token"
+						autoComplete="off"
+						multiline
+						minRows={3}
+						slotProps={{ htmlInput: { spellCheck: false } }}
+					/>
+					<Button
+						size="small"
+						sx={{ alignSelf: "flex-start", ml: -1 }}
+						onClick={() => setWithToken(false)}
+					>
+						Sign in to BML instead
+					</Button>
+				</Stack>
+			) : (
+				<Stack sx={{ gap: 2 }}>
+					<Typography variant="body2" sx={{ color: "text.secondary" }}>
+						1. Sign in to BML Internet Banking in this browser, on BML&apos;s own site, then open
+						BML&apos;s sign-in for Maalu:
+					</Typography>
+					<Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}>
+						<Button
+							variant="contained"
+							component="a"
+							href={started?.url}
+							target="_blank"
+							rel="noopener noreferrer"
+							disabled={!started}
+						>
+							Open BML sign-in
+						</Button>
+						<Button
+							onClick={() => {
+								setStarted(null);
+								signIn.reset();
+								beginSignIn((begun, failed) => {
+									setStarted(begun);
+									setStartError(failed);
+								});
+							}}
+						>
+							Start again
+						</Button>
+					</Stack>
+					<Typography variant="body2" sx={{ color: "text.secondary" }}>
+						2. BML then opens a page at app.bankofmaldives.com.mv that may not load: that is fine.
+						Copy its whole address and paste it here within a few minutes.
+					</Typography>
+					<FormTextField
+						control={signIn.control}
+						name="address"
+						label="The address BML ended on"
+						placeholder="https://app.bankofmaldives.com.mv/oauth/mobile-callback?code=…"
+						autoComplete="off"
+						multiline
+						minRows={2}
+						slotProps={{ htmlInput: { spellCheck: false } }}
+					/>
+					<Typography variant="caption" sx={{ color: "text.secondary" }}>
+						Do this on a computer: on a phone with BML&apos;s app, that address may open the app
+						instead. Your password and code stay on BML&apos;s site; Maalu keeps a token that can
+						read your accounts but not move money.
+					</Typography>
+					<Button
+						size="small"
+						sx={{ alignSelf: "flex-start", ml: -1 }}
+						onClick={() => setWithToken(true)}
+					>
+						Use a device id and refresh token instead
+					</Button>
+				</Stack>
+			)}
 		</FormDialog>
 	);
 }

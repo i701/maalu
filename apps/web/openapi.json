@@ -2245,6 +2245,62 @@
         "title": "BankUnlink",
         "type": "object"
       },
+      "BmlSignInFinish": {
+        "properties": {
+          "address": {
+            "description": "The whole address BML's sign-in ended on (app.bankofmaldives.com.mv/oauth/mobile-callback?code=...), or just the code",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Address",
+            "type": "string"
+          },
+          "link": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Link",
+            "type": "string"
+          },
+          "read_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As in connecting: left out, everything the bank keeps",
+            "title": "Read From"
+          }
+        },
+        "required": [
+          "link",
+          "address"
+        ],
+        "title": "BmlSignInFinish",
+        "type": "object"
+      },
+      "BmlSignInStart": {
+        "properties": {
+          "link": {
+            "description": "Sealed: send it back with the address BML ends on. Good for 15 minutes",
+            "title": "Link",
+            "type": "string"
+          },
+          "url": {
+            "description": "BML's own sign-in, to open in a browser signed in to BML Internet Banking",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "link"
+        ],
+        "title": "BmlSignInStart",
+        "type": "object"
+      },
       "Body_login_api_v1_auth_login_post": {
         "properties": {
           "client_id": {
@@ -13063,6 +13119,80 @@
           }
         ],
         "summary": "Bank Ledger Summary",
+        "tags": [
+          "bank-connections"
+        ]
+      }
+    },
+    "/api/v1/bank-connections/bml/sign-in": {
+      "post": {
+        "description": "Start connecting BML through its own sign-in: open `url` in a browser signed in to BML\nInternet Banking (password and code on BML's site, never here). BML then sends the browser to\nits app's address with a code (the page may not load); send that address back to `.../finish`\nwith `link` within 15 minutes. Nothing is stored until then.",
+        "operationId": "start_bml_sign_in_api_v1_bank_connections_bml_sign_in_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BmlSignInStart"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Start Bml Sign In",
+        "tags": [
+          "bank-connections"
+        ]
+      }
+    },
+    "/api/v1/bank-connections/bml/sign-in/finish": {
+      "post": {
+        "description": "Finish connecting BML: the code in the address BML's sign-in ended on is swapped for tokens\nand the connection made, as with a device id and refresh token. 422 when the sign-in ran out\nor BML refuses the code (it works once, for a few minutes).",
+        "operationId": "finish_bml_sign_in_api_v1_bank_connections_bml_sign_in_finish_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BmlSignInFinish"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankConnectionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Finish Bml Sign In",
         "tags": [
           "bank-connections"
         ]

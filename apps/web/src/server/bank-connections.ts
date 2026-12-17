@@ -7,6 +7,7 @@ import {
 	type BankLedgerRow,
 	type BankLedgerSummary,
 	type BankRow,
+	type BmlSignInStart,
 	type ImportPreview,
 } from "#/types/api";
 import { apiRequest } from "./api";
@@ -16,6 +17,27 @@ export const bmlConnectionSchema = z.object({
 	device_id: z.string().trim().min(1, "Paste the device id").max(100),
 	refresh_token: z.string().trim().min(1, "Paste the refresh token").max(4000),
 });
+
+/** Start connecting BML through its own sign-in: a link to open in a browser signed in to BML
+ * Internet Banking, and a sealed note to send back with the address it ends on (15 minutes). */
+export const startBmlSignInFn = createServerFn({ method: "POST" }).handler(async () =>
+	apiRequest<BmlSignInStart>("/bank-connections/bml/sign-in", { method: "POST" }),
+);
+
+/** What finishing BML's sign-in takes: the address it ended on (or just its code). */
+export const bmlSignInSchema = z.object({
+	address: z.string().trim().min(1, "Paste the address BML's sign-in ended on").max(4000),
+});
+
+/** Finish connecting BML: Maalu swaps the code in that address for tokens and connects. */
+export const finishBmlSignInFn = createServerFn({ method: "POST" })
+	.validator(bmlSignInSchema.extend({ link: z.string().min(1).max(2000) }))
+	.handler(async ({ data }) =>
+		apiRequest<BankConnection>("/bank-connections/bml/sign-in/finish", {
+			method: "POST",
+			body: { link: data.link, address: data.address },
+		}),
+	);
 
 /** Your bank connections and the accounts each reaches, matched to yours by number. */
 export const listBankConnectionsFn = createServerFn({ method: "GET" }).handler(async () =>

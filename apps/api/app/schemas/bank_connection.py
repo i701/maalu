@@ -154,3 +154,25 @@ class BankLedgerRow(BaseModel):
         '"ignored": left out on purpose'
     )
     transaction_id: uuid.UUID | None
+
+
+class BmlSignInStart(BaseModel):
+    url: str = Field(
+        description="BML's own sign-in, to open in a browser signed in to BML Internet Banking"
+    )
+    link: str = Field(
+        description="Sealed: send it back with the address BML ends on. Good for 15 minutes"
+    )
+
+
+class BmlSignInFinish(BaseModel):
+    link: Annotated[str, StringConstraints(min_length=1, max_length=2000)]
+    address: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)
+    ] = Field(
+        description="The whole address BML's sign-in ended on "
+        "(app.bankofmaldives.com.mv/oauth/mobile-callback?code=...), or just the code"
+    )
+    read_from: dt.date | None = Field(
+        default=None, description="As in connecting: left out, everything the bank keeps"
+    )

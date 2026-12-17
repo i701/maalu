@@ -19,6 +19,7 @@ from app.schemas import (
     BankConnectionCreate,
     BankConnectionResponse,
     BankLink,
+    BmlSignInFinish,
 )
 from app.schemas.account import normalize_account_number
 from app.services.account import AccountNotFoundError, AccountService
@@ -34,6 +35,8 @@ EXPIRY_MARGIN = timedelta(minutes=2)
 # 21 days; how long a refresh token lasts is not known). Each refresh replaces the refresh token,
 # so refreshing more often only adds chances to lose one in flight.
 KEEP_FRESH_EVERY = timedelta(hours=12)
+# How long a started BML sign-in can be finished (BML's own code lasts only minutes).
+SIGN_IN_FOR = timedelta(minutes=15)
 
 logger = logging.getLogger("maalu.banks.connections")
 
@@ -299,6 +302,47 @@ class BankConnectionService:
                 connection.last_error = str(exc)
         await self.db.flush()
         return connection
+
+    # --- connecting through BML's sign-in in the browser --------------------------------------
+
+    @staticmethod
+    def start_sign_in(user_id: uuid.UUID) -> tuple[str, str]:
+        """BML's sign-in link, and a sealed note of what finishing it needs (the device id, the
+        PKCE verifier, the state, whose it is and until when), so nothing is stored meanwhile."""
+        sign_in = bml.start_sign_in()
+        note = {
+            "user": str(user_id),
+            "device_id": sign_in.device_id,
+            "verifier": sign_in.verifier,
+            "state": sign_in.state,
+            "until": (datetime.now(UTC) + SIGN_IN_FOR).isoformat(),
+        }
+        return sign_in.url, encrypt_secret(json.dumps(note))
+
+    async def finish_sign_in(self, user_id: uuid.UUID, data: BmlSignInFinish) -> BankConnection:
+        """Swap the code in the address BML's sign-in ended on for tokens, and connect with them
+        (as `create`). Raises `BankAuthError` for a sign-in that ran out, another's, or a code BML
+        refuses."""
+        opened = decrypt_secret(data.link)
+        note = json.loads(opened) if opened else None
+        if (
+            not note
+            or note.get("user") != str(user_id)
+            or datetime.fromisoformat(note["until"]) < datetime.now(UTC)
+        ):
+            raise BankAuthError("This sign-in has run out: start again")
+        code = bml.code_from(data.address, note["state"])
+        async with bml.client() as http:
+            tokens = await bml.exchange_code(http, note["device_id"], note["verifier"], code)
+        return await self.create(
+            user_id,
+            BankConnectionCreate(
+                bank="bml",
+                device_id=note["device_id"],
+                refresh_token=tokens.refresh_token,
+                read_from=data.read_from,
+            ),
+        )
 
     async def delete(self, user_id: uuid.UUID, connection_id: uuid.UUID) -> None:
         await self.db.delete(await self.get(user_id, connection_id))

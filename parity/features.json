@@ -1250,7 +1250,7 @@
       "summary": "Connect a bank and fetch an account's new rows into the import review, instead of downloading a statement. Maalu keeps only what reading needs, never a password or an authenticator secret.",
       "web": {
         "status": "partial",
-        "note": "BML current and savings accounts, connected with the device id and refresh token `just bml-link` gets from the BML sign-in in the browser; rows come through the bank ledger. MIB, Fahipay and BML cards are not built.",
+        "note": "BML current and savings accounts, connected from Settings through BML's own sign-in in the browser (open it, paste back the address it ends on), or with the device id and refresh token `just bml-link` prints; rows come through the bank ledger. MIB, Fahipay and BML cards are not built.",
         "evidence": [
           "apps/web/src/components/bank-connections/BankConnectionsCard.tsx",
           "apps/web/src/components/import/UploadCard.tsx"
@@ -1267,7 +1267,9 @@
       "api": [
         "/api/v1/bank-connections",
         "/api/v1/bank-connections/{connection_id}",
-        "/api/v1/bank-connections/{connection_id}/preview"
+        "/api/v1/bank-connections/{connection_id}/preview",
+        "/api/v1/bank-connections/bml/sign-in",
+        "/api/v1/bank-connections/bml/sign-in/finish"
       ]
     },
     {
