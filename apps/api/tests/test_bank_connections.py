@@ -491,6 +491,31 @@ async def test_todays_rows_come_in_before_bml_settles_them(client: AsyncClient, 
     assert len(await transactions_of(client, auth, account)) == len(made)  # nothing twice
 
 
+async def test_a_todays_row_listed_with_another_balance_is_still_one_row(
+    client: AsyncClient, auth, fake_bml
+):
+    # seen on a real account: BML's today list worked the 1.20's balance out again (21.91, then
+    # 6.91) once a later 15 came in, though it is the one payment
+    account = await make_account(client, auth, account_number=NUMBER)
+    connection = await connect(client, auth)
+    await link(client, auth, connection, account, since=None)
+    fake_bml.today = [today_row(balance=21.91)]
+    await read_now(client, auth, connection)
+    later = {**today_row("FT2\\B26", reference="FT2\\B26", balance=8.11), "amount": -15}
+    fake_bml.today = [later, today_row(balance=6.91)]
+    await read_now(client, auth, connection)
+    # settled: the history lists it, while the today list still does too
+    fake_bml.pages[0].insert(0, today_row(reference="MALBIPS1", balance=21.91))
+    await read_now(client, auth, connection)
+    async with client.session_factory() as db:
+        kept = (
+            await db.scalars(select(BankEntry).where(BankEntry.external_id.startswith("FT1")))
+        ).all()
+    assert [(e.state, e.raw["reference"]) for e in kept] == [("booked", "MALBIPS1")]
+    made = await transactions_of(client, auth, account)
+    assert [Decimal(t["amount"]) for t in made].count(Decimal("1.2")) == 1
+
+
 async def test_a_settled_row_with_another_id_takes_the_place_of_todays(
     client: AsyncClient, auth, fake_bml
 ):

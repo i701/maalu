@@ -231,10 +231,10 @@ class BankLedgerService:
             flag_modified(connection, "accounts")
         # what happened today and is not settled yet, so it comes in the same day
         for item in await self.connections.call(connection, bml.today(http, token, remote.id)):
-            row = bml.to_row(item)
+            row = bml.to_row(item, running_balance=False)
             if row is None or (read_from is not None and row.date < read_from):
                 continue
-            entry = kept.get(row.reference or "")
+            entry = kept.get(row.reference or "") or self._listed_before(kept, item, row)
             if entry is None:
                 entry = self._booked(connection, remote, account, item, row)
                 entry.state = TODAY
@@ -245,6 +245,25 @@ class BankLedgerService:
                 if self._update(entry, item, row):
                     result.changed += 1
                 entry.last_seen_at = _now()
+
+    @staticmethod
+    def _listed_before(
+        kept: dict[str, BankEntry], item: dict, row: StatementRow
+    ) -> BankEntry | None:
+        """A kept row that a `today` row is, by BML's id with the same direction and amount: kept
+        from an earlier read of the list (under a key with the running balance it had then), or
+        settled into the history since. Its key alone may not find it."""
+        bml_id = item.get("id")
+        if not bml_id:
+            return None
+        return next(
+            (
+                e
+                for e in kept.values()
+                if e.raw.get("id") == bml_id and e.type is row.type and e.amount == row.amount
+            ),
+            None,
+        )
 
     async def _settles(
         self, user_id: uuid.UUID, kept: dict[str, BankEntry], item: dict, row: StatementRow
@@ -768,16 +787,18 @@ class BankLedgerService:
             key=lambda r: (r.date, r.time is not None, r.time),
         )
         # every row read (whatever the review did with it): what the account held before the
-        # oldest and after the newest, from the bank's running balance on them
-        booked = [
-            (day, amount if kind is TransactionType.INCOME else -amount, after)
-            for day, kind, amount, after in (
+        # oldest and after the newest, from the bank's running balance on the settled ones (today's
+        # have none to trust) and then what today's moved
+        read = [
+            (day, amount if kind is TransactionType.INCOME else -amount, after, state)
+            for day, kind, amount, after, state in (
                 await self.db.execute(
                     select(
                         BankEntry.booked_on,
                         BankEntry.type,
                         BankEntry.amount,
                         BankEntry.balance_after,
+                        BankEntry.state,
                     ).where(
                         BankEntry.user_id == user_id,
                         BankEntry.bank == connection.bank,
@@ -787,7 +808,10 @@ class BankLedgerService:
                 )
             ).all()
         ]
-        opening, closing = _ends(booked)
+        booked = [(day, signed, after) for day, signed, after, _ in read]
+        opening, closing = _ends([r[:3] for r in read if r[3] != TODAY])
+        if closing is not None:
+            closing += sum((signed for _, signed, _, state in read if state == TODAY), Decimal(0))
         if opening is None or closing is None:  # no running balance: the bank's balance less all
             balance = remote.get("ledger_balance")
             closing = Decimal(balance) if balance is not None else None
