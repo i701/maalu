@@ -12,7 +12,7 @@ import pytest
 from app import jobs
 from app.banks import bml
 from app.enums import TransactionType
-from app.models import BankConnection, BankEntry
+from app.models import BankConnection, BankEntry, Transaction
 from app.two_factor import decrypt_secret, encrypt_secret
 from httpx import AsyncClient
 from sqlalchemy import delete, select
@@ -61,6 +61,8 @@ class FakeBml:
         self.holds: list[dict] = []
         self.ledger_balance = 405.0  # what BML says the account holds
         self.second: list[dict] | None = None  # a second current account's history, if any
+        self.second_currency = "MVR"
+        self.today: list[dict] = []  # what happened today and is not settled yet
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path.removeprefix("/internetbanking")
@@ -93,9 +95,13 @@ class FakeBml:
             ]  # fmt: skip
             if self.second is not None:
                 savings = {"id": "casa2", "account": NUMBER2, "account_type": "CASA",
-                           "alias": "Savings", "currency": "MVR", "ledgerBalance": 0}  # fmt: skip
+                           "alias": "Savings", "currency": self.second_currency,
+                           "ledgerBalance": 0}  # fmt: skip
                 dashboard.append(savings)
             return httpx.Response(200, json={"success": True, "payload": {"dashboard": dashboard}})
+        if path.endswith("/history/today"):
+            history = self.today if "/casa1/" in path else []
+            return httpx.Response(200, json={"success": True, "payload": {"history": history}})
         if path.startswith("/api/mobile/account/casa1/history/"):
             page = int(path.rsplit("/", 1)[1])
             history = self.pages[page - 1] if page <= len(self.pages) else []
@@ -398,6 +404,77 @@ async def test_the_opening_comes_from_the_running_balance_not_the_balance_now(
     assert Decimal(after["balance"]) == Decimal("80.70")  # the 24.76 comes in with its row
 
 
+async def test_a_foreign_currency_account_imports_at_its_own_rate(
+    client: AsyncClient, auth, fake_bml
+):
+    # seen on a real account: every row of a USD account failed, as a row in another currency
+    # than the base one needs a rate and the import sent none
+    fake_bml.second = [entry("U1", "2026-12-10", -2.75, "Purchase", "08-12-2026 1", "SHOP")]
+    fake_bml.second_currency = "USD"
+    dollars = await make_account(
+        client, auth, name="Dollars", currency="USD", exchange_rate="15.42", account_number=NUMBER2
+    )
+    connection = await connect(client, auth)
+    await read_now(client, auth, connection)
+    await link(client, auth, connection, dollars, since=None, number=NUMBER2)
+    [made] = await transactions_of(client, auth, dollars)
+    assert (made["currency"], Decimal(made["exchange_rate"]), Decimal(made["base_amount"])) == (
+        "USD",
+        Decimal("15.42"),
+        Decimal("42.405"),  # 2.75 at the account's rate
+    )
+
+
+def today_row(id_="FT1\\MV2", reference="FT1\\MV2", balance=403.8):
+    """A Favara payment of 1.20 made today, as BML's `today` list has it before it settles."""
+    return {
+        **entry(id_, "2026-12-15", -1.2, "Favara Debit", "MIB - ALI", "90100000000001000",
+                reference=reference),
+        "narrative3": "15-12-2026 09-41-07",
+        "balance": balance,
+    }  # fmt: skip
+
+
+async def test_todays_rows_come_in_before_bml_settles_them(client: AsyncClient, auth, fake_bml):
+    account = await make_account(client, auth, account_number=NUMBER)
+    connection = await connect(client, auth)
+    await link(client, auth, connection, account, since=None)
+    fake_bml.today = [today_row()]
+    await read_now(client, auth, connection)
+    kept = (await entries(client))["FT1\\MV2"]
+    assert (kept.state, kept.status) == ("today", "matched")
+    made = await transactions_of(client, auth, account)
+    assert any(t["description"] == "ALI (MIB)" and t["bank_held"] for t in made)
+    # BML settles it: its history lists it, with the same id, and its own reference
+    fake_bml.today = []
+    fake_bml.pages[0].insert(0, today_row(reference="MALBIPS20261215094106ABC"))
+    await read_now(client, auth, connection)
+    kept = (await entries(client))["FT1\\MV2"]
+    assert (kept.state, kept.raw["reference"]) == ("booked", "MALBIPS20261215094106ABC")
+    assert len(await transactions_of(client, auth, account)) == len(made)  # nothing twice
+
+
+async def test_a_settled_row_with_another_id_takes_the_place_of_todays(
+    client: AsyncClient, auth, fake_bml
+):
+    account = await make_account(client, auth, account_number=NUMBER)
+    connection = await connect(client, auth)
+    await link(client, auth, connection, account, since=None)
+    fake_bml.today = [today_row()]
+    await read_now(client, auth, connection)
+    count = len(await transactions_of(client, auth, account))
+    fake_bml.today = []
+    fake_bml.pages[0].insert(0, today_row(id_="FT1\\MV9", reference="MALBIPS2026121509"))
+    await read_now(client, auth, connection)
+    kept = await entries(client)
+    assert "FT1\\MV2" not in kept  # the same row, re-keyed
+    assert kept["FT1\\MV9"].state == "booked"
+    assert len(await transactions_of(client, auth, account)) == count
+    async with client.session_factory() as db:
+        refs = (await db.scalars(select(Transaction.import_ref))).all()
+    assert any(r and r.startswith("FT1\\MV9|") for r in refs)  # the transaction follows
+
+
 async def test_a_linked_account_takes_each_reads_new_rows(client: AsyncClient, auth, fake_bml):
     account = await make_account(client, auth, account_number=NUMBER)
     connection = await connect(client, auth)
@@ -508,6 +585,198 @@ async def test_linking_checks_the_currency_and_one_link_each(
     )
     bob = await signup("bob@example.com")
     assert (await link(client, bob, connection, account, expect=404))["detail"]
+
+
+# --- the lock: a linked account's bank rows are the bank's ---------------------------------------
+
+TX = "/api/v1/transactions"
+
+
+async def linked_with_rows(client, auth, since="2026-12-06") -> tuple[dict, dict, dict]:
+    """A linked account whose T3 (income 1000, 12 Dec) and T4 (expense 75, 14 Dec) came in by
+    themselves; T1 and T2 are before the link and wait for review."""
+    account = await make_account(client, auth, account_number=NUMBER)
+    connection = await connect(client, auth)
+    await read_now(client, auth, connection)
+    await link(client, auth, connection, account, since=since)
+    made = {t["description"]: t for t in await transactions_of(client, auth, account)}
+    return account, connection, made
+
+
+def hand(account, day, **extra) -> dict:
+    return {"type": "expense", "amount": "12", "category": "Food", "account_id": account["id"],
+            "transaction_date": day, "payment_method": "cash", **extra}  # fmt: skip
+
+
+async def test_a_linked_accounts_bank_rows_keep_the_banks_facts(
+    client: AsyncClient, auth, fake_bml
+):
+    _, _, made = await linked_with_rows(client, auth)
+    cafe = made["CAFE ONE"]
+    assert cafe["bank_held"] is True
+    url = f"{TX}/{cafe['id']}"
+    for change in ({"amount": "80"}, {"transaction_date": "2026-12-15"}, {"type": "income"}):
+        resp = await client.patch(url, json=change, headers=auth)
+        assert resp.status_code == 422, change
+        assert "takes its transactions from BML" in resp.json()["detail"]
+    yours = {"category": "Coffee", "vendor_name": "Cafe One", "description": "with Ali",
+             "tags": ["work"]}  # fmt: skip
+    assert (await client.patch(url, json=yours, headers=auth)).status_code == 200
+    assert (
+        await client.patch(url, json={"transaction_time": "08:30"}, headers=auth)
+    ).status_code == 200  # a purchase has no time of the bank's
+    deleted = await client.delete(url, headers=auth)
+    assert (deleted.status_code, "leave it out" in deleted.json()["detail"]) == (422, True)
+
+
+async def test_saving_a_bank_rows_time_to_the_minute_keeps_the_banks_seconds(
+    client: AsyncClient, auth, fake_bml
+):
+    _, _, made = await linked_with_rows(client, auth, since="2026-12-01")
+    sent = made["ALI AHMED"]  # T2, 15:10:25 by the bank
+    url = f"{TX}/{sent['id']}"
+    resp = await client.patch(url, json={"transaction_time": "15:10"}, headers=auth)
+    assert resp.status_code == 200, resp.text  # what a form sends back, unchanged
+    assert resp.json()["transaction_time"] == "15:10:25"
+    assert (
+        await client.patch(url, json={"transaction_time": "15:11"}, headers=auth)
+    ).status_code == 422
+
+
+async def test_a_linked_accounts_starting_balance_and_number_are_the_banks(
+    client: AsyncClient, auth, fake_bml
+):
+    account, _, _ = await linked_with_rows(client, auth)
+    url = f"/api/v1/accounts/{account['id']}"
+    shown = (await client.get(url, headers=auth)).json()
+    assert (shown["linked_bank"], shown["linked_since"]) == ("bml", "2026-12-06")
+    for change in ({"opening_amount": "5"}, {"account_number": "7730000000009"}, {"bank": "MIB"}):
+        resp = await client.patch(url, json=change, headers=auth)
+        assert resp.status_code == 422, change
+        assert "Unlink it" in resp.json()["detail"]
+    same = {"name": "Main", "opening_amount": shown["opening_amount"], "account_number": NUMBER}
+    assert (
+        await client.patch(url, json=same, headers=auth)
+    ).status_code == 200  # the rest is yours
+    other = (await client.get("/api/v1/accounts", headers=auth)).json()
+    assert all(a["linked_bank"] is None for a in other if a["id"] != account["id"])
+
+
+async def test_by_hand_a_linked_account_takes_only_planned_ones(
+    client: AsyncClient, auth, fake_bml
+):
+    account, _, _ = await linked_with_rows(client, auth)
+    refused = await client.post(TX, json=hand(account, "2026-12-15"), headers=auth)
+    assert refused.status_code == 422
+    assert "add it as planned" in refused.json()["detail"]
+    planned = await client.post(TX, json=hand(account, "2026-12-20", planned=True), headers=auth)
+    assert planned.status_code == 201, planned.text
+    posted = await client.post(f"{TX}/{planned.json()['id']}/post", json={}, headers=auth)
+    assert posted.status_code == 422  # its row from the bank posts it
+    before = await client.post(TX, json=hand(account, "2026-12-05"), headers=auth)
+    assert before.status_code == 201  # before the link: yours
+    assert before.json()["bank_held"] is False
+    moved = await client.patch(
+        f"{TX}/{before.json()['id']}", json={"transaction_date": "2026-12-15"}, headers=auth
+    )
+    assert moved.status_code == 422  # into the bank's days
+    adjust = await client.post(
+        f"/api/v1/accounts/{account['id']}/adjust", json={"amount": "5"}, headers=auth
+    )
+    assert adjust.status_code == 422
+    assert "balance is the bank's" in adjust.json()["detail"]
+
+
+async def test_bulk_trash_skips_the_banks_rows_and_undoing_the_import_may_take_them(
+    client: AsyncClient, auth, fake_bml
+):
+    account, _, made = await linked_with_rows(client, auth)
+    mine = (await client.post(TX, json=hand(account, "2026-12-05"), headers=auth)).json()
+    resp = await client.post(
+        f"{TX}/bulk/trash", json={"ids": [made["CAFE ONE"]["id"], mine["id"]]}, headers=auth
+    )
+    body = resp.json()
+    assert body["updated"] == 1
+    assert [s["id"] for s in body["skipped"]] == [made["CAFE ONE"]["id"]]
+    batch = (await client.get("/api/v1/imports", headers=auth)).json()[0]
+    undone = await client.delete(f"/api/v1/imports/{batch['id']}", headers=auth)
+    assert undone.status_code == 200, undone.text
+    assert await transactions_of(client, auth, account) == []
+
+
+async def test_a_csv_cannot_add_to_a_linked_accounts_bank_days(client: AsyncClient, auth, fake_bml):
+    account, _, _ = await linked_with_rows(client, auth)
+    row = {"date": "2026-12-15", "time": None, "type": "expense", "amount": "9",
+           "description": "x", "reference": "CSV1", "counterparty": "SHOP",
+           "payment_method": "debit_card"}  # fmt: skip
+    result = await commit(client, auth, account, [row])  # profile "bml": a statement file
+    assert result["batch"]["imported_count"] == 0
+    assert "add it as planned" in result["skipped"][0]["reason"]
+    forged = await commit(client, auth, account, [row], profile="bml-live")  # not in the ledger
+    assert forged["batch"]["imported_count"] == 0
+
+
+async def test_leaving_out_a_bank_row_and_bringing_it_back(client: AsyncClient, auth, fake_bml):
+    account, connection, made = await linked_with_rows(client, auth)
+    cafe = made["CAFE ONE"]
+    resp = await client.post(f"{URL}/transactions/{cafe['id']}/leave-out", headers=auth)
+    assert resp.status_code == 204, resp.text
+    assert (await entries(client))["T4"].status == "ignored"
+    await read_now(client, auth, connection)
+    assert len(await transactions_of(client, auth, account)) == 1  # not imported again
+    back = await client.post(f"{TX}/{cafe['id']}/restore", headers=auth)
+    assert back.status_code == 200, back.text  # it came from the bank: it may come back
+    await read_now(client, auth, connection)
+    assert (await entries(client))["T4"].status == "matched"
+    mine = (await client.post(TX, json=hand(account, "2026-12-05"), headers=auth)).json()
+    not_bank = await client.post(f"{URL}/transactions/{mine['id']}/leave-out", headers=auth)
+    assert not_bank.status_code == 422
+    missing = await client.post(f"{URL}/transactions/{uuid.uuid4()}/leave-out", headers=auth)
+    assert missing.status_code == 404
+
+
+async def test_a_bank_row_may_become_a_transfer_to_an_unlinked_account(
+    client: AsyncClient, auth, fake_bml
+):
+    account, _, made = await linked_with_rows(client, auth)
+    wallet = await make_account(client, auth, name="Wallet")
+    cafe = made["CAFE ONE"]  # really cash taken to the wallet, say
+    change = {"type": "transfer", "to_account_id": wallet["id"], "to_amount": "75"}
+    resp = await client.patch(f"{TX}/{cafe['id']}", json=change, headers=auth)
+    assert resp.status_code == 200, resp.text  # 75 still leaves the account on 14 Dec
+    sent = (
+        await client.post(TX, json=hand(wallet, "2026-12-12", amount="1000"), headers=auth)
+    ).json()
+    linked = await client.post(
+        f"{TX}/link-transfer",
+        json={"expense_id": sent["id"], "income_id": made["SARA ZAHIR"]["id"]},
+        headers=auth,
+    )
+    assert linked.status_code == 200, linked.text  # the bank's 1000 still arrives on 12 Dec
+    merged = linked.json()
+    assert (merged["type"], merged["to_account"]["id"], merged["bank_held"]) == (
+        "transfer",
+        account["id"],
+        True,
+    )
+
+
+async def test_a_salary_split_from_a_linked_account_plans_its_transfers(
+    client: AsyncClient, auth, fake_bml
+):
+    _, _, made = await linked_with_rows(client, auth)
+    pay = made["SARA ZAHIR"]  # 1000 in on 12 Dec, from the bank
+    assert (
+        await client.patch(f"{TX}/{pay['id']}", json={"category": "Salary"}, headers=auth)
+    ).status_code == 200
+    savings = await make_account(client, auth, name="Savings")
+    lines = {"items": [{"target_type": "account", "target_id": savings["id"], "amount": "100"}]}
+    resp = await client.post(f"{TX}/{pay['id']}/salary-split", json=lines, headers=auth)
+    assert resp.status_code == 200, resp.text
+    planned = await transactions_of(client, auth, savings, planned="true")
+    assert [(t["type"], t["planned"]) for t in planned] == [
+        ("transfer", True)
+    ]  # the bank's row settles it
 
 
 async def test_undoing_an_import_puts_its_rows_back_for_review(client: AsyncClient, auth, fake_bml):

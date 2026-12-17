@@ -48,7 +48,7 @@ from app.services.category import (
     CategoryService,
 )
 from app.services.dashboard import DashboardService
-from app.services.errors import TransactionNotPlannedError, TransactionRuleError
+from app.services.errors import BankHeldError, TransactionNotPlannedError, TransactionRuleError
 from app.services.goal import (
     GoalAccountTakenError,
     GoalEntryNotFoundError,
@@ -130,6 +130,7 @@ __all__ = [
     "BankConnectionNotFoundError",
     "BankConnectionService",
     "BankFetchError",
+    "BankHeldError",
     "BankLedgerService",
     "BudgetCategoryTakenError",
     "BudgetLineNotFoundError",

@@ -204,6 +204,17 @@ class AccountResponse(BaseModel):
     archived_at: dt.datetime | None = Field(
         description="When it was archived; null for an account in use"
     )
+    linked_bank: str | None = Field(
+        default=None,
+        description='The bank it is linked to ("bml"), or null: its transactions from '
+        "`linked_since` come from the bank, and its starting balance, bank, number and currency "
+        "are the bank's",
+    )
+    linked_since: dt.date | None = Field(
+        default=None,
+        description="With `linked_bank`: the day its transactions come from the bank from; null: "
+        "all of them",
+    )
     created_at: dt.datetime
 
 

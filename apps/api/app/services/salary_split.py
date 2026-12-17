@@ -371,6 +371,7 @@ class SalarySplitService:
         transfers = entries = 0
         for destination, amount in planned:
             if destination.account is not None:
+                day = salary.transaction_date
                 made = await self.transactions.create(
                     user_id,
                     TransactionCreate(
@@ -378,8 +379,12 @@ class SalarySplitService:
                         amount=amount,
                         account_id=salary.account.id,
                         to_account_id=destination.account.id,
-                        transaction_date=salary.transaction_date,
+                        transaction_date=day,
                         description=f"From salary: {destination.name}",
+                        # a linked account's transfers come from its bank: planned until its row
+                        # settles it
+                        planned=salary.account.bank_holds(day)
+                        or destination.account.bank_holds(day),
                     ),
                 )
                 made.split_from_id = salary.id

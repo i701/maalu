@@ -103,3 +103,11 @@ export const unlinkBankAccountFn = createServerFn({ method: "POST" })
 			body: { number: data.number },
 		}),
 	);
+
+/** Leave out a transaction that came from the bank (a linked account's can't be deleted): it goes
+ * to the trash and its bank row is ignored, so it is not imported again. */
+export const leaveOutFn = createServerFn({ method: "POST" })
+	.validator(z.object({ id: z.uuid() }))
+	.handler(async ({ data }) =>
+		apiRequest<void>(`/bank-connections/transactions/${data.id}/leave-out`, { method: "POST" }),
+	);

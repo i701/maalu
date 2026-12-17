@@ -310,11 +310,11 @@ async def test_a_row_that_blows_up_fails_alone_and_the_import_goes_on(
     real = TransactionService.create
     calls = {"n": 0}
 
-    async def flaky(self, user_id, data):
+    async def flaky(self, user_id, data, **kwargs):
         calls["n"] += 1
         if calls["n"] == 2:
             raise RuntimeError("boom")
-        return await real(self, user_id, data)
+        return await real(self, user_id, data, **kwargs)
 
     monkeypatch.setattr(TransactionService, "create", flaky)
     result = await commit(client, auth, account, rows_from(await preview(client, auth, account)))

@@ -1,6 +1,9 @@
 import Grid from "@mui/material/Grid";
+import Typography from "@mui/material/Typography";
 import { useState } from "react";
 import { useWatch } from "react-hook-form";
+import { bankBlocks, bankHolds } from "#/lib/banks";
+import { todayIso } from "#/lib/format";
 import { placeOf } from "#/lib/places";
 import { useSheet } from "#/lib/sheet";
 import { useAction } from "#/lib/use-action";
@@ -22,6 +25,7 @@ import FormDialog from "./FormDialog";
 import { useNotify } from "./Notify";
 import SaveTemplateDialog from "./SaveTemplateDialog";
 import { messageAfterSave } from "./transaction-form/budget-warning";
+import type { AccountChoice } from "./transaction-form/AccountPicker";
 import { Cell } from "./transaction-form/Cells";
 import FormFooter from "./transaction-form/FormFooter";
 import OrdinaryFields from "./transaction-form/OrdinaryFields";
@@ -112,17 +116,27 @@ export default function TransactionForm({
 		accounts,
 		cards,
 		baseCurrency,
-		defaultAccount: activeAccounts.find((a) => a.id === defaultAccountId),
+		// not a default a linked account's bank holds today: it could not be saved as it starts
+		defaultAccount: activeAccounts.find(
+			(a) => a.id === defaultAccountId && !bankHolds(a, todayIso()),
+		),
 		splits,
 	});
 	const { form, type, isTransfer, account, effectiveCurrency, foreign, crossCurrency, switched } =
 		fields;
 	const { control, handleSubmit, getValues, setValue } = form;
 	const date = useWatch({ control, name: "transaction_date" });
+	const planned = useWatch({ control, name: "planned" });
+	// a linked account's bank adds its transactions: by hand only a planned one can go in
+	const blocked = (a: AccountChoice) => bankBlocks(a, date, planned);
 	const attachments = useAttachments(transaction?.id);
 	const links = useLinks(transaction?.id);
 	const vendorDefaults = useVendorDefaults(vendors, form, !splits.enabled);
 	const subscriptionOptions = subscriptionChoices(subscriptions, transaction);
+	// from a linked account's bank: its amount, day and account are the bank's (the API refuses
+	// changing them); a transfer's two accounts stay open, as one side may be yours
+	const locked = transaction?.bank_held === true;
+	const bank = transaction?.account?.bank || "your bank";
 
 	/** Picking a known vendor also marks its usual place, unless a place is already marked. */
 	function onVendorChange(value: string, fromUser: boolean) {
@@ -222,6 +236,14 @@ export default function TransactionForm({
 							/>
 						</Cell>
 					)}
+					{locked && (
+						<Cell size={12}>
+							<Typography variant="body2" sx={{ color: "text.secondary" }}>
+								From {bank}: the amount, day and account are the bank&apos;s, so they are locked.
+								The category, vendor, tags, notes and items are yours.
+							</Typography>
+						</Cell>
+					)}
 					<Cell size={12}>
 						<TypeToggle type={type} onChange={changeType} />
 					</Cell>
@@ -235,6 +257,7 @@ export default function TransactionForm({
 							onSwap={fields.swapTransfer}
 							crossCurrency={crossCurrency}
 							switched={switched}
+							blocked={blocked}
 						/>
 					) : (
 						<OrdinaryFields
@@ -256,6 +279,8 @@ export default function TransactionForm({
 							date={date}
 							categories={categories}
 							categoryKey={vendorDefaults.categoryKey}
+							locked={locked}
+							blocked={blocked}
 						/>
 					)}
 
@@ -265,6 +290,8 @@ export default function TransactionForm({
 						vendors={vendors}
 						onDateChange={fields.changeDate}
 						onVendorChange={onVendorChange}
+						lockDate={locked}
+						lockTime={locked && Boolean(transaction?.transaction_time)}
 					/>
 
 					<PlannedAndSubscription
@@ -272,6 +299,7 @@ export default function TransactionForm({
 						onPlannedChange={fields.setPlanned}
 						isExpense={type === "expense"}
 						options={subscriptionOptions}
+						lockPlanned={locked}
 					/>
 
 					<TagsAndNote control={control} tags={tags} tagsKey={vendorDefaults.tagsKey} />

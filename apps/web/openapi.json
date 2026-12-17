@@ -464,6 +464,31 @@
             "title": "Is Liability",
             "type": "boolean"
           },
+          "linked_bank": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The bank it is linked to (\"bml\"), or null: its transactions from `linked_since` come from the bank, and its starting balance, bank, number and currency are the bank's",
+            "title": "Linked Bank"
+          },
+          "linked_since": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With `linked_bank`: the day its transactions come from the bank from; null: all of them",
+            "title": "Linked Since"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -8870,6 +8895,11 @@
             "title": "Attachment Count",
             "type": "integer"
           },
+          "bank_held": {
+            "description": "It comes from a linked account's bank: its amount, day and account are the bank's and can't be changed by hand, nor can it be deleted (leave it out instead); the category, vendor, tags, notes and splits are yours",
+            "title": "Bank Held",
+            "type": "boolean"
+          },
           "base_amount": {
             "title": "Base Amount",
             "type": "string"
@@ -9130,6 +9160,7 @@
           "splits",
           "refund_of",
           "refunded_amount",
+          "bank_held",
           "currency",
           "exchange_rate",
           "base_amount",
@@ -12712,6 +12743,48 @@
           }
         ],
         "summary": "Bank Row Of Transaction",
+        "tags": [
+          "bank-connections"
+        ]
+      }
+    },
+    "/api/v1/bank-connections/transactions/{transaction_id}/leave-out": {
+      "post": {
+        "description": "Leave out a transaction that came from the bank (a linked account's can't be deleted): it\ngoes to the trash and its bank row is ignored, so it is not imported again. Restoring it from\nthe trash brings it back.",
+        "operationId": "leave_out_bank_row_api_v1_bank_connections_transactions__transaction_id__leave_out_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Transaction Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Leave Out Bank Row",
         "tags": [
           "bank-connections"
         ]

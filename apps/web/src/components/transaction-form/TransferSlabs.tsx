@@ -49,12 +49,15 @@ export default function TransferSlabs({
 	crossCurrency,
 	onPick,
 	onSwap,
+	blocked,
 }: {
 	control: Control<TxValues>;
 	accounts: AccountChoice[];
 	crossCurrency: boolean;
 	onPick: (side: TransferSide, id: string) => void;
 	onSwap: () => void;
+	/** Why an account can't be picked now (`bankBlocks`), or null. */
+	blocked?: (a: AccountChoice) => string | null;
 }) {
 	const [fromId, toId] = useWatch({ control, name: ["account_id", "to_account_id"] });
 	const { errors } = useFormState({
@@ -171,6 +174,7 @@ export default function TransferSlabs({
 										close();
 									}}
 									onClose={close}
+									blocked={blocked}
 								/>
 							)}
 						</Box>
@@ -368,12 +372,14 @@ function AccountList({
 	selected,
 	onPick,
 	onClose,
+	blocked,
 }: {
 	side: TransferSide;
 	accounts: AccountChoice[];
 	selected: string;
 	onPick: (id: string) => void;
 	onClose: () => void;
+	blocked?: (a: AccountChoice) => string | null;
 }) {
 	const list = useRef<HTMLDivElement | null>(null);
 	const options = () => [...(list.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])];
@@ -442,6 +448,7 @@ function AccountList({
 						key={a.id}
 						role="option"
 						aria-selected={a.id === selected}
+						disabled={Boolean(blocked?.(a))}
 						onClick={() => onPick(a.id)}
 						sx={{
 							display: "flex",
@@ -455,6 +462,7 @@ function AccountList({
 							"&:hover, &:focus-visible": {
 								bgcolor: "color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent)",
 							},
+							"&.Mui-disabled": { opacity: 0.5 }, // a linked account's bank adds its own
 						}}
 					>
 						<Box sx={{ minWidth: 0 }}>
@@ -465,7 +473,7 @@ function AccountList({
 								</Typography>
 							</Typography>
 							<Typography variant="caption" color="text.secondary" noWrap component="div">
-								{numberAndBalance(a)}
+								{blocked?.(a) ?? numberAndBalance(a)}
 							</Typography>
 						</Box>
 						{a.id === selected && <CheckIcon fontSize="small" />}

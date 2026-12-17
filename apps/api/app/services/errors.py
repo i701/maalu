@@ -7,3 +7,8 @@ class TransactionRuleError(Exception):
 
 class TransactionNotPlannedError(Exception):
     """Posting a transaction that is not planned (it already counts)."""
+
+
+class BankHeldError(TransactionRuleError):
+    """A change by hand to what a linked account's bank says (`Transaction.bank_facts`): adding,
+    removing, or changing the amount, day, account or direction there. A 422, like any rule."""

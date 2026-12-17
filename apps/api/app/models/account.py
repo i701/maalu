@@ -96,3 +96,10 @@ class Account(Base):
         server_default=func.now(),
         default=lambda: datetime.now(UTC),
     )
+
+    def bank_holds(self, day: date) -> bool:
+        """Whether its transactions on `day` come from its linked bank (from `linked_since` on,
+        or always when that is null): only the bank adds, removes or changes them there."""
+        return self.linked_ref is not None and (
+            self.linked_since is None or day >= self.linked_since
+        )

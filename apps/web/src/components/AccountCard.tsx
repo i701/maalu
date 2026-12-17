@@ -1,6 +1,7 @@
 import AccountSpark from "#/components/account/AccountSpark";
 import AdjustBalanceDialog from "#/components/AdjustBalanceDialog";
 import BankChip from "#/components/BankChip";
+import TonalChip from "#/components/TonalChip";
 import CreditUsage from "#/components/CreditUsage";
 import Money from "#/components/Money";
 import { useNotify } from "#/components/Notify";
@@ -160,9 +161,15 @@ export default function AccountCard({
 					>
 						{account.name}
 					</RouterLink>
-					{account.bank && (
-						<Box sx={{ mt: 0.75 }}>
-							<BankChip bank={account.bank} />
+					{(account.bank || account.linked_bank) && (
+						<Box sx={{ mt: 0.75, display: "flex", flexWrap: "wrap", gap: 0.5 }}>
+							{account.bank && <BankChip bank={account.bank} />}
+							{account.linked_bank && (
+								<TonalChip
+									accent={ACCENT.green}
+									label={`Linked to ${account.linked_bank.toUpperCase()}`}
+								/>
+							)}
 						</Box>
 					)}
 				</Box>
@@ -225,7 +232,8 @@ export default function AccountCard({
 					{account.currency !== baseCurrency && (
 						<RateHistoryButton account={account} baseCurrency={baseCurrency} />
 					)}
-					<AdjustButton account={account} />
+					{/* a linked account's balance is the bank's */}
+					{!account.linked_bank && <AdjustButton account={account} />}
 					<ArchiveButton account={account} />
 					<IconButton aria-label="Delete" title="Delete" size="small" onClick={onDelete}>
 						<DeleteOutlineIcon fontSize="small" />

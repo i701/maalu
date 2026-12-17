@@ -206,7 +206,8 @@ export function TxActions({
 					Edit
 				</Button>
 			)}
-			{!t.adjustment && canRefund(t) && (
+			{/* a linked account's refund comes from the bank: link its row to the purchase instead */}
+			{!t.adjustment && !t.bank_held && canRefund(t) && (
 				<Button {...secondary} startIcon={<UndoIcon />} onClick={onRefund}>
 					Refund
 				</Button>
@@ -236,7 +237,7 @@ export function TxActions({
 					Make subscription
 				</Button>
 			)}
-			{!t.adjustment && !isRefund(t) && (
+			{!t.adjustment && !t.bank_held && !isRefund(t) && (
 				<Button {...secondary} startIcon={<ContentCopyOutlinedIcon />} onClick={onDuplicate}>
 					Duplicate
 				</Button>
@@ -247,7 +248,7 @@ export function TxActions({
 				startIcon={<DeleteOutlineIcon />}
 				onClick={onDelete}
 			>
-				Delete
+				{t.bank_held ? "Leave out" : "Delete"}
 			</Button>
 		</>
 	);

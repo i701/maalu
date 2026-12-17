@@ -25,6 +25,7 @@ from app.schemas import (
     BalanceHistory,
     CardStatement,
 )
+from app.services.errors import BankHeldError
 from app.services.exchange_rate import MarketRateUnavailableError, market_rate
 from app.services.money import BASE_AMOUNT_QUANTUM, price_in_base
 
@@ -65,6 +66,10 @@ class AccountStatementError(Exception):
 
 class AccountHasTransactionsError(Exception):
     """The account's currency can't change while transactions are linked to it."""
+
+
+# What a linked account's bank decides about it (`AccountService.update` refuses changing them).
+BANK_FIELDS = ("opening_amount", "account_number", "bank", "currency")
 
 
 class AccountService:
@@ -261,6 +266,15 @@ class AccountService:
             changes["spendable"] = None  # moved to what is owed: no everyday-money choice left
         else:
             self._check_spendable(group, spendable)
+        if account.linked_ref is not None:  # the bank's, while linked
+            banks = [k for k in BANK_FIELDS if k in changes and changes[k] != getattr(account, k)]
+            if banks:
+                bank = (account.linked_bank or "the bank").upper()
+                raise BankHeldError(
+                    f'"{account.name}" is linked to {bank}: its starting balance, bank, number '
+                    "and currency are the bank's. Unlink it in Settings > Bank connections to "
+                    "change them"
+                )
         if "account_number" in changes:
             await self._check_number(account.user_id, changes["account_number"], exclude=account.id)
 
@@ -367,6 +381,8 @@ class AccountService:
                     base_balance=(balance * a.exchange_rate).quantize(BASE_AMOUNT_QUANTUM),
                     transaction_count=count,
                     archived_at=a.archived_at,
+                    linked_bank=a.linked_bank if a.linked_ref is not None else None,
+                    linked_since=a.linked_since,
                     created_at=a.created_at,
                 )
             )

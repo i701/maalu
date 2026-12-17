@@ -1,5 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
+import { readSummary } from "#/lib/banks";
 import { useAction } from "#/lib/use-action";
 import { listBankConnectionsFn, readBankFn } from "#/server/bank-connections";
 import type { BankConnection } from "#/types/api";
@@ -33,11 +34,10 @@ export function useReadNow() {
 				const now = res.ok ? res.data.find((c) => c.id === connection.id) : undefined;
 				if (!now) break;
 				if (outcome(now) === before) continue;
-				const waiting = now.accounts.reduce((sum, a) => sum + a.waiting, 0);
 				notify(
 					now.last_error
 						? `${bank} could not be read: ${now.last_error}`
-						: `Read ${bank}: ${waiting} ${waiting === 1 ? "row" : "rows"} waiting for review`,
+						: readSummary(bank, now.accounts),
 				);
 				break;
 			}

@@ -851,6 +851,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bank-connections/transactions/{transaction_id}/leave-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Leave Out Bank Row
+         * @description Leave out a transaction that came from the bank (a linked account's can't be deleted): it
+         *     goes to the trash and its bank row is ignored, so it is not imported again. Restoring it from
+         *     the trash brings it back.
+         */
+        post: operations["leave_out_bank_row_api_v1_bank_connections_transactions__transaction_id__leave_out_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/bank-connections/{connection_id}": {
         parameters: {
             query?: never;
@@ -3064,6 +3086,16 @@ export interface components {
             id: string;
             /** Is Liability */
             is_liability: boolean;
+            /**
+             * Linked Bank
+             * @description The bank it is linked to ("bml"), or null: its transactions from `linked_since` come from the bank, and its starting balance, bank, number and currency are the bank's
+             */
+            linked_bank?: string | null;
+            /**
+             * Linked Since
+             * @description With `linked_bank`: the day its transactions come from the bank from; null: all of them
+             */
+            linked_since?: string | null;
             /** Name */
             name: string;
             /** Opening Amount */
@@ -6799,6 +6831,11 @@ export interface components {
              * @default 0
              */
             attachment_count: number;
+            /**
+             * Bank Held
+             * @description It comes from a linked account's bank: its amount, day and account are the bank's and can't be changed by hand, nor can it be deleted (leave it out instead); the category, vendor, tags, notes and splits are yours
+             */
+            bank_held: boolean;
             /** Base Amount */
             base_amount: string;
             card: components["schemas"]["CardRef"] | null;
@@ -8782,6 +8819,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BankRowResponse"] | null;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leave_out_bank_row_api_v1_bank_connections_transactions__transaction_id__leave_out_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

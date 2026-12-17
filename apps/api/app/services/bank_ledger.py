@@ -38,6 +38,9 @@ RECHECK_DAYS = 14
 # A planned transaction is settled by a linked account's bank row this many days either side of
 # its date (rent planned for the 1st, paid on the 3rd).
 PLANNED_WINDOW = timedelta(days=7)
+# A booked row from BML's `today` list: it has happened, and BML's history will list it once it
+# has settled (then its state is "booked").
+TODAY = "today"
 # A safety stop for one account's read (BML: 15 rows a page, about a year kept, 84 pages seen).
 MAX_PAGES = 200
 
@@ -182,7 +185,9 @@ class BankLedgerService:
             for item, row in rows:
                 if read_from is not None and row.date < read_from:
                     continue
-                entry = kept.get(row.reference or "")
+                entry = kept.get(row.reference or "") or await self._settles(
+                    connection.user_id, kept, item, row
+                )
                 if entry is None:
                     entry = self._booked(connection, remote, account, item, row)
                     self.db.add(entry)
@@ -192,6 +197,8 @@ class BankLedgerService:
                 else:
                     if self._update(entry, item, row):
                         result.changed += 1
+                    if entry.state == TODAY:  # BML has settled it: its history's row is the one
+                        entry.state, entry.raw, entry.changed_at = "booked", item, _now()
                     entry.last_seen_at = _now()
             oldest_here = min(row.date for _, row in rows)
             if read_from is not None and oldest_here < read_from:
@@ -204,6 +211,47 @@ class BankLedgerService:
         if page > total:  # read to the bank's last page: its history ends there
             snapshot["read_to_end"] = True
             flag_modified(connection, "accounts")
+        # what happened today and is not settled yet, so it comes in the same day
+        for item in await self.connections.call(connection, bml.today(http, token, remote.id)):
+            row = bml.to_row(item)
+            if row is None or (read_from is not None and row.date < read_from):
+                continue
+            entry = kept.get(row.reference or "")
+            if entry is None:
+                entry = self._booked(connection, remote, account, item, row)
+                entry.state = TODAY
+                self.db.add(entry)
+                kept[entry.external_id] = entry
+                result.added += 1
+            elif entry.state == TODAY:  # a settled one is the history's to change
+                if self._update(entry, item, row):
+                    result.changed += 1
+                entry.last_seen_at = _now()
+
+    async def _settles(
+        self, user_id: uuid.UUID, kept: dict[str, BankEntry], item: dict, row: StatementRow
+    ) -> BankEntry | None:
+        """The `today` row a settled history row is, when its key differs from it: the same
+        direction and amount, and the same BML id or else the same running balance after it (BML
+        keeps the id when it settles a row, as far as seen; the balance is the fallback). It is
+        re-keyed to the settled row, and so is its transaction's import reference, so nothing
+        comes in twice."""
+        for old, entry in kept.items():
+            if entry.state != TODAY or entry.type is not row.type or entry.amount != row.amount:
+                continue
+            same_id = bool(item.get("id")) and entry.raw.get("id") == item.get("id")
+            if same_id or (row.balance is not None and entry.balance_after == row.balance):
+                new = row.reference or old
+                del kept[old]
+                kept[new] = entry
+                entry.external_id = new
+                await self.db.execute(
+                    update(Transaction)
+                    .where(Transaction.user_id == user_id, Transaction.import_ref == old)
+                    .values(import_ref=new)
+                )
+                return entry
+        return None
 
     @staticmethod
     def _booked(
@@ -363,6 +411,20 @@ class BankLedgerService:
         ).all()
         for entry in undone:
             entry.status, entry.transaction_id = "new", None
+        # left out, then brought back from the trash: matched again
+        back = (
+            await self.db.scalars(
+                select(BankEntry)
+                .join(Transaction, Transaction.id == BankEntry.transaction_id)
+                .where(
+                    BankEntry.user_id == user_id,
+                    BankEntry.status == "ignored",
+                    Transaction.deleted_at.is_(None),
+                )
+            )
+        ).all()
+        for entry in back:
+            entry.status = "matched"
 
     async def read_now(self, connection_id: uuid.UUID) -> None:
         """One connection's read, for "Read now" (after the response, in the API's own process:
@@ -417,6 +479,22 @@ class BankLedgerService:
             )
             .limit(1)
         )
+
+    async def leave_out(self, user_id: uuid.UUID, transaction_id: uuid.UUID) -> bool:
+        """Leave a bank row's transaction out on purpose (a linked account's can't be deleted):
+        it goes to the trash and its ledger row is `ignored`, so it is not imported again.
+        Restoring it from the trash brings it back, matched again at the next read. False when
+        there is no such live transaction of the user's."""
+        entry = await self.row_for(user_id, transaction_id)
+        transaction = await self.imports.transactions.get(user_id, transaction_id)
+        if transaction is None:
+            return False
+        if entry is None:
+            raise TransactionRuleError("This did not come from your bank: delete it instead")
+        await self.imports.transactions.trash(transaction, by_bank=True)
+        entry.status = "ignored"
+        await self.db.flush()
+        return True
 
     # --- the review ------------------------------------------------------------------------
 
@@ -639,6 +717,7 @@ class BankLedgerService:
                         transaction_time=row.time,  # the bank's, or none (a purchase has none)
                         amount=None if planned.type is TransactionType.TRANSFER else row.amount,
                     ),
+                    by_bank=True,
                 )
                 posted.import_ref = row.reference
                 await self.db.flush()

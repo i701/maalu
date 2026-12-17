@@ -48,7 +48,7 @@ from app.services import notification
 from app.services.account import AccountCurrencyMismatchError, AccountNotFoundError
 from app.services.budget import start_day_for
 from app.services.category import CategoryService, normalize_name
-from app.services.errors import TransactionNotPlannedError, TransactionRuleError
+from app.services.errors import BankHeldError, TransactionNotPlannedError, TransactionRuleError
 from app.services.group import GroupService
 from app.services.money import BASE_AMOUNT_QUANTUM, price_in_base
 from app.services.subscription import SubscriptionNotFoundError
@@ -102,6 +102,16 @@ def _months_between(first: date, last: date) -> list[str]:
         months.append(f"{current.year:04d}-{current.month:02d}")
         current = _shift_months(current, 1)
     return months
+
+
+def _bank_refusal(t: Transaction, facts: frozenset[tuple], what: str) -> BankHeldError:
+    """The refusal of a change to a bank's facts, naming the linked account it is about."""
+    ids = {fact[0] for fact in facts}
+    account = next((a for a in (t.account, t.to_account) if a is not None and a.id in ids), None)
+    if account is None:
+        return BankHeldError(f"This comes from your bank: {what}")
+    bank = (account.linked_bank or "the bank").upper()
+    return BankHeldError(f'"{account.name}" takes its transactions from {bank}: {what}')
 
 
 class TransactionService:
@@ -517,6 +527,12 @@ class TransactionService:
             difference = amount
         if difference == 0:
             raise TransactionRuleError("The balance already matches: there is nothing to adjust")
+        if account.bank_holds(day):
+            bank = (account.linked_bank or "the bank").upper()
+            raise BankHeldError(
+                f'"{account.name}" takes its transactions from {bank}: its balance is the '
+                f"bank's, so there is nothing to adjust from {day:%-d %b %Y}"
+            )
         kind = TransactionType.INCOME if difference > 0 else TransactionType.EXPENSE
         size = abs(difference)
         money = self._money_fields(
@@ -546,7 +562,11 @@ class TransactionService:
         await self.db.refresh(transaction)
         return transaction
 
-    async def create(self, user_id: uuid.UUID, data: TransactionCreate) -> Transaction:
+    async def create(
+        self, user_id: uuid.UUID, data: TransactionCreate, *, by_bank: bool = False
+    ) -> Transaction:
+        """`by_bank`: a row the bank reported (an import from the ledger), which may add to a
+        linked account; by hand only a planned one can (its bank row settles it)."""
         notification.data_changed(user_id)  # new data: look for news at the next read
         base = await self._base_currency(user_id)
         card = await self._resolve_card(user_id, data.card_id)
@@ -626,6 +646,10 @@ class TransactionService:
         )
         self._check_splits(transaction)
         self._check_salary(transaction)
+        if not by_bank and (facts := transaction.bank_facts()):
+            raise _bank_refusal(
+                transaction, facts, "add it as planned, and its row from the bank settles it"
+            )
         self.db.add(transaction)
         await self.db.flush()
         await self.db.refresh(transaction)
@@ -1490,13 +1514,26 @@ class TransactionService:
                 "category or items"
             )
 
-    async def update(self, transaction: Transaction, data: TransactionUpdate) -> Transaction:
+    async def update(
+        self, transaction: Transaction, data: TransactionUpdate, *, by_bank: bool = False
+    ) -> Transaction:
+        """`by_bank`: a change the bank made (a planned one settled by its row), which may change
+        what a linked account's bank says; by hand only what is yours can change."""
         notification.data_changed(transaction.user_id)
         if transaction.adjustment:
             raise TransactionRuleError(
                 "A balance adjustment can't be edited. Delete it and make a new one"
             )
+        facts_before, time_before = transaction.bank_facts(), transaction.transaction_time
         changes = data.model_dump(exclude_unset=True)
+        sent_time = changes.get("transaction_time")
+        if (  # a form shows minutes: the bank's seconds stay
+            facts_before
+            and time_before is not None
+            and sent_time is not None
+            and sent_time.replace(second=0, microsecond=0) == time_before.replace(second=0)
+        ):
+            del changes["transaction_time"]
         user_id = transaction.user_id
         old_type = transaction.type
         new_type = changes.get("type", old_type)
@@ -1640,6 +1677,8 @@ class TransactionService:
             transaction.category_ref = await self.categories.get_or_create(user_id, name)
         for field, value in changes.items():
             setattr(transaction, field, value)
+        if not by_bank:
+            self._check_bank_facts(transaction, facts_before, time_before)
         self._check_splits(transaction)
         self._check_salary(transaction)
         self._check_location(transaction)
@@ -1657,18 +1696,42 @@ class TransactionService:
         await self.db.refresh(transaction)
         return transaction
 
-    async def trash(self, transaction: Transaction) -> None:
+    @staticmethod
+    def _check_bank_facts(t: Transaction, before: frozenset[tuple], time_before) -> None:
+        """Refuse a change by hand to what a linked account's bank says: the amount, day, account
+        or direction there, or a time the bank gave (a purchase has none: yours to add)."""
+        after = t.bank_facts()
+        if after != before:
+            changed = before or after
+            what = (
+                "its amount, day and account are the bank's"
+                if before and after
+                else "add it as planned, and its row from the bank settles it"
+                if after
+                else "leave it out instead"
+            )
+            raise _bank_refusal(t, changed, what)
+        if after and time_before is not None and t.transaction_time != time_before:
+            raise _bank_refusal(t, after, "its time is the bank's")
+
+    async def trash(self, transaction: Transaction, *, by_bank: bool = False) -> None:
         """Move to the trash: hidden and uncounted, but recoverable. A purchase that has refunds
-        stays until its refunds are in the trash too."""
+        stays until its refunds are in the trash too. A linked account's bank row only goes by
+        `by_bank` (leaving it out, undoing an import)."""
+        if not by_bank and (facts := transaction.bank_facts()):
+            raise _bank_refusal(transaction, facts, "leave it out instead")
         if transaction.type is TransactionType.EXPENSE and self._has_refunds(transaction):
             raise TransactionRuleError("This purchase has refunds. Move them to the trash first")
         transaction.deleted_at = datetime.now(UTC)
         notification.data_changed(transaction.user_id)
         await self.db.flush()
 
-    async def post(self, transaction: Transaction, data: PostPlanned) -> Transaction:
+    async def post(
+        self, transaction: Transaction, data: PostPlanned, *, by_bank: bool = False
+    ) -> Transaction:
         """Turn a planned transaction into a real one, from now on counted. The date and amount
-        can be corrected on the way (a bill is rarely exactly what was planned)."""
+        can be corrected on the way (a bill is rarely exactly what was planned). On a linked
+        account only its bank row posts it (`by_bank`)."""
         if not transaction.planned:
             raise TransactionNotPlannedError
         changes: dict = {"planned": False}
@@ -1691,9 +1754,16 @@ class TransactionService:
                 )
             else:
                 changes["exchange_rate"] = data.exchange_rate
-        return await self.update(transaction, TransactionUpdate(**changes))
+        return await self.update(transaction, TransactionUpdate(**changes), by_bank=by_bank)
 
     async def restore(self, transaction: Transaction) -> Transaction:
+        """Bring back from the trash. On a linked account only what came from the bank (it has an
+        `import_ref`: one left out, or an undone import) comes back; anything else would be added
+        by hand."""
+        if transaction.import_ref is None and (facts := transaction.bank_facts(as_live=True)):
+            raise _bank_refusal(
+                transaction, facts, "add it as planned, and its row from the bank settles it"
+            )
         original = transaction.refund_of
         if original is not None:  # a refund needs its purchase, and room left in it
             if original.deleted_at is not None or original.planned:
@@ -1729,8 +1799,21 @@ class TransactionService:
         ]
         return [rows[i] for i in wanted if i in rows], missing
 
-    async def bulk_trash(self, user_id: uuid.UUID, ids: list[uuid.UUID]) -> BulkResult:
+    async def bulk_trash(
+        self, user_id: uuid.UUID, ids: list[uuid.UUID], *, by_bank: bool = False
+    ) -> BulkResult:
+        """`by_bank`: undoing an import, which may take a linked account's bank rows away."""
         rows, skipped = await self._bulk_rows(user_id, ids, trashed=False)
+        if not by_bank:
+            held = [t for t in rows if t.bank_held]
+            for t in held:
+                skipped.append(
+                    BulkSkipped(
+                        id=t.id,
+                        reason=str(_bank_refusal(t, t.bank_facts(), "leave it out instead")),
+                    )
+                )
+            rows = [t for t in rows if not t.bank_held]
         now = datetime.now(UTC)
         # Refunds first, so a purchase can go in the same batch as its refunds.
         refunds = [t for t in rows if t.refund_of_id is not None]

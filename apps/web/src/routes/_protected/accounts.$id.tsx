@@ -14,7 +14,7 @@ import { RouterLink } from "#/components/RouterLinks";
 import { DEFAULT_HISTORY_RANGE, accountDock, balanceMap } from "#/lib/account-detail";
 import { accountIdentity } from "#/lib/accounts";
 import { repaymentSeed } from "#/lib/cards";
-import { sumDecimals } from "#/lib/format";
+import { formatAgo, sumDecimals } from "#/lib/format";
 import { spanLabel } from "#/lib/period";
 import { lastPageIfOutOfRange, pageSearch } from "#/lib/pagination";
 import { localToday } from "#/lib/planned";
@@ -26,6 +26,7 @@ import {
 	listAccountsFn,
 	listCardStatementsFn,
 } from "#/server/accounts";
+import { listBankConnectionsFn } from "#/server/bank-connections";
 import { listCategoriesFn } from "#/server/categories";
 import { listCurrenciesFn } from "#/server/currencies";
 import { listSubscriptionsFn } from "#/server/subscriptions";
@@ -83,6 +84,7 @@ export const Route = createFileRoute("/_protected/accounts/$id")({
 			history,
 			balancesAfter,
 			statements,
+			banks,
 		] = await Promise.all([
 			getAccountFn({ data: { id: params.id } }),
 			listTransactionsFn({ data: { ...deps, account_id: params.id } }),
@@ -99,6 +101,7 @@ export const Route = createFileRoute("/_protected/accounts/$id")({
 			getBalanceHistoryFn({ data: { id: params.id, days: deps.days ?? DEFAULT_HISTORY_RANGE } }),
 			getBalancesAfterFn({ data: { id: params.id } }),
 			listCardStatementsFn(),
+			listBankConnectionsFn(),
 		]);
 		if (!account.ok && account.status === 404) throw notFound();
 		const rows = unwrap(list);
@@ -121,6 +124,11 @@ export const Route = createFileRoute("/_protected/accounts/$id")({
 			history: unwrap(history),
 			statement: (statements.ok ? statements.data : []).find((x) => x.account_id === params.id),
 			balances: balanceMap(balancesAfter.ok ? balancesAfter.data : []),
+			// the bank sign-in this account is linked through, for its last read and Read now
+			bank:
+				(banks.ok ? banks.data : []).find((c) =>
+					c.accounts.some((a) => a.linked && a.account_id === params.id),
+				) ?? null,
 			totals,
 			// planned ones that touch this account, soonest first (the API already orders them)
 			planned: (upcoming.ok ? upcoming.data : []).filter(
@@ -149,8 +157,19 @@ export const Route = createFileRoute("/_protected/accounts/$id")({
 });
 
 function AccountPage() {
-	const { account, items, total, totals, planned, today, lists, history, balances, statement } =
-		Route.useLoaderData();
+	const {
+		account,
+		items,
+		total,
+		totals,
+		planned,
+		today,
+		lists,
+		history,
+		balances,
+		statement,
+		bank,
+	} = Route.useLoaderData();
 	const { user } = Route.useRouteContext();
 	const search = Route.useSearch();
 	const navigate = Route.useNavigate();
@@ -177,6 +196,21 @@ function AccountPage() {
 					{ symbol: "category", label: ACCOUNT_GROUP_LABELS[account.group] },
 					{ symbol: "payments", label: account.currency },
 					...(archived ? [{ symbol: "inventory_2", label: "Archived" }] : []),
+					...(account.linked_bank
+						? [
+								{
+									symbol: "account_balance",
+									label: [
+										`Linked to ${account.linked_bank.toUpperCase()}`,
+										bank?.status === "reconnect"
+											? `connect ${account.linked_bank.toUpperCase()} again`
+											: bank?.last_fetched_at
+												? `read ${formatAgo(bank.last_fetched_at)}`
+												: "not read yet",
+									].join(" · "),
+								},
+							]
+						: []),
 				]}
 				description={[identity, account.description].filter(Boolean).join(" · ") || "An account"}
 				dock={accountDock(account, totals)}
@@ -186,6 +220,7 @@ function AccountPage() {
 						accounts={lists.accounts}
 						currencies={lists.currencies}
 						baseCurrency={user.base_currency}
+						bank={bank}
 						onAdd={() => setAdding(true)}
 					/>
 				}

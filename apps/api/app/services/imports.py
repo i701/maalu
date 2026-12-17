@@ -279,6 +279,8 @@ class ImportService:
             transaction_date=row.date,
             transaction_time=row.time,
             account_id=account.id,
+            # valued at the account's own rate, as a transfer is (in the base currency it is 1)
+            exchange_rate=account.exchange_rate,
             vendor_name=row.vendor_name,
             tags=row.tags,
         )
@@ -308,14 +310,21 @@ class ImportService:
         await self.db.flush()
 
     async def _import_row(
-        self, user_id: uuid.UUID, account: Account, batch: ImportBatch, row: ImportRowIn
+        self,
+        user_id: uuid.UUID,
+        account: Account,
+        batch: ImportBatch,
+        row: ImportRowIn,
+        *,
+        by_bank: bool = False,
     ) -> Transaction:
         counter = (
             await self._counter_account(user_id, account, row.transfer_account_id)
             if row.transfer_account_id
             else None
         )
-        made = await self.transactions.create(user_id, self._body(row, account, counter))
+        body = self._body(row, account, counter)
+        made = await self.transactions.create(user_id, body, by_bank=by_bank)
         made.import_batch_id, made.import_ref = batch.id, row.reference
         await self.db.flush()
         await self._remember(user_id, row, made)
@@ -345,6 +354,26 @@ class ImportService:
         imported = left_out = 0
         # rows read from the bank: what became of each goes back to its ledger row
         from_bank = data.profile == bml.PROFILE
+        # the bank's own rows (waiting in the ledger for this account) may go into a linked
+        # account; anything else, a CSV's rows included, is added as if by hand
+        refs = {r.reference for r in data.rows if r.reference}
+        bank_refs: set[str] = (
+            set(
+                (
+                    await self.db.scalars(
+                        select(BankEntry.external_id).where(
+                            BankEntry.user_id == user_id,
+                            BankEntry.kind == "booked",
+                            BankEntry.status == "new",
+                            BankEntry.account_id == account.id,
+                            BankEntry.external_id.in_(refs),
+                        )
+                    )
+                ).all()
+            )
+            if from_bank and refs
+            else set()
+        )
         matched: dict[str, uuid.UUID] = {}
         ignored: set[str] = set()
         for index, row in enumerate(data.rows):
@@ -358,7 +387,9 @@ class ImportService:
                 try:
                     # a savepoint, so one row going wrong undoes only itself
                     async with self.db.begin_nested():
-                        made = await self._import_row(user_id, account, batch, row)
+                        made = await self._import_row(
+                            user_id, account, batch, row, by_bank=row.reference in bank_refs
+                        )
                 except (TransactionRuleError, AccountNotFoundError) as exc:
                     outcome, reason = "failed", str(exc) or "Account not found"
                 except Exception:  # never let one bad row take the whole import down
@@ -479,14 +510,15 @@ class ImportService:
         ]
 
     async def undo(self, batch: ImportBatch) -> BulkResult:
-        """Move everything the import made, that is still live, to the trash."""
+        """Move everything the import made, that is still live, to the trash: a linked account's
+        bank rows too (they wait in the ledger again)."""
         stmt = select(Transaction.id).where(
             Transaction.import_batch_id == batch.id, Transaction.live()
         )
         ids = list((await self.db.scalars(stmt)).all())
         if not ids:
             return BulkResult(updated=0, skipped=[])
-        return await self.transactions.bulk_trash(batch.user_id, ids)
+        return await self.transactions.bulk_trash(batch.user_id, ids, by_bank=True)
 
     # --- the report ------------------------------------------------------------------------
 

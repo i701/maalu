@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.enums import TransactionType
 from app.models import Category, Transaction, TransactionSplit, TransferDismissal
 from app.schemas import TransactionUpdate
-from app.services.errors import TransactionRuleError
+from app.services.errors import BankHeldError, TransactionRuleError
 from app.services.transaction import TransactionService
 
 SUGGEST_WINDOW = timedelta(days=2)  # the two sides are entered a day or two apart at most
@@ -250,6 +250,12 @@ class TransferLinkService:
         income = await self._row(user_id, income_id)
         self._check_pair(expense, income)
 
+        # two bank rows may become one transfer: what the bank says of them, together, stays
+        # (the money out of one account and into the other; the transfer keeps one day)
+        def money(facts: frozenset[tuple]) -> set[tuple]:
+            return {fact[:3] for fact in facts}
+
+        held = expense.bank_facts() | income.bank_facts()
         tags = sorted({t.name for t in expense.tags} | {t.name for t in income.tags})
         changes: dict = {
             "type": TransactionType.TRANSFER,
@@ -259,8 +265,16 @@ class TransferLinkService:
         }
         if not (expense.description or "").strip() and income.description:
             changes["description"] = income.description  # keep a note rather than lose it
-        merged = await self.transactions.update(expense, TransactionUpdate(**changes))
-        await self.transactions.trash(income)
+        by_bank = bool(held)
+        merged = await self.transactions.update(
+            expense, TransactionUpdate(**changes), by_bank=by_bank
+        )
+        if by_bank and money(merged.bank_facts()) != money(held):
+            raise BankHeldError(
+                "These come from your bank, and as one transfer they would move other amounts or "
+                "accounts than the bank says"
+            )
+        await self.transactions.trash(income, by_bank=by_bank)
         await self.db.execute(
             delete(TransferDismissal).where(
                 or_(

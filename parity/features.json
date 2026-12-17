@@ -638,7 +638,7 @@
       "summary": "What the bank reported, read in the background and kept beside the transactions (what happened), so Maalu can tell what the bank settled from what was recorded: booked rows and holds, waiting for review, matched to the transactions they explain.",
       "web": {
         "status": "partial",
-        "note": "Stage 1: BML current and savings accounts read every 3 hours or with Read now (in the background), everything the bank keeps (about a year) or from a chosen day, holds kept and released, the review fed from the ledger, imported rows matched and left-out ones ignored, notifications, and an imported transaction's drawer showing what the bank sent (its ledger row) while its note stays short. A linked account's rows import themselves, settling planned transactions and pairing transfers between your accounts. Not built: matching to hand-entered transactions, and reconciliation (settled amounts, released holds, the balance gap).",
+        "note": "Stage 1: BML current and savings accounts read every 3 hours or with Read now (in the background), everything the bank keeps (about a year) or from a chosen day, holds kept and released, the review fed from the ledger, imported rows matched and left-out ones ignored, notifications, and an imported transaction's drawer showing what the bank sent (its ledger row) while its note stays short. Today's rows are read from BML's `today` list, so a payment comes in the same day instead of once BML settles it. A linked account's rows import themselves, settling planned transactions and pairing transfers between your accounts. Not built: matching to hand-entered transactions, and reconciliation (settled amounts, released holds, the balance gap).",
         "evidence": [
           "apps/web/src/components/bank-connections/BankConnectionsCard.tsx",
           "apps/web/src/components/bank-connections/ReadFromDialog.tsx",
@@ -667,7 +667,7 @@
       "summary": "An account linked to a bank takes its transactions from the bank ledger: from the link date its new rows import themselves after each read, and adding, deleting or changing the amount, date or account of a transaction there is refused (planned ones, and your own category, vendor, notes and splits, stay free).",
       "web": {
         "status": "partial",
-        "note": "Linking and unlinking in Settings > Bank connections (to an account you have, or one made from the bank's details; from a day, or everything the bank has), and the automatic import (the review's suggestions, planned transactions settled by their row, transfers between your accounts paired, an empty account started at the bank's opening balance). Not built: the lock itself (refusing hand changes), unmatch and ignore, and marking linked accounts in the pickers and forms.",
+        "note": "Linking and unlinking in Settings > Bank connections (to an account you have, or one made from the bank's details; from a day, or everything the bank has), the automatic import (the review's suggestions, planned transactions settled by their row, transfers between your accounts paired, an empty account started at the bank's opening balance), and the lock: linked accounts are greyed out in the pickers unless the transaction is planned, marked \"Linked to BML\" on the Accounts list and the account page (which has no Add transaction or Adjust balance), their starting balance, bank, number and currency are locked in Edit account, a bank row's amount, day and account are locked in the form, Delete is Leave out, and the API refuses anything else by hand.",
         "evidence": [
           "apps/web/src/components/bank-connections/LinkBankDialog.tsx",
           "apps/web/src/components/bank-connections/BankConnectionsCard.tsx"
@@ -675,15 +675,16 @@
       },
       "android": {
         "status": "missing",
-        "note": "Linking is on the web; the automatic import is the server's, so its transactions show on the phones already. The lock's marks and refusals come with the lock."
+        "note": "Linking is on the web; the automatic import and the lock are the server's, so the transactions show and hand changes are refused already, but Delete on a bank row only shows the refusal: no Leave out, and the form does not lock the bank's fields."
       },
       "ios": {
         "status": "missing",
-        "note": "Linking is on the web; the automatic import is the server's, so its transactions show on the phones already. The lock's marks and refusals come with the lock."
+        "note": "Linking is on the web; the automatic import and the lock are the server's, so the transactions show and hand changes are refused already, but Delete on a bank row only shows the refusal: no Leave out, and the form does not lock the bank's fields."
       },
       "api": [
         "/api/v1/bank-connections/{connection_id}/link",
-        "/api/v1/bank-connections/{connection_id}/unlink"
+        "/api/v1/bank-connections/{connection_id}/unlink",
+        "/api/v1/bank-connections/transactions/{transaction_id}/leave-out"
       ]
     },
     {

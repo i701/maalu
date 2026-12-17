@@ -95,6 +95,7 @@ import {
 	listTransferSuggestionsFn,
 	listUpcomingWithinSetting,
 } from "#/server/transactions";
+import { leaveOutFn } from "#/server/bank-connections";
 import { getVendorFn, listVendorsFn } from "#/server/vendors";
 import {
 	ACCOUNT_GROUP_LABELS,
@@ -267,6 +268,14 @@ const REFUND_TILE = { symbol: "undo", accent: ACCENT.green, shape: 1 } as const;
 /** What the delete dialog says: skipping a subscription's planned payment, or moving to the trash. */
 function deleteCopy(t: Transaction) {
 	const amount = formatMoney(t.amount, t.currency);
+	if (t.bank_held) {
+		return {
+			title: "Leave out",
+			message: `Leave this ${amount} transaction out? It came from ${t.account?.bank || "your bank"}, so it can't be deleted: it moves to the trash and won't come in again. You can restore it from the Trash page.`,
+			confirmLabel: "Leave out",
+			doneMessage: "Left out",
+		};
+	}
 	if (t.planned && t.subscription) {
 		return {
 			title: "Skip this payment",
@@ -916,7 +925,11 @@ function TransactionsPage() {
 			{deleting && (
 				<ConfirmDelete
 					{...deleteCopy(deleting)}
-					onConfirm={() => deleteTransactionFn({ data: { id: deleting.id } })}
+					onConfirm={() =>
+						deleting.bank_held
+							? leaveOutFn({ data: { id: deleting.id } })
+							: deleteTransactionFn({ data: { id: deleting.id } })
+					}
 					onClose={() => setDeleting(null)}
 				/>
 			)}

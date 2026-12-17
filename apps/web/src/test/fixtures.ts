@@ -71,6 +71,7 @@ export const makeTransaction = (over: Partial<Transaction> = {}): Transaction =>
 			splits: [],
 			planned: false,
 			adjustment: false,
+			bank_held: false,
 			refund_of: null,
 			refunded_amount: "0.0000",
 			attachment_count: 0,

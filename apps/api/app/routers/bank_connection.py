@@ -177,3 +177,19 @@ async def bank_row_of_transaction(
     """What the bank sent for a transaction imported from it (its ledger row), or null when no
     bank row backs it. Here, not under /transactions, so an API key never reads it."""
     return await ledger.row_for(user_id, transaction_id)
+
+
+@router.post("/transactions/{transaction_id}/leave-out", status_code=status.HTTP_204_NO_CONTENT)
+async def leave_out_bank_row(
+    transaction_id: uuid.UUID, user_id: CurrentUserId, ledger: BankLedgerServiceDep
+):
+    """Leave out a transaction that came from the bank (a linked account's can't be deleted): it
+    goes to the trash and its bank row is ignored, so it is not imported again. Restoring it from
+    the trash brings it back."""
+    try:
+        found = await ledger.leave_out(user_id, transaction_id)
+    except TransactionRuleError as exc:
+        raise _bank_error(exc) from None
+    if not found:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Transaction not found")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
