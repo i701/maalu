@@ -1,7 +1,8 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { z } from "zod";
 import AccountActions from "#/components/account/AccountActions";
+import AccountBankLedger from "#/components/account/AccountBankLedger";
 import AccountBalanceChart from "#/components/account/AccountBalanceChart";
 import AccountCards from "#/components/account/AccountCards";
 import CardStatementPanel from "#/components/account/CardStatementPanel";
@@ -9,14 +10,15 @@ import AccountPlanned from "#/components/account/AccountPlanned";
 import AccountSummary from "#/components/account/AccountSummary";
 import AccountTransactionList from "#/components/account/AccountTransactionList";
 import EmptyState from "#/components/EmptyState";
+import { useNotify } from "#/components/Notify";
 import PageHeader from "#/components/PageHeader";
 import { RouterLink } from "#/components/RouterLinks";
 import { DEFAULT_HISTORY_RANGE, accountDock, balanceMap } from "#/lib/account-detail";
 import { accountIdentity } from "#/lib/accounts";
 import { repaymentSeed } from "#/lib/cards";
-import { sumDecimals } from "#/lib/format";
+import { formatAgo, sumDecimals } from "#/lib/format";
 import { spanLabel } from "#/lib/period";
-import { lastPageIfOutOfRange, pageSearch } from "#/lib/pagination";
+import { lastPageIfOutOfRange, PAGE_SIZES, pageSearch } from "#/lib/pagination";
 import { localToday } from "#/lib/planned";
 import { unwrap } from "#/lib/unwrap";
 import {
@@ -26,6 +28,7 @@ import {
 	listAccountsFn,
 	listCardStatementsFn,
 } from "#/server/accounts";
+import { getBankSummaryFn, listBankConnectionsFn, listBankRowsFn } from "#/server/bank-connections";
 import { listCategoriesFn } from "#/server/categories";
 import { listCurrenciesFn } from "#/server/currencies";
 import { listSubscriptionsFn } from "#/server/subscriptions";
@@ -33,9 +36,27 @@ import { listCardsFn } from "#/server/cards";
 import { listTagsFn } from "#/server/tags";
 import { listTemplatesFn } from "#/server/templates";
 import { findPeriods } from "#/server/periods";
-import { getTransactionTotalsFn, listTransactionsFn, listUpcomingFn } from "#/server/transactions";
+import {
+	getTransactionFn,
+	getTransactionTotalsFn,
+	listTransactionsFn,
+	listUpcomingFn,
+} from "#/server/transactions";
 import { listVendorsFn } from "#/server/vendors";
-import { ACCOUNT_GROUP_LABELS, TRANSACTION_TYPES, type Card } from "#/types/api";
+import {
+	ACCOUNT_GROUP_LABELS,
+	BANK_LEDGER_SHOWS,
+	TRANSACTION_TYPES,
+	type Account,
+	type BankConnection,
+	type BankLedgerRow,
+	type BankLedgerSummary,
+	type Card,
+	type Transaction,
+} from "#/types/api";
+
+// the bank's rows come ten to a page by default: a glance, not a statement
+const BANK_PAGE_SIZE = 10;
 
 const searchSchema = z.object({
 	...pageSearch,
@@ -44,6 +65,15 @@ const searchSchema = z.object({
 	type: z.enum(TRANSACTION_TYPES).optional().catch(undefined),
 	date_from: z.iso.date().optional().catch(undefined),
 	date_to: z.iso.date().optional().catch(undefined),
+	// the bank's rows (From BML): which ones, and their own page
+	bankShow: z.enum(BANK_LEDGER_SHOWS).optional().catch(undefined),
+	bankPage: z.number().int().min(1).optional().catch(undefined),
+	bankPageSize: z
+		.number()
+		.int()
+		.refine((v) => PAGE_SIZES.includes(v))
+		.optional()
+		.catch(undefined),
 	// how far back the balance chart goes
 	days: z
 		.union([z.literal(30), z.literal(90), z.literal(365)])
@@ -83,6 +113,9 @@ export const Route = createFileRoute("/_protected/accounts/$id")({
 			history,
 			balancesAfter,
 			statements,
+			banks,
+			bankSummary,
+			bankRows,
 		] = await Promise.all([
 			getAccountFn({ data: { id: params.id } }),
 			listTransactionsFn({ data: { ...deps, account_id: params.id } }),
@@ -99,6 +132,16 @@ export const Route = createFileRoute("/_protected/accounts/$id")({
 			getBalanceHistoryFn({ data: { id: params.id, days: deps.days ?? DEFAULT_HISTORY_RANGE } }),
 			getBalancesAfterFn({ data: { id: params.id } }),
 			listCardStatementsFn(),
+			listBankConnectionsFn(),
+			getBankSummaryFn({ data: { account_id: params.id } }),
+			listBankRowsFn({
+				data: {
+					account_id: params.id,
+					show: deps.bankShow,
+					page: deps.bankPage ?? 1,
+					pageSize: deps.bankPageSize ?? BANK_PAGE_SIZE,
+				},
+			}),
 		]);
 		if (!account.ok && account.status === 404) throw notFound();
 		const rows = unwrap(list);
@@ -115,12 +158,41 @@ export const Route = createFileRoute("/_protected/accounts/$id")({
 				params: { id: params.id },
 				search: { ...deps, page: last },
 			});
+		// the same for From BML: its last waiting row on its last page was left out, say
+		const lastBank = bankRows.ok
+			? lastPageIfOutOfRange({
+					page: deps.bankPage ?? 1,
+					pageSize: deps.bankPageSize ?? BANK_PAGE_SIZE,
+					total: bankRows.total ?? 0,
+					itemCount: bankRows.data.length,
+				})
+			: null;
+		if (lastBank)
+			throw redirect({
+				to: "/accounts/$id",
+				params: { id: params.id },
+				search: { ...deps, bankPage: lastBank },
+			});
 		return {
 			account: unwrap(account),
 			...rows,
 			history: unwrap(history),
 			statement: (statements.ok ? statements.data : []).find((x) => x.account_id === params.id),
 			balances: balanceMap(balancesAfter.ok ? balancesAfter.data : []),
+			// the account's bank beside it (From BML); null when no bank account is this account
+			ledger:
+				bankSummary.ok && bankRows.ok
+					? {
+							summary: bankSummary.data,
+							rows: bankRows.data,
+							total: bankRows.total ?? bankRows.data.length,
+						}
+					: null,
+			// the bank sign-in this account is linked through, for its last read and Read now
+			bank:
+				(banks.ok ? banks.data : []).find((c) =>
+					c.accounts.some((a) => a.linked && a.account_id === params.id),
+				) ?? null,
 			totals,
 			// planned ones that touch this account, soonest first (the API already orders them)
 			planned: (upcoming.ok ? upcoming.data : []).filter(
@@ -148,13 +220,98 @@ export const Route = createFileRoute("/_protected/accounts/$id")({
 	component: AccountPage,
 });
 
+/** The pills under the account's name: its group and currency, archived, and linked to a bank with
+ * when the bank was last read (or that it must be connected again). */
+function accountStats(account: Account, bank: BankConnection | null) {
+	const stats = [
+		{ symbol: "category", label: ACCOUNT_GROUP_LABELS[account.group] },
+		{ symbol: "payments", label: account.currency },
+	];
+	if (account.archived_at !== null) stats.push({ symbol: "inventory_2", label: "Archived" });
+	if (account.linked_bank) {
+		const name = account.linked_bank.toUpperCase();
+		const read = bank?.last_fetched_at ? `read ${formatAgo(bank.last_fetched_at)}` : "not read yet";
+		const state = bank?.status === "reconnect" ? `connect ${name} again` : read;
+		stats.push({ symbol: "account_balance", label: `Linked to ${name} · ${state}` });
+	}
+	return stats;
+}
+
+/** A row of From BML opened: its transaction, fetched for the list's edit form. Only the last
+ * row clicked opens: an earlier click answered later must not swap the form's transaction under
+ * the values it was filled with. */
+function useOpenTransaction() {
+	const [opened, setOpened] = useState<Transaction | null>(null);
+	const latest = useRef(0);
+	const notify = useNotify();
+	async function open(id: string) {
+		const asked = ++latest.current;
+		const res = await getTransactionFn({ data: { id } });
+		if (asked !== latest.current) return; // another row was clicked since, or the form closed
+		if (res.ok) setOpened(res.data);
+		else notify(res.error);
+	}
+	function close() {
+		latest.current += 1;
+		setOpened(null);
+	}
+	return { opened, open: (id: string) => void open(id), close };
+}
+
+/** From BML, with its filter and page kept in the URL; nothing when no bank reaches the account. */
+function AccountLedger({
+	ledger,
+	currency,
+	onOpen,
+}: {
+	ledger: { summary: BankLedgerSummary; rows: BankLedgerRow[]; total: number } | null;
+	currency: string;
+	onOpen: (transactionId: string) => void;
+}) {
+	const search = Route.useSearch();
+	const navigate = Route.useNavigate();
+	if (!ledger) return null;
+	return (
+		<AccountBankLedger
+			summary={ledger.summary}
+			rows={ledger.rows}
+			total={ledger.total}
+			currency={currency}
+			show={search.bankShow}
+			page={search.bankPage ?? 1}
+			pageSize={search.bankPageSize ?? BANK_PAGE_SIZE}
+			onShow={(bankShow) =>
+				navigate({ search: (p) => ({ ...p, bankShow, bankPage: undefined }), replace: true })
+			}
+			onPage={(bankPage) => navigate({ search: (p) => ({ ...p, bankPage }), replace: true })}
+			onPageSize={(bankPageSize) =>
+				navigate({ search: (p) => ({ ...p, bankPageSize, bankPage: undefined }) })
+			}
+			onOpen={onOpen}
+		/>
+	);
+}
+
 function AccountPage() {
-	const { account, items, total, totals, planned, today, lists, history, balances, statement } =
-		Route.useLoaderData();
+	const {
+		account,
+		items,
+		total,
+		totals,
+		planned,
+		today,
+		lists,
+		history,
+		balances,
+		statement,
+		bank,
+		ledger,
+	} = Route.useLoaderData();
 	const { user } = Route.useRouteContext();
 	const search = Route.useSearch();
 	const navigate = Route.useNavigate();
 	const [adding, setAdding] = useState(false);
+	const opening = useOpenTransaction();
 	const [repaying, setRepaying] = useState<Card | null>(null);
 	// the credit card on this account that has somewhere to be repaid from
 	const repayCard = lists.cards.find(
@@ -164,7 +321,6 @@ function AccountPage() {
 	const repayAmount =
 		statement && Number(statement.remaining) > 0 ? sumDecimals([statement.remaining]) : "";
 	const identity = accountIdentity(account);
-	const archived = account.archived_at !== null;
 
 	return (
 		<>
@@ -173,11 +329,7 @@ function AccountPage() {
 				symbol="account_balance"
 				accent="green"
 				shape={1}
-				stats={[
-					{ symbol: "category", label: ACCOUNT_GROUP_LABELS[account.group] },
-					{ symbol: "payments", label: account.currency },
-					...(archived ? [{ symbol: "inventory_2", label: "Archived" }] : []),
-				]}
+				stats={accountStats(account, bank)}
 				description={[identity, account.description].filter(Boolean).join(" · ") || "An account"}
 				dock={accountDock(account, totals)}
 				action={
@@ -186,7 +338,11 @@ function AccountPage() {
 						accounts={lists.accounts}
 						currencies={lists.currencies}
 						baseCurrency={user.base_currency}
-						onAdd={() => setAdding(true)}
+						bank={bank}
+						onAdd={() => {
+							opening.close(); // a From BML row still loading must not take this form over
+							setAdding(true);
+						}}
 					/>
 				}
 			/>
@@ -194,7 +350,14 @@ function AccountPage() {
 			{statement && (
 				<CardStatementPanel
 					statement={statement}
-					onRepay={repayCard ? () => setRepaying(repayCard) : undefined}
+					onRepay={
+						repayCard
+							? () => {
+									opening.close();
+									setRepaying(repayCard);
+								}
+							: undefined
+					}
 				/>
 			)}
 			<AccountBalanceChart
@@ -202,6 +365,7 @@ function AccountPage() {
 				days={search.days ?? DEFAULT_HISTORY_RANGE}
 				onDays={(days) => navigate({ search: (p) => ({ ...p, days }), replace: true })}
 			/>
+			<AccountLedger ledger={ledger} currency={account.currency} onOpen={opening.open} />
 			<AccountPlanned items={planned} accountId={account.id} today={today} />
 			<AccountCards
 				account={account}
@@ -224,6 +388,8 @@ function AccountPage() {
 					setAdding(false);
 					setRepaying(null);
 				}}
+				opened={opening.opened}
+				onOpenedDone={opening.close}
 				onFilters={(change) => navigate({ search: (p) => ({ ...p, ...change, page: 1 }) })}
 				onPage={(page) => navigate({ search: (p) => ({ ...p, page }), replace: true })}
 				onPageSize={(pageSize) => navigate({ search: (p) => ({ ...p, pageSize, page: 1 }) })}

@@ -6,6 +6,7 @@ import {
 	accountForFilename,
 	balanceNote,
 	commitRows,
+	decisionsChanged,
 	countRows,
 	filterRows,
 	nameCounts,
@@ -179,6 +180,29 @@ describe("countRows and notes", () => {
 				preview([], { balance_matches: false, balance_after: "10", closing_balance: "12" }),
 			),
 		).toMatch(/10.*12/);
+	});
+
+	it("checks the balance as started at the statement's opening when that is on", () => {
+		const offered = preview([], {
+			balance_matches: false,
+			balance_after: "0.5",
+			closing_balance: "50.7",
+			opening_suggestion: "50.2",
+			balance_after_opening: "50.7",
+			opening_matches: true,
+		});
+		expect(balanceNote(offered, true)).toMatch(/matches/);
+		expect(balanceNote(offered, false)).toMatch(/0\.5.*50\.7/);
+		expect(balanceNote(preview([], { balance_matches: true }), true)).toMatch(/matches/);
+	});
+
+	it("says nothing of the balance once rows are left out or brought in", () => {
+		const rows = toReviewRows(preview([row(), row({ index: 1, duplicate: "transfer" })]));
+		expect(decisionsChanged(rows)).toBe(false);
+		expect(decisionsChanged(rows.map((r, i) => (i === 0 ? { ...r, include: false } : r)))).toBe(
+			true,
+		);
+		expect(balanceNote(preview([], { balance_matches: true }), false, true)).toBeNull();
 	});
 
 	it("writes one line for the result", () => {

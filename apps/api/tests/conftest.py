@@ -9,7 +9,7 @@ os.environ.setdefault("RATE_LIMIT", "false")
 
 import pytest
 from app import security
-from app.database import get_db
+from app.database import get_db, get_session_factory
 from app.main import create_app
 from app.models import Base
 from app.services import user as user_service
@@ -49,6 +49,7 @@ async def client() -> AsyncIterator[AsyncClient]:
 
     app = create_app()
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_session_factory] = lambda: sessions
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
         c.session_factory = sessions  # type: ignore[attr-defined]  # for tests that need the database
         yield c

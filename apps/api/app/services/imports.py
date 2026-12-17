@@ -5,12 +5,15 @@ import uuid
 from datetime import timedelta
 from decimal import Decimal
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, case, exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.banks import bml
 from app.enums import TransactionType
 from app.models import (
     Account,
+    BankConnection,
+    BankEntry,
     ImportAlias,
     ImportBatch,
     ImportRow,
@@ -29,6 +32,7 @@ from app.schemas import (
     TransactionCreate,
 )
 from app.services.account import AccountNotFoundError, AccountService
+from app.services.bank_connection import _number
 from app.services.errors import TransactionRuleError
 from app.services.transaction import TransactionService
 from app.services.vendor import normalize_name
@@ -67,6 +71,23 @@ class ImportService:
         if account.archived_at is not None:
             raise TransactionRuleError(f'"{account.name}" is archived. Unarchive it to use it')
         return account
+
+    async def _has_transactions(self, account: Account) -> bool:
+        """Whether anything live is in the account yet (its own, or a transfer into it)."""
+        return (
+            await self.db.scalar(
+                select(Transaction.id)
+                .where(
+                    Transaction.user_id == account.user_id,
+                    Transaction.live(),
+                    or_(
+                        Transaction.account_id == account.id,
+                        Transaction.to_account_id == account.id,
+                    ),
+                )
+                .limit(1)
+            )
+        ) is not None
 
     # --- preview ---------------------------------------------------------------------------
 
@@ -150,10 +171,12 @@ class ImportService:
         return await self.preview_statement(user_id, account, statement)
 
     async def preview_statement(
-        self, user_id: uuid.UUID, account: Account, statement: Statement
+        self, user_id: uuid.UUID, account: Account, statement: Statement, *, bank_opening=False
     ) -> ImportPreview:
         """What is in a statement (from a file or fetched from the bank) and what Maalu already
-        knows about each row. Nothing is saved."""
+        knows about each row. Nothing is saved. A linked account's opening is offered only with
+        `bank_opening`: the server's own reading of its bank (the linked import), as `commit`
+        takes it only then."""
         known = await self._known_refs(
             user_id, account.id, {r.reference for r in statement.rows if r.reference}
         )
@@ -195,6 +218,16 @@ class ImportService:
         fresh = [r for r in rows if r.duplicate not in ("reference", "transfer")]
         now = (await self.accounts.present([account]))[0].balance
         after = now + sum((_signed(r) for r in fresh), Decimal(0))
+        # An empty account started where the statement starts: what most people expect when they
+        # make the account at 0.00 and import, since a bank's history rarely begins at nothing.
+        start = statement.opening_balance
+        suggest = (
+            start is not None
+            and start != account.opening_amount
+            and (account.linked_ref is None or bank_opening)
+            and not await self._has_transactions(account)
+        )
+        after_opening = after - account.opening_amount + start if suggest else None
         return ImportPreview(
             profile=statement.profile,
             account=AccountRef.model_validate(account),
@@ -208,6 +241,11 @@ class ImportService:
             balance_matches=None
             if statement.closing_balance is None
             else after == statement.closing_balance,
+            opening_suggestion=start if suggest else None,
+            balance_after_opening=after_opening,
+            opening_matches=None
+            if after_opening is None or statement.closing_balance is None
+            else after_opening == statement.closing_balance,
         )
 
     # --- import ----------------------------------------------------------------------------
@@ -246,6 +284,8 @@ class ImportService:
             transaction_date=row.date,
             transaction_time=row.time,
             account_id=account.id,
+            # valued at the account's own rate, as a transfer is (in the base currency it is 1)
+            exchange_rate=account.exchange_rate,
             vendor_name=row.vendor_name,
             tags=row.tags,
         )
@@ -275,23 +315,45 @@ class ImportService:
         await self.db.flush()
 
     async def _import_row(
-        self, user_id: uuid.UUID, account: Account, batch: ImportBatch, row: ImportRowIn
+        self,
+        user_id: uuid.UUID,
+        account: Account,
+        batch: ImportBatch,
+        row: ImportRowIn,
+        *,
+        by_bank: bool = False,
     ) -> Transaction:
         counter = (
             await self._counter_account(user_id, account, row.transfer_account_id)
             if row.transfer_account_id
             else None
         )
-        made = await self.transactions.create(user_id, self._body(row, account, counter))
+        body = self._body(row, account, counter)
+        made = await self.transactions.create(user_id, body, by_bank=by_bank)
         made.import_batch_id, made.import_ref = batch.id, row.reference
         await self.db.flush()
         await self._remember(user_id, row, made)
         return made
 
     async def commit(
-        self, user_id: uuid.UUID, data: ImportCommit
+        self, user_id: uuid.UUID, data: ImportCommit, *, bank_opening: bool = False
     ) -> tuple[ImportBatch, list[ImportSkipped]]:
+        """`bank_opening`: the linked import, whose opening is the server's reading of the bank
+        (a request's profile is the client's word, so it never sets a linked account's)."""
         account = await self._account(user_id, data.account_id)
+        # rows read from the bank: what became of each goes back to its ledger row
+        from_bank = data.profile == bml.PROFILE
+        if data.opening_amount is not None and data.opening_amount != account.opening_amount:
+            if account.linked_ref is not None and not bank_opening:
+                raise TransactionRuleError(
+                    f'"{account.name}" is linked to its bank, which says what it starts at'
+                )
+            if await self._has_transactions(account):
+                raise TransactionRuleError(
+                    f'"{account.name}" already has transactions, so its opening amount stays as '
+                    "it is. Change it on the account if it is wrong"
+                )
+            account.opening_amount = data.opening_amount
         known = await self._known_refs(
             user_id, account.id, {r.reference for r in data.rows if r.reference}
         )
@@ -303,6 +365,56 @@ class ImportService:
         skipped: list[ImportSkipped] = []
         seen: set[str] = set()
         imported = left_out = 0
+        # the bank's own rows (waiting in the ledger for this account) may go into a linked
+        # account, as the bank gave them: a row that says other than its ledger row (another
+        # amount, day, direction or time the bank gave), a CSV's rows included, is added as if by
+        # hand
+        refs = {r.reference for r in data.rows if r.reference}
+        bank_facts: dict[str, tuple] = (
+            {
+                ref: (kind, amount, day, at)
+                for ref, kind, amount, day, at in (
+                    await self.db.execute(
+                        select(
+                            BankEntry.external_id,
+                            BankEntry.type,
+                            BankEntry.amount,
+                            BankEntry.happened_on,
+                            BankEntry.happened_at,
+                        ).where(
+                            BankEntry.user_id == user_id,
+                            BankEntry.kind == "booked",
+                            BankEntry.status == "new",
+                            BankEntry.account_id == account.id,
+                            BankEntry.external_id.in_(refs),
+                        )
+                    )
+                ).all()
+            }
+            if from_bank and refs
+            else {}
+        )
+
+        async def as_the_bank_says(row: ImportRowIn) -> bool:
+            facts = bank_facts.get(row.reference or "")
+            if facts is None:
+                return False
+            kind, amount, day, at = facts
+            if (kind, amount, day) != (TransactionType(row.type), row.amount, row.date):
+                return False
+            if at is not None and row.time != at:  # the bank's time; one it gave none is yours
+                return False
+            if row.transfer_account_id is None:
+                return True
+            # a transfer: the other account's side needs its own bank's word when that bank holds
+            # the day, or this row would add to it what its bank never reported
+            counter = await self._account(user_id, row.transfer_account_id)
+            return not counter.bank_holds(row.date) or await self._other_side_waits(
+                user_id, counter, row
+            )
+
+        matched: dict[str, uuid.UUID] = {}
+        ignored: set[str] = set()
         for index, row in enumerate(data.rows):
             made: Transaction | None = None
             outcome, reason = "imported", None
@@ -314,7 +426,9 @@ class ImportService:
                 try:
                     # a savepoint, so one row going wrong undoes only itself
                     async with self.db.begin_nested():
-                        made = await self._import_row(user_id, account, batch, row)
+                        made = await self._import_row(
+                            user_id, account, batch, row, by_bank=await as_the_bank_says(row)
+                        )
                 except (TransactionRuleError, AccountNotFoundError) as exc:
                     outcome, reason = "failed", str(exc) or "Account not found"
                 except Exception:  # never let one bad row take the whole import down
@@ -324,6 +438,10 @@ class ImportService:
                 imported += 1
                 if row.reference:
                     seen.add(row.reference)
+                    if from_bank and made is not None:
+                        matched[row.reference] = made.id
+            elif outcome == "left_out" and from_bank and row.reference:
+                ignored.add(row.reference)
             elif outcome != "left_out":
                 skipped.append(ImportSkipped(index=index, outcome=outcome, reason=reason or ""))
             self.db.add(
@@ -344,8 +462,92 @@ class ImportService:
             )
         batch.imported_count = imported
         batch.skipped_count = left_out + len(skipped)
+        await self._settle_ledger(user_id, account, matched, ignored)
         await self.db.flush()
         return batch, skipped
+
+    async def _other_side_waits(
+        self, user_id: uuid.UUID, counter: Account, row: ImportRowIn
+    ) -> bool:
+        """Whether the other account's bank reported the transfer's other half: a waiting row
+        there in the opposite direction, the same amount, within `TRANSFER_WINDOW`."""
+        other = TransactionType.INCOME if row.type == "expense" else TransactionType.EXPENSE
+        return bool(
+            await self.db.scalar(
+                select(
+                    exists().where(
+                        BankEntry.user_id == user_id,
+                        BankEntry.account_id == counter.id,
+                        BankEntry.kind == "booked",
+                        BankEntry.status == "new",
+                        BankEntry.type == other,
+                        BankEntry.amount == row.amount,
+                        BankEntry.happened_on.between(
+                            row.date - TRANSFER_WINDOW, row.date + TRANSFER_WINDOW
+                        ),
+                    )
+                )
+            )
+        )
+
+    async def _remotes_of(self, user_id: uuid.UUID, account: Account) -> set[str]:
+        """The bank accounts an account's rows come from: the one it is linked to, and any a bank
+        connection reaches with its number."""
+        found = {account.linked_ref} if account.linked_ref else set()
+        if account.account_number:
+            connections = (
+                await self.db.scalars(
+                    select(BankConnection).where(BankConnection.user_id == user_id)
+                )
+            ).all()
+            found |= {
+                r["id"]
+                for c in connections
+                for r in c.accounts
+                if _number(str(r.get("number", ""))) == account.account_number
+            }
+        return found
+
+    async def _settle_ledger(
+        self,
+        user_id: uuid.UUID,
+        account: Account,
+        matched: dict[str, uuid.UUID],
+        ignored: set[str],
+    ) -> None:
+        """Bank ledger rows the review imported are `matched` to their transaction; ones it left
+        out are `ignored`, so they stop waiting. Both now belong to the account (a row read before
+        the account had its number has none yet, so it is taken only from a bank account that is
+        this one's); another account's rows are never touched, a reference sent for this one
+        notwithstanding. One statement each, however many rows."""
+        if not matched and not ignored:
+            return
+        remotes = await self._remotes_of(user_id, account)
+        waiting = (
+            BankEntry.user_id == user_id,
+            BankEntry.kind == "booked",
+            BankEntry.status == "new",
+            or_(
+                BankEntry.account_id == account.id,
+                and_(BankEntry.account_id.is_(None), BankEntry.remote_account_id.in_(remotes)),
+            ),
+        )
+        if matched:
+            await self.db.execute(
+                update(BankEntry)
+                .where(*waiting, BankEntry.external_id.in_(matched))
+                .values(
+                    status="matched",
+                    transaction_id=case(matched, value=BankEntry.external_id),
+                    account_id=account.id,
+                )
+            )
+        if ignored:
+            await self.db.execute(
+                update(BankEntry)
+                .where(*waiting, BankEntry.external_id.in_(ignored))
+                .values(status="ignored", account_id=account.id)
+            )
 
     # --- history and undo ------------------------------------------------------------------
 
@@ -402,14 +604,27 @@ class ImportService:
         ]
 
     async def undo(self, batch: ImportBatch) -> BulkResult:
-        """Move everything the import made, that is still live, to the trash."""
+        """Move everything the import made, that is still live, to the trash: a linked account's
+        bank rows too (they wait in the ledger again)."""
         stmt = select(Transaction.id).where(
             Transaction.import_batch_id == batch.id, Transaction.live()
         )
         ids = list((await self.db.scalars(stmt)).all())
         if not ids:
             return BulkResult(updated=0, skipped=[])
-        return await self.transactions.bulk_trash(batch.user_id, ids)
+        result = await self.transactions.bulk_trash(batch.user_id, ids, by_bank=True)
+        # their bank rows wait for review again now, not only after the next read
+        kept = {s.id for s in result.skipped}
+        await self.db.execute(
+            update(BankEntry)
+            .where(
+                BankEntry.user_id == batch.user_id,
+                BankEntry.status == "matched",
+                BankEntry.transaction_id.in_([i for i in ids if i not in kept]),
+            )
+            .values(status="new", transaction_id=None)
+        )
+        return result
 
     # --- the report ------------------------------------------------------------------------
 

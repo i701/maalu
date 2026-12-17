@@ -6,8 +6,13 @@ import { formatMoney } from "#/lib/format";
 import { accountIdentity } from "#/lib/accounts";
 import { ACCOUNT_GROUP_LABELS, type AccountRef } from "#/types/api";
 
-/** An account to pick: `balance` is there for the live ones (an archived one kept for editing has none). */
-export type AccountChoice = AccountRef & { balance?: string };
+/** An account to pick: `balance` is there for the live ones (an archived one kept for editing has
+ * none), and the link for one a bank holds (`bankHolds`). */
+export type AccountChoice = AccountRef & {
+	balance?: string;
+	linked_bank?: string | null;
+	linked_since?: string | null;
+};
 
 const filter = createFilterOptions<AccountChoice>({
 	stringify: (a) =>
@@ -27,6 +32,8 @@ export default function AccountPicker({
 	error,
 	helperText,
 	size,
+	disabled,
+	blocked,
 }: {
 	accounts: AccountChoice[];
 	/** An account to leave out (the other side of a transfer). */
@@ -38,6 +45,9 @@ export default function AccountPicker({
 	error?: boolean;
 	helperText?: string;
 	size?: "small" | "medium";
+	disabled?: boolean;
+	/** Why an account can't be picked now (a linked account's bank adds its transactions), or null. */
+	blocked?: (a: AccountChoice) => string | null;
 }) {
 	const options = accounts.filter((a) => a.id !== exclude);
 	const picked = options.find((a) => a.id === value) ?? null;
@@ -45,6 +55,8 @@ export default function AccountPicker({
 		<Autocomplete
 			fullWidth
 			size={size}
+			disabled={disabled}
+			getOptionDisabled={(a) => Boolean(blocked?.(a))}
 			options={options}
 			value={picked}
 			onChange={(_, a) => onChange(a?.id ?? "")}
@@ -63,9 +75,10 @@ export default function AccountPicker({
 					<Box sx={{ minWidth: 0, flex: 1 }}>
 						<Typography noWrap>{a.name}</Typography>
 						<Typography variant="caption" color="text.secondary" noWrap component="div">
-							{[ACCOUNT_GROUP_LABELS[a.group], a.currency, accountIdentity(a)]
-								.filter(Boolean)
-								.join(" · ")}
+							{blocked?.(a) ??
+								[ACCOUNT_GROUP_LABELS[a.group], a.currency, accountIdentity(a)]
+									.filter(Boolean)
+									.join(" · ")}
 						</Typography>
 					</Box>
 					{a.balance !== undefined && (

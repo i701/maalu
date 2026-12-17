@@ -831,6 +831,199 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bank-connections/accounts/{account_id}/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bank Ledger Rows
+         * @description The rows the bank reported for the account, newest first (the ledger).
+         */
+        get: operations["bank_ledger_rows_api_v1_bank_connections_accounts__account_id__rows_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-connections/accounts/{account_id}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bank Ledger Summary
+         * @description The account's bank beside Maalu: what the bank says it holds, what Maalu says, and what of
+         *     the bank's rows is not in Maalu yet. 404 when no bank account is this account (linked, or
+         *     with its number).
+         */
+        get: operations["bank_ledger_summary_api_v1_bank_connections_accounts__account_id__summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-connections/accounts/{account_id}/unlink": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unlink Account
+         * @description End an account's link from the account itself: it needs no bank connection, so an account
+         *     whose connection was removed (or that came back from a backup, which keeps no sign-in) is
+         *     not left locked. Its transactions and the ledger stay; new rows wait for review.
+         */
+        post: operations["unlink_account_api_v1_bank_connections_accounts__account_id__unlink_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-connections/bml/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Bml Sign In
+         * @description Start connecting BML through its own sign-in: open `url` in a browser signed in to BML
+         *     Internet Banking (password and code on BML's site, never here). BML then sends the browser to
+         *     its app's address with a code (the page may not load); send that address back to `.../finish`
+         *     with `link` within 15 minutes. Nothing is stored until then.
+         */
+        post: operations["start_bml_sign_in_api_v1_bank_connections_bml_sign_in_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-connections/bml/sign-in/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish Bml Sign In
+         * @description Finish connecting BML: the code in the address BML's sign-in ended on is swapped for tokens
+         *     and the connection made, as with a device id and refresh token. 422 when the sign-in ran out
+         *     or BML refuses the code (it works once, for a few minutes).
+         */
+        post: operations["finish_bml_sign_in_api_v1_bank_connections_bml_sign_in_finish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-connections/entries/{entry_id}/bring-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring Back Bank Entry
+         * @description Undo leaving a row out: its transaction comes back from the trash, or it waits for review
+         *     again (a linked account imports it at once).
+         */
+        post: operations["bring_back_bank_entry_api_v1_bank_connections_entries__entry_id__bring_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-connections/entries/{entry_id}/leave-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Leave Out Bank Entry
+         * @description Leave a waiting row out on purpose: it stops waiting and is never imported.
+         */
+        post: operations["leave_out_bank_entry_api_v1_bank_connections_entries__entry_id__leave_out_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-connections/transactions/{transaction_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bank Row Of Transaction
+         * @description What the bank sent for a transaction imported from it (its ledger row), or null when no
+         *     bank row backs it. Here, not under /transactions, so an API key never reads it.
+         */
+        get: operations["bank_row_of_transaction_api_v1_bank_connections_transactions__transaction_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-connections/transactions/{transaction_id}/leave-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Leave Out Bank Row
+         * @description Leave out a transaction that came from the bank (a linked account's can't be deleted): it
+         *     goes to the trash and its bank row is ignored, so it is not imported again. Restoring it from
+         *     the trash brings it back.
+         */
+        post: operations["leave_out_bank_row_api_v1_bank_connections_transactions__transaction_id__leave_out_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/bank-connections/{connection_id}": {
         parameters: {
             query?: never;
@@ -848,7 +1041,11 @@ export interface paths {
         delete: operations["delete_bank_connection_api_v1_bank_connections__connection_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update Bank Connection
+         * @description Change how far back the ledger reads the bank. An earlier day is read on the next read.
+         */
+        patch: operations["update_bank_connection_api_v1_bank_connections__connection_id__patch"];
         trace?: never;
     };
     "/api/v1/bank-connections/{connection_id}/accounts": {
@@ -862,11 +1059,34 @@ export interface paths {
         put?: never;
         /**
          * List Bank Accounts Again
-         * @description Ask the bank again which accounts this sign-in reaches: when it could not say while
-         *     connecting, a fetch has no account to match, so the connection would be stuck. 422 when the
-         *     bank refuses the sign-in, 502 when it cannot be reached.
+         * @description Ask the bank again which accounts this sign-in reaches, without reading their history (a
+         *     read does both). 422 when the bank refuses the sign-in, 502 when it cannot be reached.
          */
         post: operations["list_bank_accounts_again_api_v1_bank_connections__connection_id__accounts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-connections/{connection_id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link Bank Account
+         * @description Link a bank account to a Maalu account (same currency): from `since` on, its rows become
+         *     the account's transactions by themselves after each read, with the vendor and category the
+         *     review would suggest, a planned transaction settled by its row, and a transfer between two
+         *     linked accounts made one transfer. Rows already read from that day are imported at once;
+         *     earlier ones wait for review. Linking again moves the day.
+         */
+        post: operations["link_bank_account_api_v1_bank_connections__connection_id__link_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -884,10 +1104,55 @@ export interface paths {
         put?: never;
         /**
          * Preview Bank Rows
-         * @description Fetch an account's new rows from the bank and say what is in them, like a statement
-         *     preview. Nothing is saved: send the rows you want to `POST /imports`.
+         * @description An account's rows read from the bank and waiting for review, like a statement preview (at
+         *     most 2,000, the oldest; the rest wait for the next review). Reads the ledger only. Nothing is
+         *     saved: send the rows back to `POST /imports`. One imported is matched in the ledger; one sent
+         *     with `skip: true` is left out (ignored, not offered again); one not sent at all keeps waiting.
+         *     422 when the account is in another currency than the bank's.
          */
         post: operations["preview_bank_rows_api_v1_bank_connections__connection_id__preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-connections/{connection_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Bank
+         * @description Read the bank into the ledger now, as the worker does every 3 hours. Answers at once (202)
+         *     and reads after the response: a first read of a year takes minutes. The read is done when the
+         *     connection's `last_fetched_at` changes; a failure shows as its `last_error` or `status`.
+         */
+        post: operations["read_bank_api_v1_bank_connections__connection_id__read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-connections/{connection_id}/unlink": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unlink Bank Account
+         * @description End a bank account's link. Its transactions and the ledger stay; new rows wait for review.
+         */
+        post: operations["unlink_bank_account_api_v1_bank_connections__connection_id__unlink_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2995,6 +3260,16 @@ export interface components {
             id: string;
             /** Is Liability */
             is_liability: boolean;
+            /**
+             * Linked Bank
+             * @description The bank it is linked to ("bml"), or null: its transactions from `linked_since` come from the bank, and its starting balance, bank, number and currency are the bank's
+             */
+            linked_bank?: string | null;
+            /**
+             * Linked Since
+             * @description With `linked_bank`: the day its transactions come from the bank from; null: all of them
+             */
+            linked_since?: string | null;
             /** Name */
             name: string;
             /** Opening Amount */
@@ -3561,27 +3836,47 @@ export interface components {
         BankAccountLink: {
             /**
              * Account Id
-             * @description The Maalu account with this number, if any
+             * @description The Maalu account linked to it, or else the one with its number, if any
              */
             account_id: string | null;
             /** Account Name */
             account_name: string | null;
             /**
              * Can Fetch
-             * @description Whether its history can be fetched (current and savings accounts for now)
+             * @description Whether its history is read (current and savings accounts for now)
              */
             can_fetch: boolean;
             /** Currency */
             currency: string;
             /**
+             * Held
+             * @description What the bank is holding now (pending card payments)
+             */
+            held: string;
+            /**
              * Kind
              * @description "casa" (current or savings), "card" or "loan"
              */
             kind: string;
+            /**
+             * Linked
+             * @description Linked to `account_id`: its rows become transactions by themselves after each read
+             */
+            linked: boolean;
+            /**
+             * Linked Since
+             * @description When linked: the day its rows import from; null: everything the bank has
+             */
+            linked_since: string | null;
             /** Name */
             name: string;
             /** Number */
             number: string;
+            /**
+             * Waiting
+             * @description Rows read from the bank and waiting for review
+             */
+            waiting: number;
         };
         /** BankConnectionCreate */
         BankConnectionCreate: {
@@ -3595,6 +3890,11 @@ export interface components {
              * @description The Device-ID the refresh token was made with
              */
             device_id: string;
+            /**
+             * Read From
+             * @description The ledger reads the bank back to this day; left out, everything the bank keeps (BML: about a year)
+             */
+            read_from?: string | null;
             /**
              * Refresh Token
              * @description Used once to check it works; BML may replace it, so do not reuse it
@@ -3619,14 +3919,35 @@ export interface components {
             id: string;
             /** Last Error */
             last_error: string | null;
-            /** Last Fetched At */
+            /**
+             * Last Fetched At
+             * @description When the bank was last read
+             */
             last_fetched_at: string | null;
+            /**
+             * Read Ended At
+             * @description When the last read ended, well or not: a read started with `.../read` has ended once this changes (`last_fetched_at` changes only when it worked)
+             */
+            read_ended_at?: string | null;
+            /**
+             * Read From
+             * @description How far back the ledger reads the bank; null: everything it keeps
+             */
+            read_from: string | null;
             /**
              * Status
              * @description "reconnect" once the bank refused the stored sign-in: connect again
              * @enum {string}
              */
             status: "ok" | "reconnect";
+        };
+        /** BankConnectionUpdate */
+        BankConnectionUpdate: {
+            /**
+             * Read From
+             * @description Read the bank back to this day, or null for everything it keeps; an earlier day is read on the next read
+             */
+            read_from: string | null;
         };
         /** BankFetch */
         BankFetch: {
@@ -3637,9 +3958,188 @@ export interface components {
             account_id: string;
             /**
              * Since
-             * @description Leave out rows before this day. Without it the fetch goes back to the rows an earlier import already brought in
+             * @description Leave out waiting rows from before this day
              */
             since?: string | null;
+        };
+        /**
+         * BankLedgerRow
+         * @description One row the bank reported for an account, as the ledger keeps it.
+         */
+        BankLedgerRow: {
+            /** Amount */
+            amount: string;
+            /**
+             * Balance After
+             * @description The bank's running balance after it
+             */
+            balance_after: string | null;
+            /**
+             * Bank Kind
+             * @description The bank's own kind of row ("Transfer Debit", ...)
+             */
+            bank_kind: string;
+            /** Booked On */
+            booked_on: string | null;
+            /** Currency */
+            currency: string;
+            /** Description */
+            description: string;
+            /** Happened At */
+            happened_at: string | null;
+            /**
+             * Happened On
+             * Format: date
+             */
+            happened_on: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * State
+             * @description "today": from the bank's today list, not settled yet
+             * @enum {string}
+             */
+            state: "booked" | "today";
+            /**
+             * Status
+             * @description "new": waiting for review; "matched": in Maalu (`transaction_id`); "ignored": left out on purpose
+             * @enum {string}
+             */
+            status: "new" | "matched" | "ignored";
+            /** Transaction Id */
+            transaction_id: string | null;
+            /** @description income (money in) or expense (money out) */
+            type: components["schemas"]["TransactionType"];
+        };
+        /**
+         * BankLedgerSummary
+         * @description An account's bank, next to Maalu: what the bank says it holds, what Maalu says, and what
+         *     of the bank's rows is not in Maalu yet.
+         */
+        BankLedgerSummary: {
+            /** Bank */
+            bank: string;
+            /**
+             * Bank Balance
+             * @description What the bank said the account held at the last read (null: it gave none)
+             */
+            bank_balance: string | null;
+            /**
+             * Difference
+             * @description `bank_balance` less `maalu_balance`: 0 when they match
+             */
+            difference: string | null;
+            /**
+             * Held
+             * @description What the bank is holding (pending card payments)
+             */
+            held: string;
+            /**
+             * Left Out
+             * @description Rows left out on purpose
+             */
+            left_out: number;
+            /**
+             * Linked
+             * @description Its rows become transactions by themselves
+             */
+            linked: boolean;
+            /** Maalu Balance */
+            maalu_balance: string;
+            /**
+             * Not Settled
+             * @description Rows from BML's today list that it has not settled yet
+             */
+            not_settled: number;
+            /**
+             * Number
+             * @description The bank account's number
+             */
+            number: string;
+            /**
+             * Read At
+             * @description When the bank was last read
+             */
+            read_at: string | null;
+            /**
+             * Waiting
+             * @description Rows read and waiting for review: not in Maalu yet
+             */
+            waiting: number;
+            /**
+             * Waiting Amount
+             * @description What the waiting rows move, signed (in is +)
+             */
+            waiting_amount: string;
+        };
+        /** BankLink */
+        BankLink: {
+            /**
+             * Account Id
+             * @description The Maalu account to link it to (same currency). Null: the one with its number, or a new one made from what the bank says (bank, number, currency)
+             */
+            account_id?: string | null;
+            /**
+             * Number
+             * @description The bank account's number, as the connection lists it
+             */
+            number: string;
+            /**
+             * Since
+             * @description From this day its rows import by themselves, earlier ones wait for review. Null: everything the bank has
+             */
+            since?: string | null;
+        };
+        /**
+         * BankRowResponse
+         * @description What the bank sent for one row, kept in the ledger: the transaction's "From the bank".
+         */
+        BankRowResponse: {
+            /** Bank */
+            bank: string;
+            /**
+             * Raw
+             * @description The bank's fields as it sent them, in its order (BML: description, reference, narrative1-4, bookingDate, valueDate, signed amount, running balance...)
+             */
+            raw: {
+                [key: string]: unknown;
+            };
+        };
+        /** BankUnlink */
+        BankUnlink: {
+            /** Number */
+            number: string;
+        };
+        /** BmlSignInFinish */
+        BmlSignInFinish: {
+            /**
+             * Address
+             * @description The whole address BML's sign-in ended on (app.bankofmaldives.com.mv/oauth/mobile-callback?code=...), or just the code
+             */
+            address: string;
+            /** Link */
+            link: string;
+            /**
+             * Read From
+             * @description As in connecting: left out, everything the bank keeps
+             */
+            read_from?: string | null;
+        };
+        /** BmlSignInStart */
+        BmlSignInStart: {
+            /**
+             * Link
+             * @description Sealed: send it back with the address BML ends on. Good for 15 minutes
+             */
+            link: string;
+            /**
+             * Url
+             * @description BML's own sign-in, to open in a browser signed in to BML Internet Banking
+             */
+            url: string;
         };
         /** Body_login_api_v1_auth_login_post */
         Body_login_api_v1_auth_login_post: {
@@ -5000,6 +5500,11 @@ export interface components {
             account_id: string;
             /** Filename */
             filename: string;
+            /**
+             * Opening Amount
+             * @description Start the account at this before importing (the preview's `opening_suggestion`). Only for an account with no transactions yet
+             */
+            opening_amount?: number | string | null;
             /** Profile */
             profile: string;
             /** Rows */
@@ -5013,6 +5518,11 @@ export interface components {
              * @description What it would hold after importing every new row
              */
             balance_after: string;
+            /**
+             * Balance After Opening
+             * @description What the account would hold after importing, started there
+             */
+            balance_after_opening?: string | null;
             /**
              * Balance Matches
              * @description Whether that equals the statement's closing balance; null when the statement has none
@@ -5034,6 +5544,16 @@ export interface components {
             new_count: number;
             /** Opening Balance */
             opening_balance: string | null;
+            /**
+             * Opening Matches
+             * @description Whether that equals the statement's closing balance
+             */
+            opening_matches?: boolean | null;
+            /**
+             * Opening Suggestion
+             * @description Set when the account has no transactions yet and the statement says what it held before its first row (for bank rows: the bank's balance less everything read): send it as `opening_amount` with the import so the account starts there and its balance matches the statement's
+             */
+            opening_suggestion?: string | null;
             /** Profile */
             profile: string;
             /** Rows */
@@ -5350,7 +5870,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "payment_due" | "payment_overdue" | "installments_done" | "budget_warning" | "budget_over" | "goal_reached" | "split_waiting" | "money_short" | "card_due" | "card_overdue" | "card_limit" | "subscription_candidate" | "approval_waiting";
+            kind: "payment_due" | "payment_overdue" | "installments_done" | "budget_warning" | "budget_over" | "goal_reached" | "split_waiting" | "money_short" | "card_due" | "card_overdue" | "card_limit" | "subscription_candidate" | "approval_waiting" | "bank_rows_waiting" | "bank_reconnect";
             /**
              * Link
              * @description A page of the app to open for it
@@ -6631,6 +7151,17 @@ export interface components {
              * @default 0
              */
             attachment_count: number;
+            /**
+             * Bank Held
+             * @description It comes from a linked account's bank: its amount, day and account are the bank's and can't be changed by hand, nor can it be deleted (leave it out instead); the category, vendor, tags, notes and splits are yours
+             */
+            bank_held: boolean;
+            /**
+             * Bank Time
+             * @description The bank gave its time, so with `bank_held` that is the bank's too; false when the bank gave none (a card purchase): a time added to it is yours to change or clear
+             * @default false
+             */
+            bank_time: boolean;
             /** Base Amount */
             base_amount: string;
             card: components["schemas"]["CardRef"] | null;
@@ -8608,6 +9139,274 @@ export interface operations {
             };
         };
     };
+    bank_ledger_rows_api_v1_bank_connections_accounts__account_id__rows_get: {
+        parameters: {
+            query?: {
+                /** @description Only the rows waiting, left out, or not settled by the bank yet */
+                show?: ("waiting" | "left_out" | "not_settled") | null;
+                /** @description Omit for all rows */
+                limit?: number | null;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankLedgerRow"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bank_ledger_summary_api_v1_bank_connections_accounts__account_id__summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankLedgerSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlink_account_api_v1_bank_connections_accounts__account_id__unlink_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_bml_sign_in_api_v1_bank_connections_bml_sign_in_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BmlSignInStart"];
+                };
+            };
+        };
+    };
+    finish_bml_sign_in_api_v1_bank_connections_bml_sign_in_finish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BmlSignInFinish"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankConnectionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bring_back_bank_entry_api_v1_bank_connections_entries__entry_id__bring_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leave_out_bank_entry_api_v1_bank_connections_entries__entry_id__leave_out_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bank_row_of_transaction_api_v1_bank_connections_transactions__transaction_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankRowResponse"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leave_out_bank_row_api_v1_bank_connections_transactions__transaction_id__leave_out_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     delete_bank_connection_api_v1_bank_connections__connection_id__delete: {
         parameters: {
             query?: never;
@@ -8625,6 +9424,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_bank_connection_api_v1_bank_connections__connection_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankConnectionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankConnectionResponse"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -8668,6 +9502,41 @@ export interface operations {
             };
         };
     };
+    link_bank_account_api_v1_bank_connections__connection_id__link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankLink"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankConnectionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     preview_bank_rows_api_v1_bank_connections__connection_id__preview_post: {
         parameters: {
             query?: never;
@@ -8690,6 +9559,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_bank_api_v1_bank_connections__connection_id__read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankConnectionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlink_bank_account_api_v1_bank_connections__connection_id__unlink_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankUnlink"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankConnectionResponse"];
                 };
             };
             /** @description Validation Error */
@@ -13313,6 +14248,7 @@ type ReadonlyArray<T> = [
 ] extends [
     unknown[]
 ] ? Readonly<Exclude<T, undefined>> : Readonly<Exclude<T, undefined>[]>;
+export const pathsApiV1BankConnectionsAccountsAccount_idRowsGetParametersQueryShowAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<paths>["/api/v1/bank-connections/accounts/{account_id}/rows"]["get"]["parameters"]["query"]["show"]> = ["waiting", "left_out", "not_settled"];
 export const pathsApiV1TransactionsGetParametersQueryKindAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<paths>["/api/v1/transactions"]["get"]["parameters"]["query"]["kind"]> = ["need", "want", "unsorted"];
 export const pathsApiV1TransactionsGetParametersQueryTag_matchValues: ReadonlyArray<FlattenedDeepRequired<paths>["/api/v1/transactions"]["get"]["parameters"]["query"]["tag_match"]> = ["any", "all"];
 export const pathsApiV1TransactionsCategoriesGetParametersQueryKindAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<paths>["/api/v1/transactions/categories"]["get"]["parameters"]["query"]["kind"]> = ["need", "want", "unsorted"];
@@ -13328,6 +14264,8 @@ export const apiKeyResponseStatusValues: ReadonlyArray<FlattenedDeepRequired<com
 export const approvalCreatesKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApprovalCreates"]["kind"]> = ["category", "vendor", "tag"];
 export const approvalStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApprovalStatus"]> = ["pending", "approved", "rejected", "replaced"];
 export const bankConnectionResponseStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BankConnectionResponse"]["status"]> = ["ok", "reconnect"];
+export const bankLedgerRowStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BankLedgerRow"]["state"]> = ["booked", "today"];
+export const bankLedgerRowStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BankLedgerRow"]["status"]> = ["new", "matched", "ignored"];
 export const budgetFixedLineStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BudgetFixedLine"]["state"]> = ["upcoming", "active", "ended"];
 export const budgetFixedLineStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BudgetFixedLine"]["status"]> = ["ok", "warning", "over"];
 export const budgetLineResponseStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BudgetLineResponse"]["status"]> = ["ok", "warning", "over"];
@@ -13346,7 +14284,7 @@ export const importSkippedOutcomeValues: ReadonlyArray<FlattenedDeepRequired<com
 export const intervalUnitValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["IntervalUnit"]> = ["week", "month", "year"];
 export const kindShareKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["KindShare"]["kind"]> = ["need", "want", "unsorted"];
 export const netWorthDriverKeyValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NetWorthDriver"]["key"]> = ["income", "spending", "adjustments", "transfers", "exchange_rates"];
-export const notificationResponseKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NotificationResponse"]["kind"]> = ["payment_due", "payment_overdue", "installments_done", "budget_warning", "budget_over", "goal_reached", "split_waiting", "money_short", "card_due", "card_overdue", "card_limit", "subscription_candidate", "approval_waiting"];
+export const notificationResponseKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NotificationResponse"]["kind"]> = ["payment_due", "payment_overdue", "installments_done", "budget_warning", "budget_over", "goal_reached", "split_waiting", "money_short", "card_due", "card_overdue", "card_limit", "subscription_candidate", "approval_waiting", "bank_rows_waiting", "bank_reconnect"];
 export const paymentMethodValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PaymentMethod"]> = ["cash", "bank_transfer", "debit_card", "credit_card", "other"];
 export const previewRowDuplicateAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PreviewRow"]["duplicate"]> = ["reference", "transfer", "possible"];
 export const previewRowTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PreviewRow"]["type"]> = ["income", "expense"];

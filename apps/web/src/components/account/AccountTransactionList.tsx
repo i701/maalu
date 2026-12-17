@@ -64,6 +64,8 @@ export default function AccountTransactionList({
 	onFilters,
 	onPage,
 	onPageSize,
+	opened = null,
+	onOpenedDone,
 }: {
 	account: Account;
 	items: Transaction[];
@@ -82,6 +84,9 @@ export default function AccountTransactionList({
 	onFilters: (change: AccountFilters) => void;
 	onPage: (page: number) => void;
 	onPageSize: (size: number) => void;
+	/** A transaction opened from elsewhere on the page (a row of From BML): edited here too. */
+	opened?: Transaction | null;
+	onOpenedDone?: () => void;
 }) {
 	const [editing, setEditing] = useState<Transaction | null>(null);
 	const [deleting, setDeleting] = useState<Transaction | null>(null);
@@ -169,13 +174,14 @@ export default function AccountTransactionList({
 			<TransactionDialogs
 				account={account}
 				lists={lists}
-				editing={editing}
+				editing={editing ?? opened}
 				adding={adding}
 				seed={seed}
 				deleting={deleting}
 				onEditingDone={() => {
 					setEditing(null);
 					onAddingDone();
+					onOpenedDone?.();
 				}}
 				onDeletingDone={() => setDeleting(null)}
 			/>
@@ -207,6 +213,8 @@ function TransactionDialogs({
 		<>
 			{(adding || editing) && (
 				<TransactionForm
+					// a fresh form for each transaction: its values are filled once, on mounting
+					key={editing?.id ?? "new"}
 					transaction={editing ?? undefined}
 					seed={editing ? undefined : seed}
 					defaultAccountId={account.id}

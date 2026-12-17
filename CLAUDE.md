@@ -227,7 +227,7 @@ just storage-up       # optional: floci (local S3) on :4566 plus the attachments
 just migrate          # alembic upgrade head
 just dev              # API :8000 (/docs) + background worker + web :3000 in parallel; or dev-api / dev-worker / dev-web
 just seed             # a realistic first month for the demo user (local DB only; see below); prints the login. `just seed --email x@y.z` seeds that user instead and leaves the demo user alone
-just reset-db         # dev only: delete ALL data but keep users, sessions and two-factor (asks first; local DB only)
+just reset-db         # dev only: delete ALL data but keep users, sessions, two-factor and bank connections (asks first; local DB only)
 
 just check            # just api-types, then what CI runs: ruff check + format --check; oxfmt --check, oxlint, tsc --noEmit
 just typecheck-web    # only the type-aware check (oxlint --type-aware --type-check), the last step of check-web

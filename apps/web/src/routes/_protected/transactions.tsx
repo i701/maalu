@@ -12,7 +12,15 @@ import TableCell from "@mui/material/TableCell";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
-import { memo, startTransition, useCallback, useMemo, useOptimistic, useState } from "react";
+import {
+	memo,
+	startTransition,
+	useCallback,
+	useMemo,
+	useOptimistic,
+	useRef,
+	useState,
+} from "react";
 import { z } from "zod";
 import ActiveFilters from "#/components/ActiveFilters";
 import BudgetAlert from "#/components/BudgetAlert";
@@ -49,7 +57,7 @@ import TransactionDrawer from "#/components/transactions/TransactionDrawer";
 import { TxAmount } from "#/components/transactions/TxParts";
 import UpcomingCard from "#/components/UpcomingCard";
 import { excludedNote } from "#/lib/accounts";
-import { transactionCount } from "#/lib/bulk-message";
+import { bulkMessage, transactionCount } from "#/lib/bulk-message";
 import { CardMorph } from "#/lib/card-morph";
 import { cardFilterLabel } from "#/lib/cards";
 import { formatMoney, formatWhen } from "#/lib/format";
@@ -95,6 +103,7 @@ import {
 	listTransferSuggestionsFn,
 	listUpcomingWithinSetting,
 } from "#/server/transactions";
+import { leaveOutFn } from "#/server/bank-connections";
 import { getVendorFn, listVendorsFn } from "#/server/vendors";
 import {
 	ACCOUNT_GROUP_LABELS,
@@ -267,6 +276,14 @@ const REFUND_TILE = { symbol: "undo", accent: ACCENT.green, shape: 1 } as const;
 /** What the delete dialog says: skipping a subscription's planned payment, or moving to the trash. */
 function deleteCopy(t: Transaction) {
 	const amount = formatMoney(t.amount, t.currency);
+	if (t.bank_held) {
+		return {
+			title: "Leave out",
+			message: `Leave this ${amount} transaction out? It came from ${t.account?.bank || "your bank"}, so it can't be deleted: it moves to the trash and won't come in again. You can restore it from the Trash page.`,
+			confirmLabel: "Leave out",
+			doneMessage: "Left out",
+		};
+	}
 	if (t.planned && t.subscription) {
 		return {
 			title: "Skip this payment",
@@ -479,6 +496,8 @@ function TransactionList({
 	// The ids the open dialog is about, fixed when it opened (the selection resets once rows move).
 	const [editing, setEditing] = useState<string[] | null>(null);
 	const [deleting, setDeleting] = useState<string[] | null>(null);
+	// what the trash took of the selection: a linked account's bank rows stay, and say why
+	const trashed = useRef<ReturnType<typeof bulkMessage> | null>(null);
 	const [grouping, setGrouping] = useState<string[] | null>(null);
 	// two selected transactions that are the two sides of one transfer can be made one
 	const pair = useMemo(
@@ -600,10 +619,19 @@ function TransactionList({
 					title="Move to trash"
 					message={`Move ${transactionCount(deleting.length)} to the trash? They stop counting toward your totals, and you can restore them from the Trash page.`}
 					confirmLabel="Move to trash"
-					doneMessage={`Moved ${transactionCount(deleting.length)} to the trash`}
+					doneMessage={() =>
+						trashed.current ?? {
+							text: `Moved ${transactionCount(deleting.length)} to the trash`,
+							severity: "success",
+						}
+					}
 					onConfirm={async () => {
 						const res = await bulkTrashFn({ data: { ids: deleting } });
 						if (!res.ok) return res;
+						trashed.current = bulkMessage(
+							(n) => `Moved ${transactionCount(n)} to the trash`,
+							res.data,
+						);
 						selection.clear();
 						return { ok: true as const, data: undefined };
 					}}
@@ -916,7 +944,11 @@ function TransactionsPage() {
 			{deleting && (
 				<ConfirmDelete
 					{...deleteCopy(deleting)}
-					onConfirm={() => deleteTransactionFn({ data: { id: deleting.id } })}
+					onConfirm={() =>
+						deleting.bank_held
+							? leaveOutFn({ data: { id: deleting.id } })
+							: deleteTransactionFn({ data: { id: deleting.id } })
+					}
 					onClose={() => setDeleting(null)}
 				/>
 			)}

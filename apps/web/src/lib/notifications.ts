@@ -18,6 +18,8 @@ export const KIND_META: Record<NotificationKind, { label: string; accent: string
 	card_limit: { label: "Card limit", accent: ACCENT.amber },
 	subscription_candidate: { label: "Looks like a subscription", accent: ACCENT.green },
 	approval_waiting: { label: "Needs approval", accent: ACCENT.orange },
+	bank_rows_waiting: { label: "From the bank", accent: ACCENT.blue },
+	bank_reconnect: { label: "Bank sign-in", accent: ERROR },
 };
 
 /** "9+" past nine, so the badge stays small. */

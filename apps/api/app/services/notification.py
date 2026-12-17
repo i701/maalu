@@ -7,7 +7,17 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.enums import ApprovalStatus, SplitTaskStatus, SubscriptionStatus
-from app.models import Approval, Notification, SalarySplitTask, Subscription, Transaction, User
+from app.models import (
+    Account,
+    Approval,
+    BankConnection,
+    BankEntry,
+    Notification,
+    SalarySplitTask,
+    Subscription,
+    Transaction,
+    User,
+)
 from app.services.account import AccountService
 from app.services.available import AvailableService
 from app.services.budget import BudgetService
@@ -320,6 +330,54 @@ class NotificationService:
             )
         return made
 
+    async def _bank(self, user: User, known: set[str]) -> int:
+        """Rows read from a bank and waiting for review (one notice per account each time new ones
+        arrive), and a bank that wants its sign-in again. Always told, like approvals: they are
+        what keeps the bank ledger going."""
+        made = 0
+        waiting = (
+            await self.db.execute(
+                select(Account.id, Account.name, func.count(), func.max(BankEntry.first_seen_at))
+                .join(Account, Account.id == BankEntry.account_id)
+                .where(
+                    BankEntry.user_id == user.id,
+                    BankEntry.kind == "booked",
+                    BankEntry.status == "new",
+                )
+                .group_by(Account.id, Account.name)
+            )
+        ).all()
+        for account_id, name, count, newest in waiting:
+            rows = "1 new row" if count == 1 else f"{count} new rows"
+            made += await self._add(
+                user.id,
+                known,
+                kind="bank_rows_waiting",
+                title=f"{rows} from the bank for {name}"[:200],  # an account's name may be 200
+                body="Review them on the Import page to add them as transactions.",
+                link="/import",
+                dedupe_key=f"bank-rows:{account_id}:{newest:%Y%m%d%H%M%S}",
+            )
+        refused = (
+            await self.db.scalars(
+                select(BankConnection).where(
+                    BankConnection.user_id == user.id, BankConnection.status == "reconnect"
+                )
+            )
+        ).all()
+        for connection in refused:
+            bank = connection.bank.upper()
+            made += await self._add(
+                user.id,
+                known,
+                kind="bank_reconnect",
+                title=f"Connect {bank} again",
+                body=connection.last_error or f"{bank} no longer accepts the stored sign-in.",
+                link="/settings",
+                dedupe_key=f"bank-reconnect:{connection.id}",
+            )
+        return made
+
     async def _sync_user(self, user: User) -> int:
         known = set(
             (
@@ -330,6 +388,7 @@ class NotificationService:
         )
         today = date.today()
         made = await self._approval_waiting(user, known)
+        made += await self._bank(user, known)
         if user.notify_payments:
             made += await self._payments(user, known, today)
             made += await self._installments(user, known)

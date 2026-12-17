@@ -19,7 +19,7 @@ class NotificationLogicTest {
     }
 
     @Test fun everyKindTheServerMakesHasALabel() {
-        val kinds = listOf("payment_due", "payment_overdue", "installments_done", "budget_warning", "budget_over", "goal_reached", "split_waiting", "money_short", "card_due", "card_overdue", "card_limit", "subscription_candidate", "approval_waiting")
+        val kinds = listOf("payment_due", "payment_overdue", "installments_done", "budget_warning", "budget_over", "goal_reached", "split_waiting", "money_short", "card_due", "card_overdue", "card_limit", "subscription_candidate", "approval_waiting", "bank_rows_waiting", "bank_reconnect")
         kinds.forEach { assertTrue(it, it in KindMetas) }
         assertEquals("Notice", kindMeta("something_new").label)
     }

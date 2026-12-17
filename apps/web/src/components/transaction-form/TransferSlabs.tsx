@@ -17,6 +17,9 @@ import type { TransferSide } from "#/lib/transfer";
 import type { AccountChoice } from "./AccountPicker";
 import type { TxValues } from "./schema";
 
+/** The options the keyboard moves between: not one that is disabled. */
+const ENABLED_OPTION = '[role="option"]:not([disabled])';
+
 const SLAB = 124;
 const GAP = 3;
 const BLOCK = SLAB * 2 + GAP;
@@ -49,12 +52,15 @@ export default function TransferSlabs({
 	crossCurrency,
 	onPick,
 	onSwap,
+	blocked,
 }: {
 	control: Control<TxValues>;
 	accounts: AccountChoice[];
 	crossCurrency: boolean;
 	onPick: (side: TransferSide, id: string) => void;
 	onSwap: () => void;
+	/** Why an account can't be picked now (`bankBlocks`), or null. */
+	blocked?: (a: AccountChoice) => string | null;
 }) {
 	const [fromId, toId] = useWatch({ control, name: ["account_id", "to_account_id"] });
 	const { errors } = useFormState({
@@ -171,6 +177,7 @@ export default function TransferSlabs({
 										close();
 									}}
 									onClose={close}
+									blocked={blocked}
 								/>
 							)}
 						</Box>
@@ -368,21 +375,27 @@ function AccountList({
 	selected,
 	onPick,
 	onClose,
+	blocked,
 }: {
 	side: TransferSide;
 	accounts: AccountChoice[];
 	selected: string;
 	onPick: (id: string) => void;
 	onClose: () => void;
+	blocked?: (a: AccountChoice) => string | null;
 }) {
 	const list = useRef<HTMLDivElement | null>(null);
-	const options = () => [...(list.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])];
+	const closeButton = useRef<HTMLButtonElement | null>(null);
+	// an account the bank holds is shown but can't be picked: the arrows go past it
+	const options = () => [...(list.current?.querySelectorAll<HTMLElement>(ENABLED_OPTION) ?? [])];
 
-	// the account already picked (else the first) takes the keyboard when the list opens
+	// the account already picked (else the first) takes the keyboard when the list opens; when the
+	// bank holds every one, Close does, so focus never stays behind on the hidden slab
 	useEffect(() => {
 		const frame = requestAnimationFrame(() => {
-			const all = [...(list.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])];
-			(all.find((o) => o.getAttribute("aria-selected") === "true") ?? all[0])?.focus();
+			const all = [...(list.current?.querySelectorAll<HTMLElement>(ENABLED_OPTION) ?? [])];
+			const first = all.find((o) => o.getAttribute("aria-selected") === "true") ?? all[0];
+			(first ?? closeButton.current)?.focus();
 		});
 		return () => cancelAnimationFrame(frame);
 	}, []);
@@ -420,7 +433,7 @@ function AccountList({
 				<Typography variant="body2" sx={{ color: "text.secondary" }}>
 					{ROLE[side]}
 				</Typography>
-				<IconButton size="small" aria-label="Close the list" onClick={onClose}>
+				<IconButton ref={closeButton} size="small" aria-label="Close the list" onClick={onClose}>
 					<CloseIcon fontSize="small" />
 				</IconButton>
 			</Box>
@@ -442,6 +455,7 @@ function AccountList({
 						key={a.id}
 						role="option"
 						aria-selected={a.id === selected}
+						disabled={Boolean(blocked?.(a))}
 						onClick={() => onPick(a.id)}
 						sx={{
 							display: "flex",
@@ -455,6 +469,7 @@ function AccountList({
 							"&:hover, &:focus-visible": {
 								bgcolor: "color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent)",
 							},
+							"&.Mui-disabled": { opacity: 0.5 }, // a linked account's bank adds its own
 						}}
 					>
 						<Box sx={{ minWidth: 0 }}>
@@ -465,7 +480,7 @@ function AccountList({
 								</Typography>
 							</Typography>
 							<Typography variant="caption" color="text.secondary" noWrap component="div">
-								{numberAndBalance(a)}
+								{blocked?.(a) ?? numberAndBalance(a)}
 							</Typography>
 						</Box>
 						{a.id === selected && <CheckIcon fontSize="small" />}

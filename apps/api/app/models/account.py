@@ -1,9 +1,10 @@
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
     Boolean,
+    Date,
     DateTime,
     Enum,
     ForeignKey,
@@ -31,6 +32,8 @@ class Account(Base):
     # accounts can have none (NULLs never collide).
     __table_args__ = (
         UniqueConstraint("user_id", "account_number", name="uq_accounts_user_account_number"),
+        # one Maalu account per bank account
+        UniqueConstraint("user_id", "linked_bank", "linked_ref", name="uq_accounts_user_linked"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -55,6 +58,14 @@ class Account(Base):
     # its account. The number is kept without spaces, as typed otherwise.
     bank: Mapped[str | None] = mapped_column(String(100), default=None)
     account_number: Mapped[str | None] = mapped_column(String(34), default=None)
+    # Linked to a bank account (`docs/claude/api/banks.md`): from `linked_since` on, the bank's new
+    # rows become its transactions by themselves after each read. The bank ("bml") and the bank's
+    # own id for the account (the ledger's `remote_account_id`), not the connection, so the link
+    # outlives connecting again with a new token, as the ledger does. Linked when `linked_ref` is
+    # set; `linked_since` null then means everything the bank has.
+    linked_bank: Mapped[str | None] = mapped_column(String(20), default=None)
+    linked_ref: Mapped[str | None] = mapped_column(String(100), default=None)
+    linked_since: Mapped[date | None] = mapped_column(Date, default=None)
     # Signed, in the account's currency. Use a negative amount for money owed (cards, loans).
     opening_amount: Mapped[Decimal] = mapped_column(Numeric(19, 4), default=Decimal(0))
     # Transactions linked to the account must be in this currency.
@@ -85,3 +96,10 @@ class Account(Base):
         server_default=func.now(),
         default=lambda: datetime.now(UTC),
     )
+
+    def bank_holds(self, day: date) -> bool:
+        """Whether its transactions on `day` come from its linked bank (from `linked_since` on,
+        or always when that is null): only the bank adds, removes or changes them there."""
+        return self.linked_ref is not None and (
+            self.linked_since is None or day >= self.linked_since
+        )

@@ -10,10 +10,19 @@ export type ReviewRow = PreviewRow & {
 	transfer_account_id: string;
 };
 
+/** Whether a row is imported unless you say otherwise: not one already in, or already recorded
+ * as a transfer's other side. */
+const includedFirst = (r: PreviewRow) => r.duplicate !== "reference" && r.duplicate !== "transfer";
+
+/** Whether rows were left out or brought in since the review opened: the statement's balance
+ * check is for the rows as they came, so it no longer says anything. */
+export const decisionsChanged = (rows: ReviewRow[]) =>
+	rows.some((r) => r.include !== includedFirst(r));
+
 export function toReviewRows(preview: ImportPreview): ReviewRow[] {
 	return preview.rows.map((r) => ({
 		...r,
-		include: r.duplicate !== "reference" && r.duplicate !== "transfer",
+		include: includedFirst(r),
 		vendor_name: r.vendor ?? "",
 		category_name: r.category ?? "",
 		transfer_account_id: r.transfer_account_id ?? "",
@@ -123,12 +132,23 @@ export function countRows(rows: ReviewRow[]): Counts {
 }
 
 /** Whether the statement's closing balance agrees with the account after the import, in words. */
-export function balanceNote(preview: ImportPreview): string | null {
-	if (preview.balance_matches === null) return null;
-	return preview.balance_matches
+export function balanceNote(
+	preview: ImportPreview,
+	startAtOpening = false,
+	changed = false,
+): string | null {
+	if (changed) return null; // checked for the rows as they came, not as chosen
+	const started = startAtOpening && preview.opening_suggestion != null;
+	const matches = started ? preview.opening_matches : preview.balance_matches;
+	const after = started ? preview.balance_after_opening : preview.balance_after;
+	if (matches == null) return null;
+	return matches
 		? "The balance after importing matches your statement."
-		: `After importing, the account would hold ${preview.balance_after} but the statement ends at ${preview.closing_balance}. Some rows may be missing, left out, or entered twice.`;
+		: `After importing, the account would hold ${after} but the statement ends at ${preview.closing_balance}. Some rows may be missing, left out, or entered twice.`;
 }
+
+/** Whether the review offers to start an empty account where the statement starts. */
+export const offersOpening = (preview: ImportPreview) => preview.opening_suggestion != null;
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 

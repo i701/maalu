@@ -29,6 +29,11 @@ export const importRowsFn = createServerFn({ method: "POST" })
 			filename: z.string().trim().min(1).max(255),
 			profile: z.string().max(32),
 			rows: z.array(row).min(1).max(2000),
+			// the preview's opening_suggestion, to start an empty account where the statement starts
+			opening_amount: z
+				.string()
+				.regex(/^-?\d+(\.\d{1,4})?$/)
+				.optional(),
 		}),
 	)
 	.handler(async ({ data }) =>

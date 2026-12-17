@@ -18,6 +18,8 @@ NotificationKind = Literal[
     "card_limit",
     "subscription_candidate",
     "approval_waiting",
+    "bank_rows_waiting",
+    "bank_reconnect",
 ]
 
 

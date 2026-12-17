@@ -17,6 +17,7 @@ from sqlalchemy import (
     Uuid,
     and_,
     case,
+    exists,
     false,
     func,
     or_,
@@ -27,6 +28,7 @@ from sqlalchemy.orm import Mapped, aliased, column_property, mapped_column, rela
 from app.enums import ADJUSTMENT_LABEL, PaymentMethod, TransactionType
 from app.models.account import Account
 from app.models.attachment import TransactionAttachment
+from app.models.bank_entry import BankEntry
 from app.models.base import Base
 from app.models.card import Card
 from app.models.category import Category
@@ -217,6 +219,34 @@ class Transaction(Base):
         """-1 for a refund, +1 for an expense (what to multiply a share of its amount by)."""
         return -1 if self.refund_of_id is not None else 1
 
+    def bank_facts(self, *, as_live: bool = False) -> frozenset[tuple]:
+        """What a linked account's bank says about this transaction (`docs/claude/api/banks.md`):
+        for each linked account it touches on or after the link day, the account, the direction,
+        the amount in that account and the day. Only the bank changes these; the rest (category,
+        vendor, notes, tags, splits, the other side of a transfer out) is yours. Empty when it is
+        planned, in the trash (unless `as_live`), or touches no linked account that day."""
+        if self.planned or (self.deleted_at is not None and not as_live):
+            return frozenset()
+
+        def held(account: Account | None) -> bool:
+            return account is not None and account.bank_holds(self.transaction_date)
+
+        facts: set[tuple] = set()
+        if self.type is TransactionType.TRANSFER:
+            if held(self.account):
+                facts.add((self.account.id, "out", self.amount, self.transaction_date))
+            if held(self.to_account):
+                facts.add((self.to_account.id, "in", self.to_amount, self.transaction_date))
+        elif held(self.account):
+            way = "in" if self.type is TransactionType.INCOME else "out"
+            facts.add((self.account.id, way, self.amount, self.transaction_date))
+        return frozenset(facts)
+
+    @property
+    def bank_held(self) -> bool:
+        """Its amount, day and account come from a linked account's bank (`bank_facts`)."""
+        return bool(self.bank_facts())
+
     @property
     def category(self) -> str:
         if self.category_ref:
@@ -313,4 +343,13 @@ Transaction.link_count = column_property(  # type: ignore[attr-defined]
     .where(TransactionLink.transaction_id == Transaction.id)
     .correlate_except(TransactionLink)
     .scalar_subquery()
+)
+
+# Whether the bank gave its time: a row of the bank ledger behind it has one (a transfer's does; a
+# purchase's has none). That time is the bank's; one added to a row without it is the user's, to
+# change or clear. Loaded with every transaction like `attachment_count`, for the form's lock.
+Transaction.bank_time = column_property(  # type: ignore[attr-defined]
+    exists()
+    .where(BankEntry.transaction_id == Transaction.id, BankEntry.happened_at.is_not(None))
+    .correlate_except(BankEntry)
 )

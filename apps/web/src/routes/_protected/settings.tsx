@@ -111,7 +111,7 @@ function SettingsPage() {
 				<TwoFactorSettings enabled={me.two_factor_enabled} />
 				<SessionsCard sessions={sessions} />
 				<ApiKeysCard keys={apiKeys} catalog={catalog} />
-				<BankConnectionsCard connections={banks} />
+				<BankConnectionsCard connections={banks} accounts={accounts} />
 				<BackupCard />
 			</Stack>
 		</>

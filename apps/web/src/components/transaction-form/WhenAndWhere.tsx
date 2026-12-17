@@ -14,6 +14,8 @@ export default function WhenAndWhere({
 	vendors,
 	onDateChange,
 	onVendorChange,
+	lockDate = false,
+	lockTime = false,
 }: {
 	control: Control<TxValues>;
 	isTransfer: boolean;
@@ -22,6 +24,9 @@ export default function WhenAndWhere({
 	onDateChange: (date: string) => void;
 	/** After the vendor is set: `fromUser` is false when the field sets its own starting value. */
 	onVendorChange: (value: string, fromUser: boolean) => void;
+	/** From a linked account's bank: the day is the bank's, and so is the time when it gave one. */
+	lockDate?: boolean;
+	lockTime?: boolean;
 }) {
 	return (
 		<>
@@ -36,8 +41,9 @@ export default function WhenAndWhere({
 							value={field.value}
 							onChange={(e) => onDateChange(e.target.value)}
 							error={Boolean(fieldState.error)}
-							helperText={fieldState.error?.message}
+							helperText={fieldState.error?.message ?? (lockDate ? "The bank's" : undefined)}
 							required
+							disabled={lockDate}
 							slotProps={{ inputLabel: { shrink: true } }}
 						/>
 					)}
@@ -50,6 +56,8 @@ export default function WhenAndWhere({
 					name="transaction_time"
 					label="Time"
 					type="time"
+					disabled={lockTime}
+					helperText={lockTime ? "The bank's" : undefined}
 					slotProps={{ inputLabel: { shrink: true } }}
 				/>
 			</Cell>

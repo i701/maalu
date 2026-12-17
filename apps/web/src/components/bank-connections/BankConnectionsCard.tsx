@@ -5,41 +5,48 @@ import CardContent from "@mui/material/CardContent";
 import Chip from "@mui/material/Chip";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { useRouter } from "@tanstack/react-router";
 import { memo, useState } from "react";
-import { formatAgo } from "#/lib/format";
+import { formatAgo, formatDate, formatMoney } from "#/lib/format";
 import { useAction } from "#/lib/use-action";
-import { listBankAccountsAgainFn, removeBankConnectionFn } from "#/server/bank-connections";
-import type { BankAccountLink, BankConnection } from "#/types/api";
+import { removeBankConnectionFn, unlinkBankAccountFn } from "#/server/bank-connections";
+import type { Account, BankAccountLink, BankConnection } from "#/types/api";
 import ConfirmDelete from "../ConfirmDelete";
 import { ROW_FILL } from "../ResponsiveTable";
 import ConnectBmlDialog from "./ConnectBmlDialog";
+import LinkBankDialog from "./LinkBankDialog";
+import ReadFromDialog from "./ReadFromDialog";
+import { useReadNow } from "./useReadNow";
 
-/** Where a bank account's rows go in Maalu, in a few words. */
+/** Where a bank account's rows go in Maalu, and what waits, in a few words. */
 function linkText(link: BankAccountLink): string {
-	if (!link.can_fetch) return "Cards and loans are not fetched yet";
-	return link.account_name
-		? `Goes into ${link.account_name}`
-		: "No Maalu account has this number yet";
+	if (!link.can_fetch) return "Cards and loans are not read yet";
+	const parts = [
+		link.linked
+			? `Linked to ${link.account_name ?? "an account"}${link.linked_since ? ` from ${formatDate(link.linked_since)}` : ""}: new rows come in by themselves`
+			: link.account_name
+				? `Goes into ${link.account_name}`
+				: "No Maalu account has this number yet",
+	];
+	if (link.waiting) parts.push(`${link.waiting} waiting for review`);
+	if (Number(link.held) > 0) parts.push(`${formatMoney(link.held, link.currency)} held`);
+	return parts.join(", ");
 }
 
 const ConnectionRow = memo(function ConnectionRow({
 	connection,
+	onReadFrom,
 	onRemove,
+	onLink,
 }: {
 	connection: BankConnection;
+	onReadFrom: (c: BankConnection) => void;
 	onRemove: (c: BankConnection) => void;
+	/** Link a bank account: one object, so the card can pass its state setter as it is. */
+	onLink: (linking: { connection: BankConnection; link: BankAccountLink }) => void;
 }) {
-	const listing = useAction();
-	const router = useRouter();
-
-	async function listAgain() {
-		const listed = await listing.run(() =>
-			listBankAccountsAgainFn({ data: { id: connection.id } }),
-		);
-		// a refusal is noted on the connection ("Connect again"): show it beside the error
-		if (!listed) await router.invalidate();
-	}
+	const { readNow, reading, error: readError } = useReadNow();
+	const unlink = useAction();
+	const error = readError ?? unlink.error;
 
 	return (
 		<Stack sx={{ gap: 0.75, px: 2, py: 1.5, bgcolor: ROW_FILL, borderRadius: "var(--shape-md)" }}>
@@ -51,35 +58,54 @@ const ConnectionRow = memo(function ConnectionRow({
 			</Stack>
 			<Typography variant="body2" sx={{ color: "text.secondary" }}>
 				{connection.last_fetched_at
-					? `Last fetched ${formatAgo(connection.last_fetched_at)}`
-					: "Not fetched yet"}
+					? `Last read ${formatAgo(connection.last_fetched_at)}`
+					: "Not read yet"}
+				{connection.read_from
+					? ` · from ${formatDate(connection.read_from)}`
+					: " · everything the bank keeps"}
 			</Typography>
-			{connection.last_error && (
+			{(error ?? connection.last_error) && (
 				<Typography variant="body2" sx={{ color: "error.main" }}>
-					{connection.last_error}
+					{error ?? connection.last_error}
 				</Typography>
 			)}
 			{connection.accounts.map((a) => (
-				<Typography key={a.number} variant="caption" sx={{ color: "text.secondary" }}>
-					{a.name || a.kind} · {a.number} · {a.currency} — {linkText(a)}
-				</Typography>
+				<Stack key={a.number} direction="row" sx={{ alignItems: "center", gap: 1 }}>
+					<Typography variant="caption" sx={{ color: "text.secondary", flex: 1, minWidth: 0 }}>
+						{a.name || a.kind} · {a.number} · {a.currency} — {linkText(a)}
+					</Typography>
+					{a.can_fetch &&
+						(a.linked ? (
+							<Button
+								size="small"
+								loading={unlink.pending}
+								onClick={() =>
+									void unlink.run(() =>
+										unlinkBankAccountFn({ data: { id: connection.id, number: a.number } }),
+									)
+								}
+								sx={{ flexShrink: 0 }}
+							>
+								Unlink
+							</Button>
+						) : (
+							<Button
+								size="small"
+								onClick={() => onLink({ connection, link: a })}
+								sx={{ flexShrink: 0 }}
+							>
+								Link
+							</Button>
+						))}
+				</Stack>
 			))}
-			{connection.accounts.length === 0 && (
-				<Typography variant="caption" sx={{ color: "text.secondary" }}>
-					BML did not say which accounts this sign-in reaches, so there is nothing to fetch yet.
-				</Typography>
-			)}
-			{listing.error && (
-				<Typography variant="body2" sx={{ color: "error.main" }}>
-					{listing.error}
-				</Typography>
-			)}
-			<Stack direction="row" sx={{ gap: 0.5, mt: 0.5, ml: -1 }}>
-				{connection.accounts.length === 0 && (
-					<Button size="small" loading={listing.pending} onClick={listAgain}>
-						List accounts again
-					</Button>
-				)}
+			<Stack direction="row" sx={{ gap: 0.5, mt: 0.5, ml: -1, flexWrap: "wrap" }}>
+				<Button size="small" loading={reading} onClick={() => void readNow(connection)}>
+					Read now
+				</Button>
+				<Button size="small" onClick={() => onReadFrom(connection)}>
+					Change start
+				</Button>
 				<Button size="small" color="error" onClick={() => onRemove(connection)}>
 					Remove
 				</Button>
@@ -88,11 +114,23 @@ const ConnectionRow = memo(function ConnectionRow({
 	);
 });
 
-/** The Settings card for bank connections: what each reaches and where its rows go. Rows are
- * fetched on the Import page and reviewed there like a statement. */
-export default function BankConnectionsCard({ connections }: { connections: BankConnection[] }) {
+/** The Settings card for bank connections: what each reaches, where its rows go and what waits.
+ * The bank is read into the bank ledger every 3 hours (or with Read now); the rows are reviewed on
+ * the Import page like a statement. */
+export default function BankConnectionsCard({
+	connections,
+	accounts,
+}: {
+	connections: BankConnection[];
+	accounts: Account[];
+}) {
 	const [connecting, setConnecting] = useState(false);
+	const [linking, setLinking] = useState<{
+		connection: BankConnection;
+		link: BankAccountLink;
+	} | null>(null);
 	const [removing, setRemoving] = useState<BankConnection | null>(null);
+	const [readingFrom, setReadingFrom] = useState<BankConnection | null>(null);
 
 	return (
 		<Card sx={{ maxWidth: 640 }}>
@@ -106,8 +144,9 @@ export default function BankConnectionsCard({ connections }: { connections: Bank
 							Bank connections
 						</Typography>
 						<Typography variant="body2" sx={{ color: "text.secondary" }}>
-							Fetch new rows straight from your bank on the Import page, instead of downloading a
-							statement. A bank account is matched to yours by its number.
+							Maalu reads your bank every few hours and keeps what it says, so new rows wait for
+							review on the Import page instead of you downloading a statement. A bank account is
+							matched to yours by its number; link it, and its new rows come in by themselves.
 						</Typography>
 					</div>
 					<Button
@@ -126,13 +165,30 @@ export default function BankConnectionsCard({ connections }: { connections: Bank
 				) : (
 					<Stack spacing={1}>
 						{connections.map((c) => (
-							<ConnectionRow key={c.id} connection={c} onRemove={setRemoving} />
+							<ConnectionRow
+								key={c.id}
+								connection={c}
+								onReadFrom={setReadingFrom}
+								onRemove={setRemoving}
+								onLink={setLinking}
+							/>
 						))}
 					</Stack>
 				)}
 			</CardContent>
 
 			{connecting && <ConnectBmlDialog onClose={() => setConnecting(false)} />}
+			{linking && (
+				<LinkBankDialog
+					connection={linking.connection}
+					link={linking.link}
+					accounts={accounts}
+					onClose={() => setLinking(null)}
+				/>
+			)}
+			{readingFrom && (
+				<ReadFromDialog connection={readingFrom} onClose={() => setReadingFrom(null)} />
+			)}
 			{removing && (
 				<ConfirmDelete
 					title={`Remove ${removing.bank.toUpperCase()}?`}

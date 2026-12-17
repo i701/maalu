@@ -14,12 +14,15 @@ export default function PlannedAndSubscription({
 	onPlannedChange,
 	isExpense,
 	options,
+	lockPlanned = false,
 }: {
 	control: Control<TxValues>;
 	/** Setting it yourself stops it following the date. */
 	onPlannedChange: (on: boolean) => void;
 	isExpense: boolean;
 	options: SubRef[];
+	/** From a linked account's bank: it happened, so it is not planned. */
+	lockPlanned?: boolean;
 }) {
 	return (
 		<>
@@ -30,7 +33,11 @@ export default function PlannedAndSubscription({
 							name="planned"
 							control={control}
 							render={({ field }) => (
-								<Switch checked={field.value} onChange={(_, on) => onPlannedChange(on)} />
+								<Switch
+									checked={field.value}
+									disabled={lockPlanned}
+									onChange={(_, on) => onPlannedChange(on)}
+								/>
 							)}
 						/>
 					}

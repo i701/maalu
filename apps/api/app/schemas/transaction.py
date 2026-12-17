@@ -281,6 +281,16 @@ class TransactionResponse(BaseModel):
         description="On a purchase: how much the refunds so far have given back, in its currency."
     )
     group: GroupRef | None = Field(default=None, description="The group it belongs to, if any")
+    bank_held: bool = Field(
+        description="It comes from a linked account's bank: its amount, day and account are the "
+        "bank's and can't be changed by hand, nor can it be deleted (leave it out instead); the "
+        "category, vendor, tags, notes and splits are yours"
+    )
+    bank_time: bool = Field(
+        default=False,
+        description="The bank gave its time, so with `bank_held` that is the bank's too; false "
+        "when the bank gave none (a card purchase): a time added to it is yours to change or clear",
+    )
     adjustment: bool = Field(
         default=False,
         description="A balance adjustment: it moves the account's balance but is not income or "

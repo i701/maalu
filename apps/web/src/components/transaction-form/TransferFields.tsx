@@ -16,6 +16,7 @@ export default function TransferFields({
 	onSwap,
 	crossCurrency,
 	switched,
+	blocked,
 }: {
 	control: Control<TxValues>;
 	accounts: AccountChoice[];
@@ -23,6 +24,8 @@ export default function TransferFields({
 	onSwap: () => void;
 	crossCurrency: boolean;
 	switched: boolean;
+	/** Why an account can't be picked now (`bankBlocks`), or null. */
+	blocked?: (a: AccountChoice) => string | null;
 }) {
 	return (
 		<Fragment>
@@ -33,6 +36,7 @@ export default function TransferFields({
 					crossCurrency={crossCurrency}
 					onPick={onPick}
 					onSwap={onSwap}
+					blocked={blocked}
 				/>
 			</Cell>
 			<RevealCell size={12} show={accounts.length < 2}>

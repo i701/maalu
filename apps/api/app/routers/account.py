@@ -211,6 +211,8 @@ async def update_account(
             status.HTTP_409_CONFLICT,
             "Currency can't change while transactions are linked to this account",
         ) from None
+    except TransactionRuleError as exc:  # a linked account's bank fields
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
     return await _present_one(service, account)
 
 

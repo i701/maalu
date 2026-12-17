@@ -43,6 +43,8 @@ export default function OrdinaryFields({
 	categories,
 	categoryKey,
 	date,
+	locked = false,
+	blocked,
 }: {
 	control: Control<TxValues>;
 	type: TransactionType;
@@ -66,6 +68,10 @@ export default function OrdinaryFields({
 	categoryKey: number;
 	/** The transaction date, which the suggested exchange rate is looked up for */
 	date: string;
+	/** From a linked account's bank: the amount and account are the bank's. */
+	locked?: boolean;
+	/** Why an account can't be picked now (`bankBlocks`), or null. */
+	blocked?: (a: AccountChoice) => string | null;
 }) {
 	return (
 		<Fragment>
@@ -85,9 +91,12 @@ export default function OrdinaryFields({
 						name="amount"
 						label="Amount"
 						placeholder="12.50"
-						helperText={type === "income" ? "Money received" : "Money spent"}
+						helperText={
+							locked ? "The bank's" : type === "income" ? "Money received" : "Money spent"
+						}
 						required
-						autoFocus
+						autoFocus={!locked}
+						disabled={locked}
 						slotProps={{ htmlInput: { inputMode: "decimal" } }}
 					/>
 				)}
@@ -103,10 +112,14 @@ export default function OrdinaryFields({
 							label="Account"
 							value={field.value}
 							onChange={onPickAccount}
+							disabled={locked}
+							blocked={blocked}
 							helperText={
-								account
-									? `Uses the account's currency (${account.currency}) and updates its balance`
-									: "Optional. Choose where the money moved"
+								locked
+									? "The bank's"
+									: account
+										? `Uses the account's currency (${account.currency}) and updates its balance`
+										: "Optional. Choose where the money moved"
 							}
 						/>
 					)}

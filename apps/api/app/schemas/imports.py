@@ -58,6 +58,19 @@ class ImportPreview(BaseModel):
         description="Whether that equals the statement's closing balance; null when the "
         "statement has none"
     )
+    opening_suggestion: Decimal | None = Field(
+        default=None,
+        description="Set when the account has no transactions yet and the statement says what it "
+        "held before its first row (for bank rows: the bank's balance less everything read): "
+        "send it as `opening_amount` with the import so the account starts there and its balance "
+        "matches the statement's",
+    )
+    balance_after_opening: Decimal | None = Field(
+        default=None, description="What the account would hold after importing, started there"
+    )
+    opening_matches: bool | None = Field(
+        default=None, description="Whether that equals the statement's closing balance"
+    )
 
 
 class ImportRowIn(BaseModel):
@@ -90,6 +103,11 @@ class ImportCommit(BaseModel):
     filename: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
     profile: Annotated[str, StringConstraints(max_length=32)]
     rows: list[ImportRowIn] = Field(min_length=1, max_length=MAX_STATEMENT_ROWS)
+    opening_amount: Annotated[Decimal, Field(max_digits=19, decimal_places=4)] | None = Field(
+        default=None,
+        description="Start the account at this before importing (the preview's "
+        "`opening_suggestion`). Only for an account with no transactions yet",
+    )
 
 
 class ImportSkipped(BaseModel):

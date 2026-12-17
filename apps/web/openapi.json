@@ -464,6 +464,31 @@
             "title": "Is Liability",
             "type": "boolean"
           },
+          "linked_bank": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The bank it is linked to (\"bml\"), or null: its transactions from `linked_since` come from the bank, and its starting balance, bank, number and currency are the bank's",
+            "title": "Linked Bank"
+          },
+          "linked_since": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With `linked_bank`: the day its transactions come from the bank from; null: all of them",
+            "title": "Linked Since"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -1665,7 +1690,7 @@
                 "type": "null"
               }
             ],
-            "description": "The Maalu account with this number, if any",
+            "description": "The Maalu account linked to it, or else the one with its number, if any",
             "title": "Account Id"
           },
           "account_name": {
@@ -1680,7 +1705,7 @@
             "title": "Account Name"
           },
           "can_fetch": {
-            "description": "Whether its history can be fetched (current and savings accounts for now)",
+            "description": "Whether its history is read (current and savings accounts for now)",
             "title": "Can Fetch",
             "type": "boolean"
           },
@@ -1688,10 +1713,33 @@
             "title": "Currency",
             "type": "string"
           },
+          "held": {
+            "description": "What the bank is holding now (pending card payments)",
+            "title": "Held",
+            "type": "string"
+          },
           "kind": {
             "description": "\"casa\" (current or savings), \"card\" or \"loan\"",
             "title": "Kind",
             "type": "string"
+          },
+          "linked": {
+            "description": "Linked to `account_id`: its rows become transactions by themselves after each read",
+            "title": "Linked",
+            "type": "boolean"
+          },
+          "linked_since": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When linked: the day its rows import from; null: everything the bank has",
+            "title": "Linked Since"
           },
           "name": {
             "title": "Name",
@@ -1700,6 +1748,11 @@
           "number": {
             "title": "Number",
             "type": "string"
+          },
+          "waiting": {
+            "description": "Rows read from the bank and waiting for review",
+            "title": "Waiting",
+            "type": "integer"
           }
         },
         "required": [
@@ -1709,7 +1762,11 @@
           "kind",
           "account_id",
           "account_name",
-          "can_fetch"
+          "linked",
+          "linked_since",
+          "can_fetch",
+          "waiting",
+          "held"
         ],
         "title": "BankAccountLink",
         "type": "object"
@@ -1727,6 +1784,19 @@
             "minLength": 1,
             "title": "Device Id",
             "type": "string"
+          },
+          "read_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The ledger reads the bank back to this day; left out, everything the bank keeps (BML: about a year)",
+            "title": "Read From"
           },
           "refresh_token": {
             "description": "Used once to check it works; BML may replace it, so do not reuse it",
@@ -1788,7 +1858,34 @@
                 "type": "null"
               }
             ],
+            "description": "When the bank was last read",
             "title": "Last Fetched At"
+          },
+          "read_ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the last read ended, well or not: a read started with `.../read` has ended once this changes (`last_fetched_at` changes only when it worked)",
+            "title": "Read Ended At"
+          },
+          "read_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How far back the ledger reads the bank; null: everything it keeps",
+            "title": "Read From"
           },
           "status": {
             "description": "\"reconnect\" once the bank refused the stored sign-in: connect again",
@@ -1806,10 +1903,33 @@
           "status",
           "last_error",
           "last_fetched_at",
+          "read_from",
           "created_at",
           "accounts"
         ],
         "title": "BankConnectionResponse",
+        "type": "object"
+      },
+      "BankConnectionUpdate": {
+        "properties": {
+          "read_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Read the bank back to this day, or null for everything it keeps; an earlier day is read on the next read",
+            "title": "Read From"
+          }
+        },
+        "required": [
+          "read_from"
+        ],
+        "title": "BankConnectionUpdate",
         "type": "object"
       },
       "BankFetch": {
@@ -1829,7 +1949,7 @@
                 "type": "null"
               }
             ],
-            "description": "Leave out rows before this day. Without it the fetch goes back to the rows an earlier import already brought in",
+            "description": "Leave out waiting rows from before this day",
             "title": "Since"
           }
         },
@@ -1837,6 +1957,361 @@
           "account_id"
         ],
         "title": "BankFetch",
+        "type": "object"
+      },
+      "BankLedgerRow": {
+        "description": "One row the bank reported for an account, as the ledger keeps it.",
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "balance_after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The bank's running balance after it",
+            "title": "Balance After"
+          },
+          "bank_kind": {
+            "description": "The bank's own kind of row (\"Transfer Debit\", ...)",
+            "title": "Bank Kind",
+            "type": "string"
+          },
+          "booked_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Booked On"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "happened_at": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Happened At"
+          },
+          "happened_on": {
+            "format": "date",
+            "title": "Happened On",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "state": {
+            "description": "\"today\": from the bank's today list, not settled yet",
+            "enum": [
+              "booked",
+              "today"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "status": {
+            "description": "\"new\": waiting for review; \"matched\": in Maalu (`transaction_id`); \"ignored\": left out on purpose",
+            "enum": [
+              "new",
+              "matched",
+              "ignored"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "transaction_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transaction Id"
+          },
+          "type": {
+            "$ref": "#/components/schemas/TransactionType",
+            "description": "income (money in) or expense (money out)"
+          }
+        },
+        "required": [
+          "id",
+          "happened_on",
+          "happened_at",
+          "booked_on",
+          "type",
+          "amount",
+          "currency",
+          "description",
+          "bank_kind",
+          "balance_after",
+          "state",
+          "status",
+          "transaction_id"
+        ],
+        "title": "BankLedgerRow",
+        "type": "object"
+      },
+      "BankLedgerSummary": {
+        "description": "An account's bank, next to Maalu: what the bank says it holds, what Maalu says, and what\nof the bank's rows is not in Maalu yet.",
+        "properties": {
+          "bank": {
+            "title": "Bank",
+            "type": "string"
+          },
+          "bank_balance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the bank said the account held at the last read (null: it gave none)",
+            "title": "Bank Balance"
+          },
+          "difference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`bank_balance` less `maalu_balance`: 0 when they match",
+            "title": "Difference"
+          },
+          "held": {
+            "description": "What the bank is holding (pending card payments)",
+            "title": "Held",
+            "type": "string"
+          },
+          "left_out": {
+            "description": "Rows left out on purpose",
+            "title": "Left Out",
+            "type": "integer"
+          },
+          "linked": {
+            "description": "Its rows become transactions by themselves",
+            "title": "Linked",
+            "type": "boolean"
+          },
+          "maalu_balance": {
+            "title": "Maalu Balance",
+            "type": "string"
+          },
+          "not_settled": {
+            "description": "Rows from BML's today list that it has not settled yet",
+            "title": "Not Settled",
+            "type": "integer"
+          },
+          "number": {
+            "description": "The bank account's number",
+            "title": "Number",
+            "type": "string"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the bank was last read",
+            "title": "Read At"
+          },
+          "waiting": {
+            "description": "Rows read and waiting for review: not in Maalu yet",
+            "title": "Waiting",
+            "type": "integer"
+          },
+          "waiting_amount": {
+            "description": "What the waiting rows move, signed (in is +)",
+            "title": "Waiting Amount",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bank",
+          "number",
+          "linked",
+          "read_at",
+          "bank_balance",
+          "maalu_balance",
+          "difference",
+          "waiting",
+          "waiting_amount",
+          "left_out",
+          "not_settled",
+          "held"
+        ],
+        "title": "BankLedgerSummary",
+        "type": "object"
+      },
+      "BankLink": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Maalu account to link it to (same currency). Null: the one with its number, or a new one made from what the bank says (bank, number, currency)",
+            "title": "Account Id"
+          },
+          "number": {
+            "description": "The bank account's number, as the connection lists it",
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Number",
+            "type": "string"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From this day its rows import by themselves, earlier ones wait for review. Null: everything the bank has",
+            "title": "Since"
+          }
+        },
+        "required": [
+          "number"
+        ],
+        "title": "BankLink",
+        "type": "object"
+      },
+      "BankRowResponse": {
+        "description": "What the bank sent for one row, kept in the ledger: the transaction's \"From the bank\".",
+        "properties": {
+          "bank": {
+            "title": "Bank",
+            "type": "string"
+          },
+          "raw": {
+            "additionalProperties": true,
+            "description": "The bank's fields as it sent them, in its order (BML: description, reference, narrative1-4, bookingDate, valueDate, signed amount, running balance...)",
+            "title": "Raw",
+            "type": "object"
+          }
+        },
+        "required": [
+          "bank",
+          "raw"
+        ],
+        "title": "BankRowResponse",
+        "type": "object"
+      },
+      "BankUnlink": {
+        "properties": {
+          "number": {
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number"
+        ],
+        "title": "BankUnlink",
+        "type": "object"
+      },
+      "BmlSignInFinish": {
+        "properties": {
+          "address": {
+            "description": "The whole address BML's sign-in ended on (app.bankofmaldives.com.mv/oauth/mobile-callback?code=...), or just the code",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Address",
+            "type": "string"
+          },
+          "link": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Link",
+            "type": "string"
+          },
+          "read_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As in connecting: left out, everything the bank keeps",
+            "title": "Read From"
+          }
+        },
+        "required": [
+          "link",
+          "address"
+        ],
+        "title": "BmlSignInFinish",
+        "type": "object"
+      },
+      "BmlSignInStart": {
+        "properties": {
+          "link": {
+            "description": "Sealed: send it back with the address BML ends on. Good for 15 minutes",
+            "title": "Link",
+            "type": "string"
+          },
+          "url": {
+            "description": "BML's own sign-in, to open in a browser signed in to BML Internet Banking",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "link"
+        ],
+        "title": "BmlSignInStart",
         "type": "object"
       },
       "Body_login_api_v1_auth_login_post": {
@@ -4902,6 +5377,21 @@
             "title": "Filename",
             "type": "string"
           },
+          "opening_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Start the account at this before importing (the preview's `opening_suggestion`). Only for an account with no transactions yet",
+            "title": "Opening Amount"
+          },
           "profile": {
             "maxLength": 32,
             "title": "Profile",
@@ -4935,6 +5425,18 @@
             "description": "What it would hold after importing every new row",
             "title": "Balance After",
             "type": "string"
+          },
+          "balance_after_opening": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the account would hold after importing, started there",
+            "title": "Balance After Opening"
           },
           "balance_matches": {
             "anyOf": [
@@ -4983,6 +5485,30 @@
               }
             ],
             "title": "Opening Balance"
+          },
+          "opening_matches": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether that equals the statement's closing balance",
+            "title": "Opening Matches"
+          },
+          "opening_suggestion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the account has no transactions yet and the statement says what it held before its first row (for bank rows: the bank's balance less everything read): send it as `opening_amount` with the import so the account starts there and its balance matches the statement's",
+            "title": "Opening Suggestion"
           },
           "profile": {
             "title": "Profile",
@@ -5628,7 +6154,9 @@
               "card_overdue",
               "card_limit",
               "subscription_candidate",
-              "approval_waiting"
+              "approval_waiting",
+              "bank_rows_waiting",
+              "bank_reconnect"
             ],
             "title": "Kind",
             "type": "string"
@@ -8657,6 +9185,17 @@
             "title": "Attachment Count",
             "type": "integer"
           },
+          "bank_held": {
+            "description": "It comes from a linked account's bank: its amount, day and account are the bank's and can't be changed by hand, nor can it be deleted (leave it out instead); the category, vendor, tags, notes and splits are yours",
+            "title": "Bank Held",
+            "type": "boolean"
+          },
+          "bank_time": {
+            "default": false,
+            "description": "The bank gave its time, so with `bank_held` that is the bank's too; false when the bank gave none (a card purchase): a time added to it is yours to change or clear",
+            "title": "Bank Time",
+            "type": "boolean"
+          },
           "base_amount": {
             "title": "Base Amount",
             "type": "string"
@@ -8917,6 +9456,7 @@
           "splits",
           "refund_of",
           "refunded_amount",
+          "bank_held",
           "currency",
           "exchange_rate",
           "base_amount",
@@ -12490,6 +13030,461 @@
         ]
       }
     },
+    "/api/v1/bank-connections/accounts/{account_id}/rows": {
+      "get": {
+        "description": "The rows the bank reported for the account, newest first (the ledger).",
+        "operationId": "bank_ledger_rows_api_v1_bank_connections_accounts__account_id__rows_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the rows waiting, left out, or not settled by the bank yet",
+            "in": "query",
+            "name": "show",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "waiting",
+                    "left_out",
+                    "not_settled"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only the rows waiting, left out, or not settled by the bank yet",
+              "title": "Show"
+            }
+          },
+          {
+            "description": "Omit for all rows",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Omit for all rows",
+              "title": "Limit"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BankLedgerRow"
+                  },
+                  "title": "Response Bank Ledger Rows Api V1 Bank Connections Accounts  Account Id  Rows Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Bank Ledger Rows",
+        "tags": [
+          "bank-connections"
+        ]
+      }
+    },
+    "/api/v1/bank-connections/accounts/{account_id}/summary": {
+      "get": {
+        "description": "The account's bank beside Maalu: what the bank says it holds, what Maalu says, and what of\nthe bank's rows is not in Maalu yet. 404 when no bank account is this account (linked, or\nwith its number).",
+        "operationId": "bank_ledger_summary_api_v1_bank_connections_accounts__account_id__summary_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankLedgerSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Bank Ledger Summary",
+        "tags": [
+          "bank-connections"
+        ]
+      }
+    },
+    "/api/v1/bank-connections/accounts/{account_id}/unlink": {
+      "post": {
+        "description": "End an account's link from the account itself: it needs no bank connection, so an account\nwhose connection was removed (or that came back from a backup, which keeps no sign-in) is\nnot left locked. Its transactions and the ledger stay; new rows wait for review.",
+        "operationId": "unlink_account_api_v1_bank_connections_accounts__account_id__unlink_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Unlink Account",
+        "tags": [
+          "bank-connections"
+        ]
+      }
+    },
+    "/api/v1/bank-connections/bml/sign-in": {
+      "post": {
+        "description": "Start connecting BML through its own sign-in: open `url` in a browser signed in to BML\nInternet Banking (password and code on BML's site, never here). BML then sends the browser to\nits app's address with a code (the page may not load); send that address back to `.../finish`\nwith `link` within 15 minutes. Nothing is stored until then.",
+        "operationId": "start_bml_sign_in_api_v1_bank_connections_bml_sign_in_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BmlSignInStart"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Start Bml Sign In",
+        "tags": [
+          "bank-connections"
+        ]
+      }
+    },
+    "/api/v1/bank-connections/bml/sign-in/finish": {
+      "post": {
+        "description": "Finish connecting BML: the code in the address BML's sign-in ended on is swapped for tokens\nand the connection made, as with a device id and refresh token. 422 when the sign-in ran out\nor BML refuses the code (it works once, for a few minutes).",
+        "operationId": "finish_bml_sign_in_api_v1_bank_connections_bml_sign_in_finish_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BmlSignInFinish"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankConnectionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Finish Bml Sign In",
+        "tags": [
+          "bank-connections"
+        ]
+      }
+    },
+    "/api/v1/bank-connections/entries/{entry_id}/bring-back": {
+      "post": {
+        "description": "Undo leaving a row out: its transaction comes back from the trash, or it waits for review\nagain (a linked account imports it at once).",
+        "operationId": "bring_back_bank_entry_api_v1_bank_connections_entries__entry_id__bring_back_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Bring Back Bank Entry",
+        "tags": [
+          "bank-connections"
+        ]
+      }
+    },
+    "/api/v1/bank-connections/entries/{entry_id}/leave-out": {
+      "post": {
+        "description": "Leave a waiting row out on purpose: it stops waiting and is never imported.",
+        "operationId": "leave_out_bank_entry_api_v1_bank_connections_entries__entry_id__leave_out_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Leave Out Bank Entry",
+        "tags": [
+          "bank-connections"
+        ]
+      }
+    },
+    "/api/v1/bank-connections/transactions/{transaction_id}": {
+      "get": {
+        "description": "What the bank sent for a transaction imported from it (its ledger row), or null when no\nbank row backs it. Here, not under /transactions, so an API key never reads it.",
+        "operationId": "bank_row_of_transaction_api_v1_bank_connections_transactions__transaction_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Transaction Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BankRowResponse"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Bank Row Of Transaction Api V1 Bank Connections Transactions  Transaction Id  Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Bank Row Of Transaction",
+        "tags": [
+          "bank-connections"
+        ]
+      }
+    },
+    "/api/v1/bank-connections/transactions/{transaction_id}/leave-out": {
+      "post": {
+        "description": "Leave out a transaction that came from the bank (a linked account's can't be deleted): it\ngoes to the trash and its bank row is ignored, so it is not imported again. Restoring it from\nthe trash brings it back.",
+        "operationId": "leave_out_bank_row_api_v1_bank_connections_transactions__transaction_id__leave_out_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Transaction Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Leave Out Bank Row",
+        "tags": [
+          "bank-connections"
+        ]
+      }
+    },
     "/api/v1/bank-connections/{connection_id}": {
       "delete": {
         "description": "Forget the connection and its stored sign-in. What was imported stays.",
@@ -12530,11 +13525,68 @@
         "tags": [
           "bank-connections"
         ]
+      },
+      "patch": {
+        "description": "Change how far back the ledger reads the bank. An earlier day is read on the next read.",
+        "operationId": "update_bank_connection_api_v1_bank_connections__connection_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankConnectionUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankConnectionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Update Bank Connection",
+        "tags": [
+          "bank-connections"
+        ]
       }
     },
     "/api/v1/bank-connections/{connection_id}/accounts": {
       "post": {
-        "description": "Ask the bank again which accounts this sign-in reaches: when it could not say while\nconnecting, a fetch has no account to match, so the connection would be stuck. 422 when the\nbank refuses the sign-in, 502 when it cannot be reached.",
+        "description": "Ask the bank again which accounts this sign-in reaches, without reading their history (a\nread does both). 422 when the bank refuses the sign-in, 502 when it cannot be reached.",
         "operationId": "list_bank_accounts_again_api_v1_bank_connections__connection_id__accounts_post",
         "parameters": [
           {
@@ -12581,9 +13633,68 @@
         ]
       }
     },
+    "/api/v1/bank-connections/{connection_id}/link": {
+      "post": {
+        "description": "Link a bank account to a Maalu account (same currency): from `since` on, its rows become\nthe account's transactions by themselves after each read, with the vendor and category the\nreview would suggest, a planned transaction settled by its row, and a transfer between two\nlinked accounts made one transfer. Rows already read from that day are imported at once;\nearlier ones wait for review. Linking again moves the day.",
+        "operationId": "link_bank_account_api_v1_bank_connections__connection_id__link_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankConnectionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Link Bank Account",
+        "tags": [
+          "bank-connections"
+        ]
+      }
+    },
     "/api/v1/bank-connections/{connection_id}/preview": {
       "post": {
-        "description": "Fetch an account's new rows from the bank and say what is in them, like a statement\npreview. Nothing is saved: send the rows you want to `POST /imports`.",
+        "description": "An account's rows read from the bank and waiting for review, like a statement preview (at\nmost 2,000, the oldest; the rest wait for the next review). Reads the ledger only. Nothing is\nsaved: send the rows back to `POST /imports`. One imported is matched in the ledger; one sent\nwith `skip: true` is left out (ignored, not offered again); one not sent at all keeps waiting.\n422 when the account is in another currency than the bank's.",
         "operationId": "preview_bank_rows_api_v1_bank_connections__connection_id__preview_post",
         "parameters": [
           {
@@ -12635,6 +13746,114 @@
           }
         ],
         "summary": "Preview Bank Rows",
+        "tags": [
+          "bank-connections"
+        ]
+      }
+    },
+    "/api/v1/bank-connections/{connection_id}/read": {
+      "post": {
+        "description": "Read the bank into the ledger now, as the worker does every 3 hours. Answers at once (202)\nand reads after the response: a first read of a year takes minutes. The read is done when the\nconnection's `last_fetched_at` changes; a failure shows as its `last_error` or `status`.",
+        "operationId": "read_bank_api_v1_bank_connections__connection_id__read_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankConnectionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Read Bank",
+        "tags": [
+          "bank-connections"
+        ]
+      }
+    },
+    "/api/v1/bank-connections/{connection_id}/unlink": {
+      "post": {
+        "description": "End a bank account's link. Its transactions and the ledger stay; new rows wait for review.",
+        "operationId": "unlink_bank_account_api_v1_bank_connections__connection_id__unlink_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankUnlink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankConnectionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Unlink Bank Account",
         "tags": [
           "bank-connections"
         ]
