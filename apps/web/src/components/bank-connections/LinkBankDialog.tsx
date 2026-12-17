@@ -3,6 +3,7 @@ import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
+import { useRef } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { todayIso } from "#/lib/format";
@@ -51,12 +52,14 @@ export default function LinkBankDialog({
 	// offered; one that can't be chosen here (archived, another currency) is said why
 	const numbered = link.account_id !== null;
 	const unusable = numbered && !matched ? link.account_name : null;
-	const {
-		control,
-		handleSubmit,
-		setValue,
-		formState: { dirtyFields },
-	} = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({
+	// whether you set Everything yourself: until then it follows the account chosen (the form's
+	// dirtiness would not do, as setting it back to its first value clears that)
+	const chose = useRef(false);
+	const { control, handleSubmit, setValue } = useForm<
+		z.input<typeof schema>,
+		unknown,
+		z.output<typeof schema>
+	>({
 		resolver: zodResolver(schema),
 		defaultValues: {
 			account_id: matched?.id ?? (numbered ? "" : "new"),
@@ -113,7 +116,7 @@ export default function LinkBankDialog({
 							onChange={(event) => {
 								onChange(event);
 								// a new account takes everything, one you have starts today, until you choose
-								if (!dirtyFields.everything) setValue("everything", event.target.value === "new");
+								if (!chose.current) setValue("everything", event.target.value === "new");
 							}}
 						>
 							{!numbered && (
@@ -133,6 +136,10 @@ export default function LinkBankDialog({
 					control={control}
 					name="everything"
 					label={`Everything ${bank} has (about a year)`}
+					onChange={(on) => {
+						chose.current = true;
+						setValue("everything", on);
+					}}
 				/>
 				{!everything && (
 					<FormTextField

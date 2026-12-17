@@ -36,10 +36,21 @@ export function useReadNow() {
 
 	async function readNow(connection: BankConnection) {
 		const bank = connection.bank.toUpperCase();
-		const before = outcome(connection);
 		setReading(true);
+		action.setError(null);
 		try {
-			if (!(await action.run(() => readBankFn({ data: { id: connection.id } })))) return;
+			const started = await readBankFn({ data: { id: connection.id } }).catch(() => null);
+			if (started === null) {
+				action.setError("Could not reach Maalu to start the read");
+				return;
+			}
+			if (!started.ok) {
+				await action.fail(started); // a lost session goes to sign-in, anything else shows
+				return;
+			}
+			// the connection as the read began, not as this page last loaded it: another read may
+			// have ended since, with the same failure, and must not pass for this one
+			const before = outcome(started.data);
 			notify(`Reading ${bank}… The first read of a year takes a few minutes.`);
 			const unsure = `Maalu could not check whether the ${bank} read has ended: it may still be running`;
 			let told = false;

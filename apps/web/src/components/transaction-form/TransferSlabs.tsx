@@ -385,14 +385,17 @@ function AccountList({
 	blocked?: (a: AccountChoice) => string | null;
 }) {
 	const list = useRef<HTMLDivElement | null>(null);
+	const closeButton = useRef<HTMLButtonElement | null>(null);
 	// an account the bank holds is shown but can't be picked: the arrows go past it
 	const options = () => [...(list.current?.querySelectorAll<HTMLElement>(ENABLED_OPTION) ?? [])];
 
-	// the account already picked (else the first) takes the keyboard when the list opens
+	// the account already picked (else the first) takes the keyboard when the list opens; when the
+	// bank holds every one, Close does, so focus never stays behind on the hidden slab
 	useEffect(() => {
 		const frame = requestAnimationFrame(() => {
 			const all = [...(list.current?.querySelectorAll<HTMLElement>(ENABLED_OPTION) ?? [])];
-			(all.find((o) => o.getAttribute("aria-selected") === "true") ?? all[0])?.focus();
+			const first = all.find((o) => o.getAttribute("aria-selected") === "true") ?? all[0];
+			(first ?? closeButton.current)?.focus();
 		});
 		return () => cancelAnimationFrame(frame);
 	}, []);
@@ -430,7 +433,7 @@ function AccountList({
 				<Typography variant="body2" sx={{ color: "text.secondary" }}>
 					{ROLE[side]}
 				</Typography>
-				<IconButton size="small" aria-label="Close the list" onClick={onClose}>
+				<IconButton ref={closeButton} size="small" aria-label="Close the list" onClick={onClose}>
 					<CloseIcon fontSize="small" />
 				</IconButton>
 			</Box>

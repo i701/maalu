@@ -339,7 +339,10 @@ function AccountPage() {
 						currencies={lists.currencies}
 						baseCurrency={user.base_currency}
 						bank={bank}
-						onAdd={() => setAdding(true)}
+						onAdd={() => {
+							opening.close(); // a From BML row still loading must not take this form over
+							setAdding(true);
+						}}
 					/>
 				}
 			/>
@@ -347,7 +350,14 @@ function AccountPage() {
 			{statement && (
 				<CardStatementPanel
 					statement={statement}
-					onRepay={repayCard ? () => setRepaying(repayCard) : undefined}
+					onRepay={
+						repayCard
+							? () => {
+									opening.close();
+									setRepaying(repayCard);
+								}
+							: undefined
+					}
 				/>
 			)}
 			<AccountBalanceChart
