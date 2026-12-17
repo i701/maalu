@@ -13,9 +13,11 @@ from urllib.parse import parse_qs, urlparse
 import httpx
 import pytest
 from app import jobs
-from app.banks import bml, log_calls
+from app.banks import BankUnavailableError, bml, log_calls
 from app.enums import TransactionType
-from app.models import BankConnection, BankEntry, Transaction
+from app.models import Account, BankConnection, BankEntry, Transaction
+from app.services.bank_connection import BankConnectionService
+from app.services.bank_ledger import BankLedgerService
 from app.two_factor import decrypt_secret, encrypt_secret
 from httpx import AsyncClient
 from sqlalchemy import delete, select
@@ -1610,7 +1612,7 @@ async def test_a_transfer_never_goes_into_an_archived_account(client: AsyncClien
     assert all(t["type"] != "transfer" for t in made)
 
 
-async def test_bringing_back_a_row_restored_already_keeps_its_transaction(
+async def test_restoring_a_left_out_row_ties_it_to_its_transaction_at_once(
     client: AsyncClient, auth, fake_bml
 ):
     account, _, made = await linked_with_rows(client, auth)
@@ -1619,12 +1621,11 @@ async def test_bringing_back_a_row_restored_already_keeps_its_transaction(
         await client.post(f"{URL}/transactions/{cafe['id']}/leave-out", headers=auth)
     ).status_code == 204
     assert (await client.post(f"{TX}/{cafe['id']}/restore", headers=auth)).status_code == 200
-    t4 = (await entries(client))["T4"]
-    resp = await client.post(f"{URL}/entries/{t4.id}/bring-back", headers=auth)
-    assert resp.status_code == 204, resp.text
-    t4 = (await entries(client))["T4"]
+    t4 = (await entries(client))["T4"]  # matched again now, not at the next read
     assert (t4.status, str(t4.transaction_id)) == ("matched", cafe["id"])
-    assert len(await transactions_of(client, auth, account)) == 2  # not a second CAFE ONE
+    resp = await client.post(f"{URL}/entries/{t4.id}/bring-back", headers=auth)
+    assert resp.status_code == 422  # nothing left out to bring back, so no second CAFE ONE
+    assert len(await transactions_of(client, auth, account)) == 2
 
 
 async def test_a_hand_entered_transaction_on_the_banks_days_can_be_left_out(
@@ -1741,6 +1742,194 @@ async def test_a_long_account_name_keeps_the_notice_title_short(
     notices = (await client.get("/api/v1/notifications", headers=auth)).json()
     assert notices
     assert all(len(n["title"]) <= 200 for n in notices)
+
+
+# --- the bank's word for each side, and the ledger kept in step ---------------------------------
+
+
+async def test_a_transfer_into_a_linked_account_needs_that_banks_word_too(
+    client: AsyncClient, auth, fake_bml
+):
+    # T4 (75 out of the current account) sent back as a transfer into the linked savings, whose
+    # bank reported no 75 coming in: that would add to savings what its bank never said
+    fake_bml.second = []
+    current = await make_account(client, auth, account_number=NUMBER)
+    savings = await make_account(client, auth, name="Savings", account_number=NUMBER2)
+    connection = await connect(client, auth)
+    await read_now(client, auth, connection)
+    await link(client, auth, connection, savings, since="2026-12-01", number=NUMBER2)
+    t4 = next(
+        r
+        for r in rows_from(await review(client, auth, connection, current))
+        if bml_id(r["reference"]) == "T4"
+    )
+    sent = {**t4, "transfer_account_id": savings["id"]}
+    refused = await commit(client, auth, current, [sent], profile="bml-live")
+    assert refused["batch"]["imported_count"] == 0
+    # both linked, and both banks report a transfer: it is one transfer, as the bank says
+    await link(client, auth, connection, current, since="2026-12-15")
+    fake_bml.pages[0].insert(0, entry("T5", "2026-12-15", -300, "Transfer Debit", "", "ME"))
+    fake_bml.second = [entry("S5", "2026-12-15", 300, "Transfer Credit", "", "ME")]
+    await read_now(client, auth, connection)
+    moved = [t for t in await transactions_of(client, auth, current) if t["type"] == "transfer"]
+    assert [(Decimal(t["amount"]), t["to_account"]["id"]) for t in moved] == [
+        (Decimal("300"), savings["id"])
+    ]
+
+
+async def test_leaving_out_a_merged_transfer_leaves_out_both_bank_rows(
+    client: AsyncClient, auth, fake_bml
+):
+    fake_bml.second = [entry("S1", "2026-12-08", 500, "Transfer Credit", "", "ME")]
+    current = await make_account(client, auth, account_number=NUMBER)
+    savings = await make_account(client, auth, name="Savings", account_number=NUMBER2)
+    connection = await connect(client, auth)
+    await read_now(client, auth, connection)
+    await link(client, auth, connection, current, since="2026-12-01")
+    await link(client, auth, connection, savings, since="2026-12-01", number=NUMBER2)
+    [sent] = [t for t in await transactions_of(client, auth, current) if t["amount"] == "500.0000"]
+    [got] = await transactions_of(client, auth, savings)
+    linked = await client.post(
+        f"{TX}/link-transfer", json={"expense_id": sent["id"], "income_id": got["id"]}, headers=auth
+    )
+    assert linked.status_code == 200, linked.text
+    resp = await client.post(f"{URL}/transactions/{sent['id']}/leave-out", headers=auth)
+    assert resp.status_code == 204, resp.text
+    await read_now(client, auth, connection)
+    kept = await entries(client)
+    assert (kept["T2"].status, kept["S1"].status) == ("ignored", "ignored")
+    assert await transactions_of(client, auth, savings) == []  # S1 not imported again
+
+
+async def test_reading_todays_rows_again_changes_nothing(client: AsyncClient, auth, fake_bml):
+    await make_account(client, auth, account_number=NUMBER)
+    connection = await connect(client, auth)
+    fake_bml.today = [today_row(balance=21.91)]
+    await read_now(client, auth, connection)
+    await read_now(client, auth, connection)
+    kept = (await entries(client))["FT1\\MV2"]
+    assert (kept.state, kept.changed_at, kept.balance_after) == ("today", None, Decimal("21.91"))
+
+
+async def test_a_refused_scheduled_read_says_when_it_ended(client: AsyncClient, auth, fake_bml):
+    await make_account(client, auth, account_number=NUMBER)
+    await connect(client, auth)
+    await age_refresh(client, hours=0, refresh_token="revoked", expired=True)
+    await jobs.read_bank_ledgers(client.session_factory)
+    after = await listed(client, auth)
+    assert after["status"] == "reconnect"
+    assert after["read_ended_at"] is not None
+
+
+async def test_a_failed_read_leaves_a_newer_reads_outcome_alone(
+    client: AsyncClient, auth, fake_bml
+):
+    await make_account(client, auth, account_number=NUMBER)
+    connection = await connect(client, auth)
+    done = await read_now(client, auth, connection)  # the newer read: it worked
+    async with client.session_factory() as db:
+        # an older read that began before it (no read had ended then) fails only now
+        await BankLedgerService(db)._failed(
+            uuid.UUID(connection["id"]), None, BankUnavailableError("BML said no")
+        )
+        await db.commit()
+    after = await listed(client, auth)
+    assert (after["last_error"], after["read_ended_at"]) == (None, done["read_ended_at"])
+
+
+async def test_a_linked_account_starts_only_where_its_banks_own_import_says(
+    client: AsyncClient, auth, fake_bml
+):
+    account = await make_account(client, auth, account_number=NUMBER, opening_amount="0")
+    connection = await connect(client, auth)
+    await read_now(client, auth, connection)
+    await link(client, auth, connection, account, since="2026-12-20")  # nothing in it yet
+    data = await review(client, auth, connection, account)
+    assert data["opening_suggestion"] is None  # it could not be sent back
+    skip = {**rows_from(data)[0], "skip": True}
+    refused = await commit(client, auth, account, [skip], expect=422, profile="bml-live",
+                           opening_amount="5000")  # fmt: skip
+    assert "linked to its bank" in refused["detail"]
+
+
+async def test_a_bank_row_sent_back_at_another_time_is_not_the_banks(
+    client: AsyncClient, auth, fake_bml
+):
+    account = await make_account(client, auth, account_number=NUMBER)
+    body = {"type": "expense", "amount": "500", "category": "Rent", "account_id": account["id"],
+            "transaction_date": "2026-12-05", "payment_method": "bank_transfer"}  # fmt: skip
+    assert (await client.post(TX, json=body, headers=auth)).status_code == 201
+    connection = await connect(client, auth)
+    await read_now(client, auth, connection)
+    await link(client, auth, connection, account, since="2026-12-01")  # T2 waits: maybe the 500
+    t2 = next(r for r in rows_from(await review(client, auth, connection, account))
+              if bml_id(r["reference"]) == "T2")  # fmt: skip
+    assert t2["time"] == "15:10:25"  # the bank's
+    moved = await commit(client, auth, account, [{**t2, "time": "16:00:00"}], profile="bml-live")
+    assert moved["batch"]["imported_count"] == 0
+    kept = await commit(client, auth, account, [t2], profile="bml-live")
+    assert kept["batch"]["imported_count"] == 1
+
+
+async def test_an_import_takes_only_rows_of_a_bank_account_that_is_its_own(
+    client: AsyncClient, auth, fake_bml
+):
+    # S1 is in a bank account no Maalu account has the number of, so it belongs to none yet
+    fake_bml.second = [entry("S1", "2026-12-05", 500, "Transfer Credit", "", "ME")]
+    current = await make_account(client, auth, account_number=NUMBER)
+    connection = await connect(client, auth)
+    await read_now(client, auth, connection)
+    s1 = (await entries(client))["S1"]
+    assert s1.account_id is None
+    row = {"date": "2026-12-05", "time": None, "type": "income", "amount": "900",
+           "description": "", "reference": s1.external_id, "counterparty": "ME",
+           "payment_method": "bank_transfer"}  # fmt: skip
+    await commit(client, auth, current, [row], profile="bml-live")  # imported as if by hand
+    s1 = (await entries(client))["S1"]
+    assert (s1.status, s1.account_id, s1.transaction_id) == ("new", None, None)
+
+
+async def test_restoring_an_undone_imports_transaction_ties_its_row_again(
+    client: AsyncClient, auth, fake_bml
+):
+    account = await make_account(client, auth, account_number=NUMBER)
+    connection = await connect(client, auth)
+    data = await fetch(client, auth, connection, account)
+    made = await commit(client, auth, account, rows_from(data), profile="bml-live")
+    undone = await client.delete(f"/api/v1/imports/{made['batch']['id']}", headers=auth)
+    assert undone.status_code == 200, undone.text
+    t4 = (await entries(client))["T4"]
+    assert t4.status == "new"
+    async with client.session_factory() as db:
+        trashed = await db.scalar(
+            select(Transaction.id).where(Transaction.import_ref == t4.external_id)
+        )
+    assert (await client.post(f"{TX}/{trashed}/restore", headers=auth)).status_code == 200
+    t4 = (await entries(client))["T4"]
+    assert (t4.status, t4.transaction_id) == ("matched", trashed)  # not waiting, before any read
+
+
+async def test_an_import_under_way_skips_an_account_unlinked_since_it_began(
+    client: AsyncClient, auth, fake_bml
+):
+    account = await make_account(client, auth, account_number=NUMBER)
+    connection = await connect(client, auth)
+    await read_now(client, auth, connection)
+    await link(client, auth, connection, account, since="2026-12-20")  # nothing imported yet
+    async with client.session_factory() as db:  # a row the bank reports after the link day
+        t4 = (
+            await db.scalars(select(BankEntry).where(BankEntry.external_id.startswith("T4|")))
+        ).one()
+        t4.happened_on = date(2026, 12, 21)
+        await db.commit()
+    async with client.session_factory() as reading:
+        conn = await reading.get(BankConnection, uuid.UUID(connection["id"]))
+        loaded = await reading.get(Account, uuid.UUID(account["id"]))  # as the read loaded it
+        async with client.session_factory() as other:  # unlinked from the account page meanwhile
+            assert await BankConnectionService(other).unlink_account(loaded.user_id, loaded.id)
+            await other.commit()
+        assert await BankLedgerService(reading)._import_account(conn, loaded) == 0
+    assert (await entries(client))["T4"].status == "new"  # it waits for review
 
 
 # --- keeping the sign-in fresh, and the logs ---------------------------------------------------

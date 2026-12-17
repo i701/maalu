@@ -231,7 +231,7 @@ class BankLedgerService:
             flag_modified(connection, "accounts")
         # what happened today and is not settled yet, so it comes in the same day
         for item in await self.connections.call(connection, bml.today(http, token, remote.id)):
-            row = bml.to_row(item, running_balance=False)
+            row = bml.to_row(item, key_by_balance=False)
             if row is None or (read_from is not None and row.date < read_from):
                 continue
             entry = kept.get(row.reference or "") or self._listed_before(kept, item, row)
@@ -474,24 +474,38 @@ class BankLedgerService:
         )
         if connection is None:
             return
+        ended = connection.read_ended_at
         try:
             await self.read(connection)
-        except BankAuthError:  # noted on the connection (`reconnect`) and committed already
-            connection = await self.db.get(BankConnection, connection_id)
-            if connection is not None:
-                connection.read_ended_at = _now()
-        except BankUnavailableError as exc:
-            await self._unavailable(connection_id, exc)
+        except (BankAuthError, BankUnavailableError) as exc:
+            await self._failed(connection_id, ended, exc)
         await self.db.commit()
 
-    async def _unavailable(self, connection_id: uuid.UUID, exc: BankUnavailableError) -> None:
-        """A read the bank broke off: none of it is kept (a ledger with this read's history but
-        not its holds or balance would look complete), and the reason is the connection's
-        `last_error`. The tokens a refresh got are kept: they were committed then."""
-        await self.db.rollback()
-        connection = await self.db.get(BankConnection, connection_id)
-        if connection is not None:
-            connection.last_error, connection.read_ended_at = str(exc), _now()
+    async def _failed(
+        self,
+        connection_id: uuid.UUID,
+        ended: datetime | None,
+        exc: BankAuthError | BankUnavailableError,
+    ) -> None:
+        """A read that did not finish. One the bank broke off keeps none of it (a ledger with this
+        read's history but not its holds or balance would look complete) and its reason is the
+        connection's `last_error`; a refusal noted that and `reconnect` already, committed. The
+        tokens a refresh got are kept: they were committed then. Either way `read_ended_at` says
+        it ended, unless another read ended since (`ended` was its value when this one began),
+        whose outcome then stands: the rollback, or the refusal's commit, let one in."""
+        if isinstance(exc, BankUnavailableError):
+            await self.db.rollback()
+        connection = await self.db.scalar(
+            select(BankConnection)
+            .where(BankConnection.id == connection_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if connection is None or connection.read_ended_at != ended:
+            return
+        if isinstance(exc, BankUnavailableError):
+            connection.last_error = str(exc)
+        connection.read_ended_at = _now()
 
     async def read_all(self) -> int:
         """Read every working connection (for the worker); returns how many were read. One that
@@ -506,13 +520,12 @@ class BankLedgerService:
             )
             if connection is None or connection.status != "ok":
                 continue
+            ended = connection.read_ended_at
             try:
                 await self.read(connection)
                 read += 1
-            except BankAuthError:
-                pass  # logged, and noted on the connection (`reconnect`)
-            except BankUnavailableError as exc:
-                await self._unavailable(connection_id, exc)
+            except (BankAuthError, BankUnavailableError) as exc:  # logged
+                await self._failed(connection_id, ended, exc)
             await self.db.commit()
         return read
 
@@ -542,8 +555,13 @@ class BankLedgerService:
         # entered by hand on days the bank now holds (linked after it was added): it only goes,
         # since no bank row stands for it
         await self.imports.transactions.trash(transaction, by_bank=True)
-        if entry is not None:
-            entry.status = "ignored"
+        # every bank row it stands for (two for a transfer merged from two of them), keeping their
+        # link to it, so none waits for review again while it is in the trash
+        await self.db.execute(
+            update(BankEntry)
+            .where(BankEntry.user_id == user_id, BankEntry.transaction_id == transaction_id)
+            .values(status="ignored")
+        )
         await self.db.flush()
         return True
 
@@ -824,7 +842,7 @@ class BankLedgerService:
         statement = Statement(
             profile=bml.PROFILE, rows=rows, opening_balance=opening, closing_balance=closing
         )
-        return await self.imports.preview_statement(user_id, account, statement)
+        return await self.imports.preview_statement(user_id, account, statement, bank_opening=whole)
 
     # --- linked accounts: rows import themselves -------------------------------------------
 
@@ -846,6 +864,23 @@ class BankLedgerService:
 
     async def _import_account(self, connection: BankConnection, account: Account) -> int:
         user_id = connection.user_id
+        # locked and read afresh: an unlink from the account itself (no connection lock) may have
+        # come since the read loaded it, and then its rows wait for review
+        fresh = await self.db.scalar(
+            select(Account)
+            .where(Account.id == account.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if (
+            fresh is None
+            or fresh.archived_at is not None
+            or fresh.linked_bank != connection.bank
+            or fresh.linked_ref != account.linked_ref
+            or fresh.linked_ref is None
+        ):
+            return 0
+        account = fresh
         preview = await self.preview(
             user_id,
             connection.id,
@@ -903,6 +938,7 @@ class BankLedgerService:
                     # an empty account starts where the bank's history starts, as the review offers
                     opening_amount=preview.opening_suggestion if start == 0 else None,
                 ),
+                bank_opening=True,
             )
             made += batch.imported_count
             for f in failed:  # it waits for the review, where the same reason shows

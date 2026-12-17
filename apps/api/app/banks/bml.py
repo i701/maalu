@@ -359,11 +359,12 @@ def _describe(kind: str, narratives: list[str]) -> tuple[str, str]:
     return "", kind  # fees, a penalty: the kind says it, the raw row has the rest
 
 
-def to_row(item: dict, *, running_balance: bool = True) -> StatementRow | None:
-    """A history entry as a statement row, or None when nothing moved. Without `running_balance`
-    for a row of the `today` list, whose balances BML works out afresh as rows arrive (seen on a
-    real account, 2026-12-17: a 1.20 payment listed after 21.91, then after 6.91 once a later 15
-    came in), so they neither key the row nor say what the account held."""
+def to_row(item: dict, *, key_by_balance: bool = True) -> StatementRow | None:
+    """A history entry as a statement row, or None when nothing moved. Not `key_by_balance` for a
+    row of the `today` list, whose balances BML works out afresh as rows arrive (seen on a real
+    account, 2026-12-17: a 1.20 payment listed after 21.91, then after 6.91 once a later 15 came
+    in): its key leaves the balance out, though the row still carries the one it was listed
+    with."""
     amount = _decimal(item.get("amount"))
     if not amount:
         return None
@@ -372,8 +373,8 @@ def to_row(item: dict, *, running_balance: bool = True) -> StatementRow | None:
     bank_ref = str(item.get("reference") or "").strip()
     when = _when(narratives, bank_ref, str(item.get("bookingDate") or ""))
     who, note = _describe(kind, narratives)
-    balance = _decimal(item.get("balance")) if running_balance else None  # held after it
-    reference = row_key(item, amount, balance)
+    balance = _decimal(item.get("balance"))  # what the account held after it
+    reference = row_key(item, amount, balance if key_by_balance else None)
     return StatementRow(
         date=when[0],
         time=when[1],

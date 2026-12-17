@@ -5,13 +5,14 @@ import uuid
 from datetime import timedelta
 from decimal import Decimal
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import and_, case, exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.banks import bml
 from app.enums import TransactionType
 from app.models import (
     Account,
+    BankConnection,
     BankEntry,
     ImportAlias,
     ImportBatch,
@@ -31,6 +32,7 @@ from app.schemas import (
     TransactionCreate,
 )
 from app.services.account import AccountNotFoundError, AccountService
+from app.services.bank_connection import _number
 from app.services.errors import TransactionRuleError
 from app.services.transaction import TransactionService
 from app.services.vendor import normalize_name
@@ -169,10 +171,12 @@ class ImportService:
         return await self.preview_statement(user_id, account, statement)
 
     async def preview_statement(
-        self, user_id: uuid.UUID, account: Account, statement: Statement
+        self, user_id: uuid.UUID, account: Account, statement: Statement, *, bank_opening=False
     ) -> ImportPreview:
         """What is in a statement (from a file or fetched from the bank) and what Maalu already
-        knows about each row. Nothing is saved."""
+        knows about each row. Nothing is saved. A linked account's opening is offered only with
+        `bank_opening`: the server's own reading of its bank (the linked import), as `commit`
+        takes it only then."""
         known = await self._known_refs(
             user_id, account.id, {r.reference for r in statement.rows if r.reference}
         )
@@ -220,6 +224,7 @@ class ImportService:
         suggest = (
             start is not None
             and start != account.opening_amount
+            and (account.linked_ref is None or bank_opening)
             and not await self._has_transactions(account)
         )
         after_opening = after - account.opening_amount + start if suggest else None
@@ -331,13 +336,15 @@ class ImportService:
         return made
 
     async def commit(
-        self, user_id: uuid.UUID, data: ImportCommit
+        self, user_id: uuid.UUID, data: ImportCommit, *, bank_opening: bool = False
     ) -> tuple[ImportBatch, list[ImportSkipped]]:
+        """`bank_opening`: the linked import, whose opening is the server's reading of the bank
+        (a request's profile is the client's word, so it never sets a linked account's)."""
         account = await self._account(user_id, data.account_id)
         # rows read from the bank: what became of each goes back to its ledger row
         from_bank = data.profile == bml.PROFILE
         if data.opening_amount is not None and data.opening_amount != account.opening_amount:
-            if account.linked_ref is not None and not from_bank:
+            if account.linked_ref is not None and not bank_opening:
                 raise TransactionRuleError(
                     f'"{account.name}" is linked to its bank, which says what it starts at'
                 )
@@ -360,18 +367,20 @@ class ImportService:
         imported = left_out = 0
         # the bank's own rows (waiting in the ledger for this account) may go into a linked
         # account, as the bank gave them: a row that says other than its ledger row (another
-        # amount, day or direction), a CSV's rows included, is added as if by hand
+        # amount, day, direction or time the bank gave), a CSV's rows included, is added as if by
+        # hand
         refs = {r.reference for r in data.rows if r.reference}
         bank_facts: dict[str, tuple] = (
             {
-                ref: (kind, amount, day)
-                for ref, kind, amount, day in (
+                ref: (kind, amount, day, at)
+                for ref, kind, amount, day, at in (
                     await self.db.execute(
                         select(
                             BankEntry.external_id,
                             BankEntry.type,
                             BankEntry.amount,
                             BankEntry.happened_on,
+                            BankEntry.happened_at,
                         ).where(
                             BankEntry.user_id == user_id,
                             BankEntry.kind == "booked",
@@ -386,9 +395,23 @@ class ImportService:
             else {}
         )
 
-        def as_the_bank_says(row: ImportRowIn) -> bool:
+        async def as_the_bank_says(row: ImportRowIn) -> bool:
             facts = bank_facts.get(row.reference or "")
-            return facts is not None and facts == (TransactionType(row.type), row.amount, row.date)
+            if facts is None:
+                return False
+            kind, amount, day, at = facts
+            if (kind, amount, day) != (TransactionType(row.type), row.amount, row.date):
+                return False
+            if at is not None and row.time != at:  # the bank's time; one it gave none is yours
+                return False
+            if row.transfer_account_id is None:
+                return True
+            # a transfer: the other account's side needs its own bank's word when that bank holds
+            # the day, or this row would add to it what its bank never reported
+            counter = await self._account(user_id, row.transfer_account_id)
+            return not counter.bank_holds(row.date) or await self._other_side_waits(
+                user_id, counter, row
+            )
 
         matched: dict[str, uuid.UUID] = {}
         ignored: set[str] = set()
@@ -404,7 +427,7 @@ class ImportService:
                     # a savepoint, so one row going wrong undoes only itself
                     async with self.db.begin_nested():
                         made = await self._import_row(
-                            user_id, account, batch, row, by_bank=as_the_bank_says(row)
+                            user_id, account, batch, row, by_bank=await as_the_bank_says(row)
                         )
                 except (TransactionRuleError, AccountNotFoundError) as exc:
                     outcome, reason = "failed", str(exc) or "Account not found"
@@ -439,38 +462,91 @@ class ImportService:
             )
         batch.imported_count = imported
         batch.skipped_count = left_out + len(skipped)
-        await self._settle_ledger(user_id, account.id, matched, ignored)
+        await self._settle_ledger(user_id, account, matched, ignored)
         await self.db.flush()
         return batch, skipped
+
+    async def _other_side_waits(
+        self, user_id: uuid.UUID, counter: Account, row: ImportRowIn
+    ) -> bool:
+        """Whether the other account's bank reported the transfer's other half: a waiting row
+        there in the opposite direction, the same amount, within `TRANSFER_WINDOW`."""
+        other = TransactionType.INCOME if row.type == "expense" else TransactionType.EXPENSE
+        return bool(
+            await self.db.scalar(
+                select(
+                    exists().where(
+                        BankEntry.user_id == user_id,
+                        BankEntry.account_id == counter.id,
+                        BankEntry.kind == "booked",
+                        BankEntry.status == "new",
+                        BankEntry.type == other,
+                        BankEntry.amount == row.amount,
+                        BankEntry.happened_on.between(
+                            row.date - TRANSFER_WINDOW, row.date + TRANSFER_WINDOW
+                        ),
+                    )
+                )
+            )
+        )
+
+    async def _remotes_of(self, user_id: uuid.UUID, account: Account) -> set[str]:
+        """The bank accounts an account's rows come from: the one it is linked to, and any a bank
+        connection reaches with its number."""
+        found = {account.linked_ref} if account.linked_ref else set()
+        if account.account_number:
+            connections = (
+                await self.db.scalars(
+                    select(BankConnection).where(BankConnection.user_id == user_id)
+                )
+            ).all()
+            found |= {
+                r["id"]
+                for c in connections
+                for r in c.accounts
+                if _number(str(r.get("number", ""))) == account.account_number
+            }
+        return found
 
     async def _settle_ledger(
         self,
         user_id: uuid.UUID,
-        account_id: uuid.UUID,
+        account: Account,
         matched: dict[str, uuid.UUID],
         ignored: set[str],
     ) -> None:
         """Bank ledger rows the review imported are `matched` to their transaction; ones it left
         out are `ignored`, so they stop waiting. Both now belong to the account (a row read before
-        the account had its number has none yet); another account's rows are never touched, a
-        reference sent for this one notwithstanding."""
+        the account had its number has none yet, so it is taken only from a bank account that is
+        this one's); another account's rows are never touched, a reference sent for this one
+        notwithstanding. One statement each, however many rows."""
+        if not matched and not ignored:
+            return
+        remotes = await self._remotes_of(user_id, account)
         waiting = (
             BankEntry.user_id == user_id,
             BankEntry.kind == "booked",
             BankEntry.status == "new",
-            or_(BankEntry.account_id == account_id, BankEntry.account_id.is_(None)),
+            or_(
+                BankEntry.account_id == account.id,
+                and_(BankEntry.account_id.is_(None), BankEntry.remote_account_id.in_(remotes)),
+            ),
         )
-        for ref, transaction_id in matched.items():
+        if matched:
             await self.db.execute(
                 update(BankEntry)
-                .where(*waiting, BankEntry.external_id == ref)
-                .values(status="matched", transaction_id=transaction_id, account_id=account_id)
+                .where(*waiting, BankEntry.external_id.in_(matched))
+                .values(
+                    status="matched",
+                    transaction_id=case(matched, value=BankEntry.external_id),
+                    account_id=account.id,
+                )
             )
         if ignored:
             await self.db.execute(
                 update(BankEntry)
                 .where(*waiting, BankEntry.external_id.in_(ignored))
-                .values(status="ignored", account_id=account_id)
+                .values(status="ignored", account_id=account.id)
             )
 
     # --- history and undo ------------------------------------------------------------------

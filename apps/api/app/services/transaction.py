@@ -4,7 +4,7 @@ from collections import Counter
 from datetime import UTC, date, datetime
 from decimal import ROUND_HALF_EVEN, Decimal
 
-from sqlalchemy import case, exists, func, literal, or_, select
+from sqlalchemy import and_, case, exists, func, literal, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.allocation import allocate_base
@@ -1799,6 +1799,25 @@ class TransactionService:
                 exclude=transaction.id,
             )
         transaction.deleted_at = None
+        if transaction.import_ref is not None:
+            # its bank rows are its again at once, not at the next read: one left out (still tied
+            # to it), or one an undone import sent back to waiting
+            await self.db.execute(
+                update(BankEntry)
+                .where(
+                    BankEntry.user_id == transaction.user_id,
+                    BankEntry.kind == "booked",
+                    or_(
+                        BankEntry.transaction_id == transaction.id,
+                        and_(
+                            BankEntry.status == "new",
+                            BankEntry.transaction_id.is_(None),
+                            BankEntry.external_id == transaction.import_ref,
+                        ),
+                    ),
+                )
+                .values(status="matched", transaction_id=transaction.id)
+            )
         await self.db.flush()
         await self.db.refresh(transaction)  # reloads what the row's own values feed (refunded)
         return transaction
