@@ -1,0 +1,264 @@
+"""Bank of Maldives: accounts and history through BML's mobile API, read with a refresh token.
+
+The protocol is BML's own app's (reverse-engineered; there is no official API). Signing in with the
+password and an authenticator code happens once, outside Maalu, on BML's own website: `just
+bml-link` (`app/banks/bml_link.py`) turns that browser sign-in into a `Device-ID` and refresh token.
+Maalu keeps only those two. A refresh token gives an access token (BML says for 21 days, not the
+hour Thijooree's notes give) and comes back replaced, so the caller must save the new one before
+using the access token.
+
+With only these, Maalu can read but not move money: a transfer needs an authenticator code too.
+"""
+
+import asyncio
+import hashlib
+import logging
+import re
+import weakref
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, time, timedelta
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+import httpx
+
+from app.banks import BankAuthError, BankUnavailableError, log_calls
+from app.enums import TransactionType
+from app.statements import StatementRow, _clean, _method
+
+logger = logging.getLogger("maalu.banks.bml")
+
+BASE_URL = "https://www.bankofmaldives.com.mv/internetbanking"
+CLIENT_ID = "98C83590-513F-4716-B02B-EC68B7D9E7E7"
+APP_VERSION = "2.1.44.348"
+# The app's own user agent for the API, and a browser's for the token endpoint, as BML's app sends.
+# `bml_link` sends the same app user agent when it makes the token.
+APP_USER_AGENT = "bml-mobile-banking/348 (Google; Android 14; Pixel 8)"
+WEB_USER_AGENT = "Mozilla/5.0 (Android 14; Mobile; rv:150.0) Gecko/150.0 Firefox/150.0"
+PROFILE = "bml-live"  # the import batch's profile for rows fetched this way
+
+# Tests swap this for an httpx.MockTransport; None is the real network.
+_transport: httpx.AsyncBaseTransport | None = None
+# BML allows 60 API calls a minute and says how many are left (`x-ratelimit-remaining`). Past that
+# it does not answer 429 but 500 "Something went wrong" with no Retry-After (seen on a real
+# account at page 60 of a first fetch). So a client that has used them up waits a minute before
+# its next call, and a 500 when none may be left is waited out and tried once more. Tests replace
+# the sleep.
+_sleep = asyncio.sleep
+LIMIT_WAIT_SECONDS = 60
+_calls_left: weakref.WeakKeyDictionary[httpx.AsyncClient, int] = weakref.WeakKeyDictionary()
+
+# A narrative with the date and time ("16-05-2026 15-10-25": narrative1 of a transfer, narrative3 of
+# a Favara row), or the date alone: a purchase's narrative1 is "14-05-2026 678443", and those six
+# digits are a card code, not a time (seen on a real account: 67:84 is no time of day).
+_DATETIME = re.compile(r"(\d{2})-(\d{2})-(\d{4}) (\d{2})-(\d{2})-(\d{2})")
+_DATE_ONLY = re.compile(r"^(\d{2})-(\d{2})-(\d{4})\b")
+
+
+@dataclass(frozen=True)
+class Tokens:
+    access_token: str
+    refresh_token: str
+    expires_at: datetime
+
+
+@dataclass(frozen=True)
+class RemoteAccount:
+    id: str  # BML's own id for it, what history is asked by
+    number: str  # the account or card number as BML shows it
+    name: str
+    currency: str
+    kind: str  # "casa" (current or savings), "card" or "loan"
+    ledger_balance: Decimal | None
+
+
+def client() -> httpx.AsyncClient:
+    return httpx.AsyncClient(
+        base_url=BASE_URL,
+        timeout=30,
+        transport=_transport,
+        follow_redirects=False,
+        event_hooks=log_calls("bml"),
+    )
+
+
+def _json(response: httpx.Response) -> Any:
+    try:
+        return response.json()
+    except ValueError:
+        # a Cloudflare challenge or BML's own error page, served as HTML
+        raise BankUnavailableError(
+            "BML answered with a web page instead of data. It may be blocking requests from "
+            "this server; try again later"
+        ) from None
+
+
+async def refresh(http: httpx.AsyncClient, device_id: str, refresh_token: str) -> Tokens:
+    """A new access token (and maybe a new refresh token) from the refresh token."""
+    form = {
+        "grant_type": "refresh_token",
+        "refresh_token": refresh_token,
+        "client_id": CLIENT_ID,
+        "Device-ID": device_id,
+        "User-Agent": APP_USER_AGENT,
+        "x-app-version": APP_VERSION,
+    }
+    try:
+        response = await http.post(
+            "/oauth/token", data=form, headers={"User-Agent": WEB_USER_AGENT}
+        )
+    except httpx.HTTPError as exc:
+        logger.warning("BML token refresh failed (%s: %s)", type(exc).__name__, exc)
+        raise BankUnavailableError("Could not reach BML. Try again later") from exc
+    if response.status_code >= 500:
+        raise BankUnavailableError(f"BML answered with an error ({response.status_code})")
+    body = _json(response)
+    access = body.get("access_token") if isinstance(body, dict) else None
+    if not access:
+        raise BankAuthError(
+            "BML did not accept the refresh token. Get a new one and connect BML again"
+        )
+    expires_in = int(body.get("expires_in") or 3600)
+    return Tokens(
+        access_token=access,
+        # BML may hand back a new refresh token; the old one may then stop working
+        refresh_token=body.get("refresh_token") or refresh_token,
+        expires_at=datetime.now(UTC) + timedelta(seconds=expires_in),
+    )
+
+
+async def _get(http: httpx.AsyncClient, access_token: str, path: str) -> dict:
+    headers = {
+        # without it a failing route answers with BML's HTML page under HTTP 200
+        "accept": "application/json",
+        "x-app-version": APP_VERSION,
+        "user-agent": APP_USER_AGENT,
+        "authorization": f"Bearer {access_token}",
+    }
+    for attempt in (1, 2):
+        if _calls_left.get(http) == 0:
+            logger.info("BML's 60 calls a minute are used up: waiting %d s", LIMIT_WAIT_SECONDS)
+            await _sleep(LIMIT_WAIT_SECONDS)
+            _calls_left.pop(http, None)
+        try:
+            response = await http.get(path, headers=headers)
+        except httpx.HTTPError as exc:
+            logger.warning("BML request failed (%s: %s)", type(exc).__name__, exc)
+            raise BankUnavailableError("Could not reach BML. Try again later") from exc
+        left = response.headers.get("x-ratelimit-remaining", "")
+        if left.isdigit():
+            _calls_left[http] = int(left)
+        # a 429 (with a count or without), or BML's 500 for a used-up limit, which comes with no
+        # count (when the count left was 0 or 1, or not known yet); a 500 with a count is an error
+        limited = response.status_code == 429 or (
+            response.status_code >= 500 and not left.isdigit() and _calls_left.get(http, 0) <= 1
+        )
+        if not limited or attempt == 2:
+            break
+        _calls_left[http] = 0  # wait a minute, then the one more try
+    if response.status_code == 429:
+        raise BankUnavailableError("BML is limiting requests. Wait a minute and fetch again")
+    if response.status_code in (401, 419):
+        raise BankAuthError("BML ended the session. Get a new refresh token and connect BML again")
+    if response.status_code >= 500:
+        raise BankUnavailableError(f"BML answered with an error ({response.status_code})")
+    body = _json(response)
+    if not isinstance(body, dict) or not body.get("success"):
+        message = body.get("message") if isinstance(body, dict) else None
+        raise BankUnavailableError(f"BML said no: {message}" if message else "BML said no")
+    return body
+
+
+def _decimal(value: Any) -> Decimal | None:
+    try:
+        return Decimal(str(value)) if value is not None else None
+    except InvalidOperation:
+        return None
+
+
+async def accounts(http: httpx.AsyncClient, access_token: str) -> list[RemoteAccount]:
+    """Every account, card and loan of the profile the token belongs to."""
+    body = await _get(http, access_token, "/api/mobile/dashboard")
+    found = []
+    for item in (body.get("payload") or {}).get("dashboard") or []:
+        kind = str(item.get("account_type", "")).strip().lower()
+        found.append(
+            RemoteAccount(
+                id=str(item.get("id", "")),
+                number=str(item.get("account", "")).strip(),
+                name=(item.get("alias") or item.get("product") or "").strip(),
+                currency=str(item.get("currency") or "MVR"),
+                kind=kind if kind in ("casa", "card", "loan") else kind or "other",
+                ledger_balance=_decimal(item.get("ledgerBalance")),
+            )
+        )
+    return found
+
+
+async def history_page(
+    http: httpx.AsyncClient, access_token: str, account_id: str, page: int
+) -> tuple[list[dict], int]:
+    """One page of a current or savings account's history, newest first, and how many pages
+    there are."""
+    body = await _get(http, access_token, f"/api/mobile/account/{account_id}/history/{page}")
+    payload = body.get("payload") or {}
+    return list(payload.get("history") or []), int(payload.get("totalPages") or 0)
+
+
+def _when(narratives: list[str], booking: str) -> tuple[date, time | None]:
+    """When it happened: the first narrative with a date and time, else the first that starts
+    with a date (a purchase's day, often before BML books it), else the booking date."""
+    for n in narratives:
+        if m := _DATETIME.search(n):
+            d, mo, y, h, mi, s = (int(g) for g in m.groups())
+            try:
+                return date(y, mo, d), time(h, mi, s)
+            except ValueError:
+                pass
+    for n in narratives:
+        if m := _DATE_ONLY.match(n):
+            d, mo, y = (int(g) for g in m.groups())
+            try:
+                return date(y, mo, d), None
+            except ValueError:
+                pass
+    try:
+        return date.fromisoformat(booking.strip()[:10]), None
+    except ValueError:
+        raise BankUnavailableError(
+            f'BML sent a row with a date Maalu cannot read: "{booking}"'
+        ) from None
+
+
+def to_row(item: dict) -> StatementRow | None:
+    """A history entry as a statement row, or None when nothing moved."""
+    amount = _decimal(item.get("amount"))
+    if not amount:
+        return None
+    kind = str(item.get("description") or "").strip()
+    narratives = [str(item.get(f"narrative{n}") or "").strip() for n in (1, 2, 3, 4)]
+    when = _when(narratives, str(item.get("bookingDate") or ""))
+    # A Favara row names the other side in narrative1 ("MIB - NAME", as the CSV import reads it) and
+    # its account number in narrative2; transfers and purchases name it (the shop) in narrative2.
+    favara = kind.lower().startswith("favara")
+    who = _clean(narratives[0] if favara else narratives[1])
+    extra = [n for n in narratives if n and n != who and not _DATE_ONLY.match(n)]
+    bank_ref = str(item.get("reference") or "").strip()
+    # BML's own id for the row is what makes fetching again safe; the transfer reference and,
+    # failing both, a digest of the row are the fallbacks.
+    reference = str(item.get("id") or "").strip() or bank_ref
+    if not reference:
+        raw = "|".join([str(item.get("bookingDate")), *narratives, kind, str(amount)])
+        reference = "bml:" + hashlib.sha256(raw.encode()).hexdigest()[:40]
+    return StatementRow(
+        date=when[0],
+        time=when[1],
+        type=TransactionType.INCOME if amount > 0 else TransactionType.EXPENSE,
+        amount=abs(amount),
+        counterparty=who,
+        description=" · ".join(p for p in (kind, who, *extra, bank_ref) if p),
+        reference=reference[:100],
+        kind=kind,
+        payment_method=_method(kind),
+        balance=_decimal(item.get("balance")),  # what the account held after it
+    )

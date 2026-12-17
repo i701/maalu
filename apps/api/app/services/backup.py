@@ -75,6 +75,7 @@ EXCLUDED = (
     "sessions",
     # credentials: a backup file must never carry a secret that signs in
     "api_keys",
+    "bank_connections",
     # changes asked for with a key: they hang off the keys, which are not in the backup either
     "approvals",
     "recovery_codes",

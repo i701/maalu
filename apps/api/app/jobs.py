@@ -16,6 +16,7 @@ from app.config import settings
 from app.database import SessionLocal
 from app.services import (
     AttachmentService,
+    BankConnectionService,
     NotificationService,
     SessionService,
     SnapshotService,
@@ -143,6 +144,25 @@ async def refresh_exchange_rates_job(timestamp: int) -> None:
     the next midnight then pick the new rate up."""
     pairs, updated = await refresh_exchange_rates()
     logger.info("looked up %d rates, updated %d accounts", pairs, updated)
+
+
+async def keep_bank_connections_fresh(session_factory=SessionLocal) -> int:
+    """Refresh the tokens of every bank connection last refreshed `KEEP_FRESH_EVERY` (12 hours)
+    ago or more; returns how many were refreshed."""
+    async with session_factory() as session:
+        refreshed = await BankConnectionService(session).keep_fresh()
+        await session.commit()
+    return refreshed
+
+
+@app.periodic(cron="35 * * * *")
+@app.task(name="keep_bank_connections_fresh", queueing_lock="keep_bank_connections_fresh")
+async def keep_bank_connections_fresh_job(timestamp: int) -> None:
+    """Hourly, at minute 35: renew each bank connection's refresh token twice a day, so it does
+    not run out between fetches. Each refresh is logged under `maalu.banks`."""
+    refreshed = await keep_bank_connections_fresh()
+    if refreshed:
+        logger.info("refreshed %d bank connections", refreshed)
 
 
 async def email_notifications(session_factory=SessionLocal) -> int:

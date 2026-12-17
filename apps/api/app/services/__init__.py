@@ -26,6 +26,11 @@ from app.services.attachment import (
 )
 from app.services.available import AvailableService
 from app.services.backup import BackupFormatError, BackupNotEmptyError, BackupService
+from app.services.bank_connection import (
+    BankConnectionNotFoundError,
+    BankConnectionService,
+    BankFetchError,
+)
 from app.services.budget import (
     BudgetCategoryTakenError,
     BudgetLineNotFoundError,
@@ -121,6 +126,9 @@ __all__ = [
     "BackupFormatError",
     "BackupNotEmptyError",
     "BackupService",
+    "BankConnectionNotFoundError",
+    "BankConnectionService",
+    "BankFetchError",
     "BudgetCategoryTakenError",
     "BudgetLineNotFoundError",
     "BudgetLineRuleError",

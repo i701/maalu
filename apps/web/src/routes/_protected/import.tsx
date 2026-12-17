@@ -16,6 +16,7 @@ import { useLiveSearch } from "#/lib/live-search";
 import { lastPageIfOutOfRange, pageSearch } from "#/lib/pagination";
 import { unwrap } from "#/lib/unwrap";
 import { listAccountsFn } from "#/server/accounts";
+import { listBankConnectionsFn } from "#/server/bank-connections";
 import { listCategoriesFn } from "#/server/categories";
 import { listImportsPageFn, undoImportFn } from "#/server/imports";
 import { listVendorsFn } from "#/server/vendors";
@@ -27,11 +28,12 @@ export const Route = createFileRoute("/_protected/import")({
 	validateSearch: searchSchema,
 	loaderDeps: ({ search }) => ({ page: search.page, pageSize: search.pageSize }),
 	loader: async ({ deps }) => {
-		const [history, accounts, categories, vendors] = await Promise.all([
+		const [history, accounts, categories, vendors, banks] = await Promise.all([
 			listImportsPageFn({ data: deps }),
 			listAccountsFn(),
 			listCategoriesFn(),
 			listVendorsFn(),
+			listBankConnectionsFn(),
 		]);
 		const rows = unwrap(history);
 		const last = lastPageIfOutOfRange({
@@ -46,13 +48,14 @@ export const Route = createFileRoute("/_protected/import")({
 			accounts: unwrap(accounts),
 			categories: unwrap(categories),
 			vendors: unwrap(vendors),
+			banks: unwrap(banks),
 		};
 	},
 	component: ImportPage,
 });
 
 function ImportPage() {
-	const { items, total, accounts, categories, vendors } = Route.useLoaderData();
+	const { items, total, accounts, categories, vendors, banks } = Route.useLoaderData();
 	const search = useLiveSearch(searchSchema);
 	const navigate = Route.useNavigate();
 	const router = useRouter();
@@ -67,7 +70,7 @@ function ImportPage() {
 				accent="orange"
 				shape={3}
 				stats={[{ symbol: "upload_file", label: plural(total, "import") }]}
-				description="Bring in a bank statement (BML or MIB, as CSV). You review every row first, and every import comes with a report and can be undone."
+				description="Bring in a bank statement (BML or MIB, as CSV), or fetch new rows from a connected bank. You review every row first, and every import comes with a report and can be undone."
 			/>
 
 			{reading ? (
@@ -83,6 +86,7 @@ function ImportPage() {
 			) : (
 				<UploadCard
 					accounts={accounts}
+					connections={banks}
 					onPreview={(preview, filename) => setReading({ preview, filename })}
 				/>
 			)}

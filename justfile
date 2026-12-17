@@ -198,6 +198,12 @@ test-email to:
 reset-password email:
     cd apps/api && uv run python -m app.admin reset-password {{email}}
 
+# Get the device id and refresh token for Settings > Bank connections > Connect BML, from the BML
+# sign-in in your browser (prints a link to open there, then asks for the address it ends on).
+# In Docker: docker compose -f docker-compose.prod.yml exec -it api python -m app.banks.bml_link
+bml-link:
+    cd apps/api && uv run python -m app.banks.bml_link
+
 # ── Database migrations ─────────────────────────────────
 
 # Create a new migration: just migration "add accounts"

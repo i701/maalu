@@ -17,6 +17,7 @@ from app.services import (
     AttachmentService,
     AvailableService,
     BackupService,
+    BankConnectionService,
     BudgetService,
     CardService,
     CategoryService,
@@ -137,6 +138,10 @@ def get_import_service(db: DbSession) -> ImportService:
     return ImportService(db)
 
 
+def get_bank_connection_service(db: DbSession) -> BankConnectionService:
+    return BankConnectionService(db)
+
+
 def get_notification_service(db: DbSession) -> NotificationService:
     return NotificationService(db)
 
@@ -179,6 +184,7 @@ TemplateServiceDep = Annotated[TemplateService, Depends(get_template_service)]
 AttachmentServiceDep = Annotated[AttachmentService, Depends(get_attachment_service)]
 GroupServiceDep = Annotated[GroupService, Depends(get_group_service)]
 ImportServiceDep = Annotated[ImportService, Depends(get_import_service)]
+BankConnectionServiceDep = Annotated[BankConnectionService, Depends(get_bank_connection_service)]
 NotificationServiceDep = Annotated[NotificationService, Depends(get_notification_service)]
 TransferLinkServiceDep = Annotated[TransferLinkService, Depends(get_transfer_link_service)]
 LinkServiceDep = Annotated[LinkService, Depends(get_link_service)]

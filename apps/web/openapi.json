@@ -1653,6 +1653,192 @@
         "title": "BalanceTrendResponse",
         "type": "object"
       },
+      "BankAccountLink": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Maalu account with this number, if any",
+            "title": "Account Id"
+          },
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Name"
+          },
+          "can_fetch": {
+            "description": "Whether its history can be fetched (current and savings accounts for now)",
+            "title": "Can Fetch",
+            "type": "boolean"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "kind": {
+            "description": "\"casa\" (current or savings), \"card\" or \"loan\"",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "name",
+          "currency",
+          "kind",
+          "account_id",
+          "account_name",
+          "can_fetch"
+        ],
+        "title": "BankAccountLink",
+        "type": "object"
+      },
+      "BankConnectionCreate": {
+        "properties": {
+          "bank": {
+            "const": "bml",
+            "title": "Bank",
+            "type": "string"
+          },
+          "device_id": {
+            "description": "The Device-ID the refresh token was made with",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Device Id",
+            "type": "string"
+          },
+          "refresh_token": {
+            "description": "Used once to check it works; BML may replace it, so do not reuse it",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Refresh Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bank",
+          "device_id",
+          "refresh_token"
+        ],
+        "title": "BankConnectionCreate",
+        "type": "object"
+      },
+      "BankConnectionResponse": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/BankAccountLink"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "bank": {
+            "title": "Bank",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "last_fetched_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Fetched At"
+          },
+          "status": {
+            "description": "\"reconnect\" once the bank refused the stored sign-in: connect again",
+            "enum": [
+              "ok",
+              "reconnect"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "bank",
+          "status",
+          "last_error",
+          "last_fetched_at",
+          "created_at",
+          "accounts"
+        ],
+        "title": "BankConnectionResponse",
+        "type": "object"
+      },
+      "BankFetch": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Leave out rows before this day. Without it the fetch goes back to the rows an earlier import already brought in",
+            "title": "Since"
+          }
+        },
+        "required": [
+          "account_id"
+        ],
+        "title": "BankFetch",
+        "type": "object"
+      },
       "Body_login_api_v1_auth_login_post": {
         "properties": {
           "client_id": {
@@ -12182,6 +12368,275 @@
         "summary": "Restore Backup",
         "tags": [
           "backup"
+        ]
+      }
+    },
+    "/api/v1/bank-connections": {
+      "get": {
+        "description": "Your bank connections and the accounts each reaches, matched to your accounts by number.\nAll of them unless `limit` is given; the total is in `X-Total-Count`.",
+        "operationId": "list_bank_connections_api_v1_bank_connections_get",
+        "parameters": [
+          {
+            "description": "Omit for all rows",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Omit for all rows",
+              "title": "Limit"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BankConnectionResponse"
+                  },
+                  "title": "Response List Bank Connections Api V1 Bank Connections Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Bank Connections",
+        "tags": [
+          "bank-connections"
+        ]
+      },
+      "post": {
+        "description": "Connect a bank with a refresh token made outside Maalu (BML: the device id and the refresh\ntoken). It is tried at once; BML may replace it, so do not use that token anywhere else.",
+        "operationId": "create_bank_connection_api_v1_bank_connections_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankConnectionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankConnectionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Bank Connection",
+        "tags": [
+          "bank-connections"
+        ]
+      }
+    },
+    "/api/v1/bank-connections/{connection_id}": {
+      "delete": {
+        "description": "Forget the connection and its stored sign-in. What was imported stays.",
+        "operationId": "delete_bank_connection_api_v1_bank_connections__connection_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete Bank Connection",
+        "tags": [
+          "bank-connections"
+        ]
+      }
+    },
+    "/api/v1/bank-connections/{connection_id}/accounts": {
+      "post": {
+        "description": "Ask the bank again which accounts this sign-in reaches: when it could not say while\nconnecting, a fetch has no account to match, so the connection would be stuck. 422 when the\nbank refuses the sign-in, 502 when it cannot be reached.",
+        "operationId": "list_bank_accounts_again_api_v1_bank_connections__connection_id__accounts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankConnectionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Bank Accounts Again",
+        "tags": [
+          "bank-connections"
+        ]
+      }
+    },
+    "/api/v1/bank-connections/{connection_id}/preview": {
+      "post": {
+        "description": "Fetch an account's new rows from the bank and say what is in them, like a statement\npreview. Nothing is saved: send the rows you want to `POST /imports`.",
+        "operationId": "preview_bank_rows_api_v1_bank_connections__connection_id__preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankFetch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Preview Bank Rows",
+        "tags": [
+          "bank-connections"
         ]
       }
     },

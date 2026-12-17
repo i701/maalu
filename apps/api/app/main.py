@@ -13,6 +13,7 @@ from app.routers import (
     attachment,
     auth,
     backup,
+    bank_connection,
     budget,
     card,
     category,
@@ -88,6 +89,7 @@ def create_app() -> FastAPI:
     app.include_router(attachment.router, prefix="/api/v1")
     app.include_router(group.router, prefix="/api/v1")
     app.include_router(imports.router, prefix="/api/v1")
+    app.include_router(bank_connection.router, prefix="/api/v1")
     app.include_router(notification.router, prefix="/api/v1")
     app.include_router(place.router, prefix="/api/v1")
     _declare_held(app)

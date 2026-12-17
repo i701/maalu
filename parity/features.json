@@ -632,6 +632,36 @@
       ]
     },
     {
+      "id": "ledger",
+      "area": "accounts",
+      "name": "Separate ledger",
+      "summary": "A ledger in the backend kept apart from accounts and transactions. Wanted, not started: what it records and how it is shown are still to be decided.",
+      "web": {
+        "status": "missing"
+      },
+      "android": {
+        "status": "missing"
+      },
+      "ios": {
+        "status": "missing"
+      }
+    },
+    {
+      "id": "bank-linked-lock",
+      "area": "accounts",
+      "name": "Lock bank-linked accounts",
+      "summary": "An account linked to a bank takes its transactions from the bank, so adding them by hand there is locked or disabled. Wanted, not started: how it works (planned rows, edits, transfers from other accounts) is still to be decided.",
+      "web": {
+        "status": "missing"
+      },
+      "android": {
+        "status": "missing"
+      },
+      "ios": {
+        "status": "missing"
+      }
+    },
+    {
       "id": "tx-quiet-list",
       "area": "transactions",
       "name": "Quiet list and detail sheet",
@@ -1180,6 +1210,34 @@
         "/api/v1/imports/preview",
         "/api/v1/imports/{batch_id}",
         "/api/v1/imports/{batch_id}/report"
+      ]
+    },
+    {
+      "id": "bank-sync",
+      "area": "transactions",
+      "name": "Fetch rows from a connected bank",
+      "summary": "Connect a bank and fetch an account's new rows into the import review, instead of downloading a statement. Maalu keeps only what reading needs, never a password or an authenticator secret.",
+      "web": {
+        "status": "partial",
+        "note": "BML current and savings accounts, connected with the device id and refresh token `just bml-link` gets from the BML sign-in in the browser. MIB, Fahipay, BML cards and a scheduled fetch are not built.",
+        "evidence": [
+          "apps/web/src/components/bank-connections/BankConnectionsCard.tsx",
+          "apps/web/src/components/import/UploadCard.tsx"
+        ]
+      },
+      "android": {
+        "status": "missing",
+        "note": "Connecting and reconnecting a bank comes to the phones after the web; reviewing the rows stays on the web, like importing a statement."
+      },
+      "ios": {
+        "status": "missing",
+        "note": "Connecting and reconnecting a bank comes to the phones after the web; reviewing the rows stays on the web, like importing a statement."
+      },
+      "api": [
+        "/api/v1/bank-connections",
+        "/api/v1/bank-connections/{connection_id}",
+        "/api/v1/bank-connections/{connection_id}/accounts",
+        "/api/v1/bank-connections/{connection_id}/preview"
       ]
     },
     {
