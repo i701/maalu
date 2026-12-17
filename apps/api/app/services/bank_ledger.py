@@ -16,14 +16,22 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import httpx
-from sqlalchemy import and_, or_, select, update
+from sqlalchemy import and_, case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.banks import BankAuthError, BankUnavailableError, bml
 from app.enums import PaymentMethod, TransactionType
 from app.models import Account, BankConnection, BankEntry, Transaction, Vendor
-from app.schemas import BankFetch, ImportCommit, ImportPreview, ImportRowIn, PostPlanned, PreviewRow
+from app.schemas import (
+    BankFetch,
+    BankLedgerSummary,
+    ImportCommit,
+    ImportPreview,
+    ImportRowIn,
+    PostPlanned,
+    PreviewRow,
+)
 from app.schemas.imports import MAX_STATEMENT_ROWS
 from app.services.bank_connection import BankConnectionService, BankFetchError, _number
 from app.services.errors import TransactionRuleError
@@ -494,6 +502,177 @@ class BankLedgerService:
         await self.imports.transactions.trash(transaction, by_bank=True)
         entry.status = "ignored"
         await self.db.flush()
+        return True
+
+    # --- an account's ledger: the bank's rows beside Maalu's ---------------------------------
+
+    # what the rows can be narrowed to (`rows`)
+    ROW_FILTERS = ("waiting", "left_out", "not_settled")
+
+    async def _bank_account_of(
+        self, user_id: uuid.UUID, account_id: uuid.UUID
+    ) -> tuple[Account, BankConnection, dict] | None:
+        """The account, and the bank sign-in and bank account its rows come from: the one it is
+        linked to, else the one with its number. None when no bank account is it."""
+        account = await self.db.scalar(
+            select(Account).where(Account.id == account_id, Account.user_id == user_id)
+        )
+        if account is None:
+            return None
+        connections = await self.connections.list_for_user(user_id)
+        for c in connections:
+            for r in c.accounts:
+                if r.get("kind") == "casa" and (account.linked_bank, account.linked_ref) == (
+                    c.bank,
+                    r["id"],
+                ):
+                    return account, c, r
+        for c in connections:
+            for r in c.accounts:
+                if (
+                    r.get("kind") == "casa"
+                    and account.account_number
+                    and _number(r["number"]) == account.account_number
+                ):
+                    return account, c, r
+        return None
+
+    def _rows_of(self, user_id: uuid.UUID, connection: BankConnection, remote: dict):
+        return (
+            BankEntry.user_id == user_id,
+            BankEntry.bank == connection.bank,
+            BankEntry.remote_account_id == remote["id"],
+        )
+
+    async def summary(self, user_id: uuid.UUID, account_id: uuid.UUID) -> BankLedgerSummary | None:
+        """What the bank says the account holds beside what Maalu says, and what of the bank's
+        rows is not in Maalu yet. None when no bank account is this account."""
+        found = await self._bank_account_of(user_id, account_id)
+        if found is None:
+            return None
+        account, connection, remote = found
+        where = self._rows_of(user_id, connection, remote)
+        booked = (*where, BankEntry.kind == "booked")
+        signed = case(
+            (BankEntry.type == TransactionType.INCOME, BankEntry.amount), else_=-BankEntry.amount
+        )
+        waiting, waiting_amount = (
+            await self.db.execute(
+                select(func.count(), func.coalesce(func.sum(signed), 0)).where(
+                    *booked, BankEntry.status == "new"
+                )
+            )
+        ).one()
+        left_out = await self.db.scalar(
+            select(func.count()).where(*booked, BankEntry.status == "ignored")
+        )
+        not_settled = await self.db.scalar(
+            select(func.count()).where(*booked, BankEntry.state == TODAY)
+        )
+        held = await self.db.scalar(
+            select(func.coalesce(func.sum(BankEntry.amount), 0)).where(
+                *where, BankEntry.kind == "hold", BankEntry.state == "pending"
+            )
+        )
+        balance = remote.get("ledger_balance")
+        bank_balance = Decimal(balance) if balance is not None else None
+        maalu_balance = (await self.imports.accounts.present([account]))[0].balance
+        return BankLedgerSummary(
+            bank=connection.bank,
+            number=remote["number"],
+            linked=(account.linked_bank, account.linked_ref) == (connection.bank, remote["id"]),
+            read_at=connection.last_fetched_at,
+            bank_balance=bank_balance,
+            maalu_balance=maalu_balance,
+            difference=bank_balance - maalu_balance if bank_balance is not None else None,
+            waiting=waiting,
+            waiting_amount=Decimal(waiting_amount),
+            left_out=left_out or 0,
+            not_settled=not_settled or 0,
+            held=Decimal(held or 0),
+        )
+
+    async def rows(
+        self,
+        user_id: uuid.UUID,
+        account_id: uuid.UUID,
+        *,
+        show: str | None = None,
+        limit: int | None = None,
+        offset: int = 0,
+    ) -> tuple[list[BankEntry], int] | None:
+        """The bank's rows for the account, newest first, and how many there are; `show` narrows
+        them to one of `ROW_FILTERS`. None when no bank account is this account."""
+        found = await self._bank_account_of(user_id, account_id)
+        if found is None:
+            return None
+        _, connection, remote = found
+        conditions = [*self._rows_of(user_id, connection, remote), BankEntry.kind == "booked"]
+        if show == "waiting":
+            conditions.append(BankEntry.status == "new")
+        elif show == "left_out":
+            conditions.append(BankEntry.status == "ignored")
+        elif show == "not_settled":
+            conditions.append(BankEntry.state == TODAY)
+        total = await self.db.scalar(select(func.count()).where(*conditions)) or 0
+        stmt = (
+            select(BankEntry)
+            .where(*conditions)
+            .order_by(
+                BankEntry.happened_on.desc(),
+                BankEntry.happened_at.desc().nulls_last(),
+                BankEntry.first_seen_at.desc(),
+                BankEntry.id,
+            )
+            .offset(offset)
+        )
+        if limit is not None:
+            stmt = stmt.limit(limit)
+        return list((await self.db.scalars(stmt)).all()), total
+
+    async def _entry(self, user_id: uuid.UUID, entry_id: uuid.UUID) -> BankEntry | None:
+        return await self.db.scalar(
+            select(BankEntry).where(BankEntry.id == entry_id, BankEntry.user_id == user_id)
+        )
+
+    async def leave_out_row(self, user_id: uuid.UUID, entry_id: uuid.UUID) -> bool:
+        """Leave a waiting row out on purpose, so it stops waiting (and is never imported). False
+        when there is no such row of the user's."""
+        entry = await self._entry(user_id, entry_id)
+        if entry is None:
+            return False
+        if entry.status != "new":
+            raise TransactionRuleError("Only a row waiting for review can be left out")
+        entry.status = "ignored"
+        await self.db.flush()
+        return True
+
+    async def bring_back(self, user_id: uuid.UUID, entry_id: uuid.UUID) -> bool:
+        """Undo leaving a row out: its transaction comes back from the trash, or, when it never
+        had one, it waits for review again (and a linked account imports it at once). False when
+        there is no such row of the user's."""
+        entry = await self._entry(user_id, entry_id)
+        if entry is None:
+            return False
+        if entry.status != "ignored":
+            raise TransactionRuleError("Only a row that was left out can be brought back")
+        service = self.imports.transactions
+        trashed = (
+            await service.get_trashed(user_id, entry.transaction_id)
+            if entry.transaction_id
+            else None
+        )
+        if trashed is not None:
+            await service.restore(trashed)
+            entry.status = "matched"
+        else:
+            entry.status, entry.transaction_id = "new", None
+        await self.db.flush()
+        for connection in await self.connections.list_for_user(user_id):
+            if connection.bank == entry.bank and any(
+                r["id"] == entry.remote_account_id for r in connection.accounts
+            ):
+                await self.import_linked(connection)
         return True
 
     # --- the review ------------------------------------------------------------------------

@@ -830,6 +830,89 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bank-connections/accounts/{account_id}/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bank Ledger Rows
+         * @description The rows the bank reported for the account, newest first (the ledger).
+         */
+        get: operations["bank_ledger_rows_api_v1_bank_connections_accounts__account_id__rows_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-connections/accounts/{account_id}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bank Ledger Summary
+         * @description The account's bank beside Maalu: what the bank says it holds, what Maalu says, and what of
+         *     the bank's rows is not in Maalu yet. 404 when no bank account is this account (linked, or
+         *     with its number).
+         */
+        get: operations["bank_ledger_summary_api_v1_bank_connections_accounts__account_id__summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-connections/entries/{entry_id}/bring-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring Back Bank Entry
+         * @description Undo leaving a row out: its transaction comes back from the trash, or it waits for review
+         *     again (a linked account imports it at once).
+         */
+        post: operations["bring_back_bank_entry_api_v1_bank_connections_entries__entry_id__bring_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-connections/entries/{entry_id}/leave-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Leave Out Bank Entry
+         * @description Leave a waiting row out on purpose: it stops waiting and is never imported.
+         */
+        post: operations["leave_out_bank_entry_api_v1_bank_connections_entries__entry_id__leave_out_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/bank-connections/transactions/{transaction_id}": {
         parameters: {
             query?: never;
@@ -3782,6 +3865,119 @@ export interface components {
              * @description Leave out waiting rows from before this day
              */
             since?: string | null;
+        };
+        /**
+         * BankLedgerRow
+         * @description One row the bank reported for an account, as the ledger keeps it.
+         */
+        BankLedgerRow: {
+            /** Amount */
+            amount: string;
+            /**
+             * Balance After
+             * @description The bank's running balance after it
+             */
+            balance_after: string | null;
+            /**
+             * Bank Kind
+             * @description The bank's own kind of row ("Transfer Debit", ...)
+             */
+            bank_kind: string;
+            /** Booked On */
+            booked_on: string | null;
+            /** Currency */
+            currency: string;
+            /** Description */
+            description: string;
+            /** Happened At */
+            happened_at: string | null;
+            /**
+             * Happened On
+             * Format: date
+             */
+            happened_on: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * State
+             * @description "today": from the bank's today list, not settled yet
+             * @enum {string}
+             */
+            state: "booked" | "today";
+            /**
+             * Status
+             * @description "new": waiting for review; "matched": in Maalu (`transaction_id`); "ignored": left out on purpose
+             * @enum {string}
+             */
+            status: "new" | "matched" | "ignored";
+            /** Transaction Id */
+            transaction_id: string | null;
+            /** @description income (money in) or expense (money out) */
+            type: components["schemas"]["TransactionType"];
+        };
+        /**
+         * BankLedgerSummary
+         * @description An account's bank, next to Maalu: what the bank says it holds, what Maalu says, and what
+         *     of the bank's rows is not in Maalu yet.
+         */
+        BankLedgerSummary: {
+            /** Bank */
+            bank: string;
+            /**
+             * Bank Balance
+             * @description What the bank said the account held at the last read (null: it gave none)
+             */
+            bank_balance: string | null;
+            /**
+             * Difference
+             * @description `bank_balance` less `maalu_balance`: 0 when they match
+             */
+            difference: string | null;
+            /**
+             * Held
+             * @description What the bank is holding (pending card payments)
+             */
+            held: string;
+            /**
+             * Left Out
+             * @description Rows left out on purpose
+             */
+            left_out: number;
+            /**
+             * Linked
+             * @description Its rows become transactions by themselves
+             */
+            linked: boolean;
+            /** Maalu Balance */
+            maalu_balance: string;
+            /**
+             * Not Settled
+             * @description Rows from BML's today list that it has not settled yet
+             */
+            not_settled: number;
+            /**
+             * Number
+             * @description The bank account's number
+             */
+            number: string;
+            /**
+             * Read At
+             * @description When the bank was last read
+             */
+            read_at: string | null;
+            /**
+             * Waiting
+             * @description Rows read and waiting for review: not in Maalu yet
+             */
+            waiting: number;
+            /**
+             * Waiting Amount
+             * @description What the waiting rows move, signed (in is +)
+             */
+            waiting_amount: string;
         };
         /** BankLink */
         BankLink: {
@@ -8800,6 +8996,132 @@ export interface operations {
             };
         };
     };
+    bank_ledger_rows_api_v1_bank_connections_accounts__account_id__rows_get: {
+        parameters: {
+            query?: {
+                /** @description Only the rows waiting, left out, or not settled by the bank yet */
+                show?: ("waiting" | "left_out" | "not_settled") | null;
+                /** @description Omit for all rows */
+                limit?: number | null;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankLedgerRow"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bank_ledger_summary_api_v1_bank_connections_accounts__account_id__summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankLedgerSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bring_back_bank_entry_api_v1_bank_connections_entries__entry_id__bring_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leave_out_bank_entry_api_v1_bank_connections_entries__entry_id__leave_out_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     bank_row_of_transaction_api_v1_bank_connections_transactions__transaction_id__get: {
         parameters: {
             query?: never;
@@ -13670,6 +13992,7 @@ type ReadonlyArray<T> = [
 ] extends [
     unknown[]
 ] ? Readonly<Exclude<T, undefined>> : Readonly<Exclude<T, undefined>[]>;
+export const pathsApiV1BankConnectionsAccountsAccount_idRowsGetParametersQueryShowAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<paths>["/api/v1/bank-connections/accounts/{account_id}/rows"]["get"]["parameters"]["query"]["show"]> = ["waiting", "left_out", "not_settled"];
 export const pathsApiV1TransactionsGetParametersQueryKindAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<paths>["/api/v1/transactions"]["get"]["parameters"]["query"]["kind"]> = ["need", "want", "unsorted"];
 export const pathsApiV1TransactionsGetParametersQueryTag_matchValues: ReadonlyArray<FlattenedDeepRequired<paths>["/api/v1/transactions"]["get"]["parameters"]["query"]["tag_match"]> = ["any", "all"];
 export const pathsApiV1TransactionsCategoriesGetParametersQueryKindAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<paths>["/api/v1/transactions/categories"]["get"]["parameters"]["query"]["kind"]> = ["need", "want", "unsorted"];
@@ -13685,6 +14008,8 @@ export const apiKeyResponseStatusValues: ReadonlyArray<FlattenedDeepRequired<com
 export const approvalCreatesKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApprovalCreates"]["kind"]> = ["category", "vendor", "tag"];
 export const approvalStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApprovalStatus"]> = ["pending", "approved", "rejected", "replaced"];
 export const bankConnectionResponseStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BankConnectionResponse"]["status"]> = ["ok", "reconnect"];
+export const bankLedgerRowStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BankLedgerRow"]["state"]> = ["booked", "today"];
+export const bankLedgerRowStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BankLedgerRow"]["status"]> = ["new", "matched", "ignored"];
 export const budgetFixedLineStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BudgetFixedLine"]["state"]> = ["upcoming", "active", "ended"];
 export const budgetFixedLineStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BudgetFixedLine"]["status"]> = ["ok", "warning", "over"];
 export const budgetLineResponseStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BudgetLineResponse"]["status"]> = ["ok", "warning", "over"];

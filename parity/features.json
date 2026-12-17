@@ -638,13 +638,14 @@
       "summary": "What the bank reported, read in the background and kept beside the transactions (what happened), so Maalu can tell what the bank settled from what was recorded: booked rows and holds, waiting for review, matched to the transactions they explain.",
       "web": {
         "status": "partial",
-        "note": "Stage 1: BML current and savings accounts read every 3 hours or with Read now (in the background), everything the bank keeps (about a year) or from a chosen day, holds kept and released, the review fed from the ledger, imported rows matched and left-out ones ignored, notifications, and an imported transaction's drawer showing what the bank sent (its ledger row) while its note stays short. Today's rows are read from BML's `today` list, so a payment comes in the same day instead of once BML settles it. A linked account's rows import themselves, settling planned transactions and pairing transfers between your accounts. Not built: matching to hand-entered transactions, and reconciliation (settled amounts, released holds, the balance gap).",
+        "note": "Stage 1: BML current and savings accounts read every 3 hours or with Read now (in the background), everything the bank keeps (about a year) or from a chosen day, holds kept and released, the review fed from the ledger, imported rows matched and left-out ones ignored, notifications, and an imported transaction's drawer showing what the bank sent (its ledger row) while its note stays short. A linked or numbered account's page shows the ledger (\"From BML\": the bank's balance beside Maalu's, what explains a difference, and every row the bank reported with what became of it, to leave out or bring back). Today's rows are read from BML's `today` list, so a payment comes in the same day instead of once BML settles it. A linked account's rows import themselves, settling planned transactions and pairing transfers between your accounts. Not built: matching to hand-entered transactions, and reconciliation (settled amounts, released holds, the balance gap).",
         "evidence": [
           "apps/web/src/components/bank-connections/BankConnectionsCard.tsx",
           "apps/web/src/components/bank-connections/ReadFromDialog.tsx",
           "apps/web/src/components/import/UploadCard.tsx",
           "apps/web/src/components/bank-connections/useReadNow.ts",
-          "apps/web/src/components/transactions/BankRowFacts.tsx"
+          "apps/web/src/components/transactions/BankRowFacts.tsx",
+          "apps/web/src/components/account/AccountBankLedger.tsx"
         ]
       },
       "android": {
@@ -657,7 +658,11 @@
       },
       "api": [
         "/api/v1/bank-connections/{connection_id}/read",
-        "/api/v1/bank-connections/transactions/{transaction_id}"
+        "/api/v1/bank-connections/transactions/{transaction_id}",
+        "/api/v1/bank-connections/accounts/{account_id}/summary",
+        "/api/v1/bank-connections/accounts/{account_id}/rows",
+        "/api/v1/bank-connections/entries/{entry_id}/leave-out",
+        "/api/v1/bank-connections/entries/{entry_id}/bring-back"
       ]
     },
     {

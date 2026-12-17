@@ -133,6 +133,11 @@ export type ImportResult = Schemas["ImportResult"];
 export type BankConnection = Schemas["BankConnectionResponse"];
 export type BankAccountLink = Schemas["BankAccountLink"];
 export type BankRow = Schemas["BankRowResponse"];
+export type BankLedgerSummary = Schemas["BankLedgerSummary"];
+export type BankLedgerRow = Schemas["BankLedgerRow"];
+/** What an account's bank rows can be narrowed to. */
+export const BANK_LEDGER_SHOWS = ["waiting", "left_out", "not_settled"] as const;
+export type BankLedgerShow = (typeof BANK_LEDGER_SHOWS)[number];
 export type AccountRef = Schemas["AccountRef"];
 export type AccountSummary = Schemas["AccountSummary"];
 export type AvailableToSpend = Schemas["AvailableToSpend"];

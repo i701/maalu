@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bankBlocks, bankBrand, bankHolds, bankRowFields, readSummary } from "./banks";
+import { bankBlocks, bankBrand, bankGapText, bankHolds, bankRowFields, readSummary } from "./banks";
 
 describe("bankBrand", () => {
 	it("knows MIB and BML whatever the case or spacing", () => {
@@ -77,6 +77,36 @@ describe("readSummary", () => {
 		);
 		expect(readSummary("BML", [bankAccount({ account_name: "Savings" })])).toBe(
 			"Read BML: nothing new.",
+		);
+	});
+});
+
+const ledgerSummary = (o: Partial<Parameters<typeof bankGapText>[0]> = {}) => ({
+	bank: "bml",
+	number: "7770000010629",
+	linked: true,
+	read_at: null,
+	bank_balance: "405",
+	maalu_balance: "925",
+	difference: "-520",
+	waiting: 2,
+	waiting_amount: "-520",
+	left_out: 0,
+	not_settled: 0,
+	held: "0",
+	...o,
+});
+
+describe("bankGapText", () => {
+	it("says the balance matches, or by how much it differs and why", () => {
+		expect(bankGapText(ledgerSummary({ difference: "0", waiting: 0 }), "MVR")).toBe("Matches BML");
+		expect(bankGapText(ledgerSummary({ difference: "0", waiting: 0, not_settled: 1 }), "MVR")).toBe(
+			"Matches BML · 1 not settled by BML yet",
+		);
+		const text = bankGapText(ledgerSummary(), "MVR");
+		expect(text).toMatch(/^MVR\s?520\.00 more than BML: 2 rows waiting \(/);
+		expect(bankGapText(ledgerSummary({ difference: null, waiting: 0 }), "MVR")).toBe(
+			"BML gave no balance",
 		);
 	});
 });

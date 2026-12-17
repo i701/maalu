@@ -5,6 +5,8 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from app.enums import TransactionType
+
 
 class BankConnectionCreate(BaseModel):
     bank: Literal["bml"]
@@ -105,3 +107,50 @@ class BankLink(BaseModel):
 
 class BankUnlink(BaseModel):
     number: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
+
+
+class BankLedgerSummary(BaseModel):
+    """An account's bank, next to Maalu: what the bank says it holds, what Maalu says, and what
+    of the bank's rows is not in Maalu yet."""
+
+    bank: str
+    number: str = Field(description="The bank account's number")
+    linked: bool = Field(description="Its rows become transactions by themselves")
+    read_at: dt.datetime | None = Field(description="When the bank was last read")
+    bank_balance: Decimal | None = Field(
+        description="What the bank said the account held at the last read (null: it gave none)"
+    )
+    maalu_balance: Decimal
+    difference: Decimal | None = Field(
+        description="`bank_balance` less `maalu_balance`: 0 when they match"
+    )
+    waiting: int = Field(description="Rows read and waiting for review: not in Maalu yet")
+    waiting_amount: Decimal = Field(description="What the waiting rows move, signed (in is +)")
+    left_out: int = Field(description="Rows left out on purpose")
+    not_settled: int = Field(description="Rows from BML's today list that it has not settled yet")
+    held: Decimal = Field(description="What the bank is holding (pending card payments)")
+
+
+class BankLedgerRow(BaseModel):
+    """One row the bank reported for an account, as the ledger keeps it."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    happened_on: dt.date
+    happened_at: dt.time | None
+    booked_on: dt.date | None
+    type: TransactionType = Field(description="income (money in) or expense (money out)")
+    amount: Decimal
+    currency: str
+    description: str
+    bank_kind: str = Field(description='The bank\'s own kind of row ("Transfer Debit", ...)')
+    balance_after: Decimal | None = Field(description="The bank's running balance after it")
+    state: Literal["booked", "today"] = Field(
+        description='"today": from the bank\'s today list, not settled yet'
+    )
+    status: Literal["new", "matched", "ignored"] = Field(
+        description='"new": waiting for review; "matched": in Maalu (`transaction_id`); '
+        '"ignored": left out on purpose'
+    )
+    transaction_id: uuid.UUID | None

@@ -1,6 +1,7 @@
 import bmlLogo from "#/assets/banks/bml.svg";
 import mibLogo from "#/assets/banks/mib.svg";
-import type { BankAccountLink } from "#/types/api";
+import type { BankAccountLink, BankLedgerSummary } from "#/types/api";
+import { formatMoney } from "./format";
 
 /** A bank the app knows the look of: its logo and its colour (the chip's tint). */
 export type BankBrand = { logo: string; accent: string };
@@ -72,4 +73,26 @@ export function readSummary(
 		);
 	}
 	return `Read ${bank}: ${parts.length ? parts.join(". ") : "nothing new"}.`;
+}
+
+/** How an account's balance stands against its bank's, and what of the bank's rows explains a
+ * difference, in a line: "Matches BML · 1 not settled by BML yet" or "MVR 520.00 more than BML:
+ * 2 rows waiting (−MVR 520.00), 1 left out". */
+export function bankGapText(summary: BankLedgerSummary, currency: string): string {
+	const bank = summary.bank.toUpperCase();
+	const reasons: string[] = [];
+	if (summary.waiting)
+		reasons.push(
+			`${rowCount(summary.waiting)} waiting (${formatMoney(summary.waiting_amount, currency)})`,
+		);
+	if (summary.left_out) reasons.push(`${summary.left_out} left out`);
+	if (summary.not_settled) reasons.push(`${summary.not_settled} not settled by ${bank} yet`);
+	if (Number(summary.held) > 0) reasons.push(`${formatMoney(summary.held, currency)} held`);
+	const why = reasons.length ? `: ${reasons.join(", ")}` : "";
+	if (summary.difference === null) return `${bank} gave no balance${why}`;
+	const gap = Number(summary.difference);
+	// matching, the rest is only so: nothing to explain
+	if (gap === 0) return [`Matches ${bank}`, ...reasons].join(" · ");
+	const size = formatMoney(String(Math.abs(gap)), currency);
+	return `${size} ${gap > 0 ? "less" : "more"} than ${bank}${why}`;
 }

@@ -1,6 +1,7 @@
 import uuid
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Response, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Response, status
 
 from app.banks import BankAuthError, BankUnavailableError
 from app.dependencies import (
@@ -9,11 +10,14 @@ from app.dependencies import (
     CurrentUserId,
     SessionFactoryDep,
 )
+from app.pagination import PageDep, set_total
 from app.schemas import (
     BankConnectionCreate,
     BankConnectionResponse,
     BankConnectionUpdate,
     BankFetch,
+    BankLedgerRow,
+    BankLedgerSummary,
     BankLink,
     BankRowResponse,
     BankUnlink,
@@ -192,4 +196,72 @@ async def leave_out_bank_row(
         raise _bank_error(exc) from None
     if not found:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Transaction not found")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+_NO_BANK_ACCOUNT = HTTPException(
+    status.HTTP_404_NOT_FOUND, "No bank account this sign-in reaches is this account"
+)
+
+
+@router.get("/accounts/{account_id}/summary", response_model=BankLedgerSummary)
+async def bank_ledger_summary(
+    account_id: uuid.UUID, user_id: CurrentUserId, ledger: BankLedgerServiceDep
+):
+    """The account's bank beside Maalu: what the bank says it holds, what Maalu says, and what of
+    the bank's rows is not in Maalu yet. 404 when no bank account is this account (linked, or
+    with its number)."""
+    found = await ledger.summary(user_id, account_id)
+    if found is None:
+        raise _NO_BANK_ACCOUNT
+    return found
+
+
+@router.get("/accounts/{account_id}/rows", response_model=list[BankLedgerRow])
+async def bank_ledger_rows(
+    account_id: uuid.UUID,
+    user_id: CurrentUserId,
+    ledger: BankLedgerServiceDep,
+    response: Response,
+    page: PageDep,
+    show: Annotated[
+        Literal["waiting", "left_out", "not_settled"] | None,
+        Query(description="Only the rows waiting, left out, or not settled by the bank yet"),
+    ] = None,
+):
+    """The rows the bank reported for the account, newest first (the ledger)."""
+    found = await ledger.rows(user_id, account_id, show=show, limit=page.limit, offset=page.offset)
+    if found is None:
+        raise _NO_BANK_ACCOUNT
+    rows, total = found
+    set_total(response, total)
+    return rows
+
+
+@router.post("/entries/{entry_id}/leave-out", status_code=status.HTTP_204_NO_CONTENT)
+async def leave_out_bank_entry(
+    entry_id: uuid.UUID, user_id: CurrentUserId, ledger: BankLedgerServiceDep
+):
+    """Leave a waiting row out on purpose: it stops waiting and is never imported."""
+    try:
+        found = await ledger.leave_out_row(user_id, entry_id)
+    except TransactionRuleError as exc:
+        raise _bank_error(exc) from None
+    if not found:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Row not found")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/entries/{entry_id}/bring-back", status_code=status.HTTP_204_NO_CONTENT)
+async def bring_back_bank_entry(
+    entry_id: uuid.UUID, user_id: CurrentUserId, ledger: BankLedgerServiceDep
+):
+    """Undo leaving a row out: its transaction comes back from the trash, or it waits for review
+    again (a linked account imports it at once)."""
+    try:
+        found = await ledger.bring_back(user_id, entry_id)
+    except TransactionRuleError as exc:
+        raise _bank_error(exc) from None
+    if not found:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Row not found")
     return Response(status_code=status.HTTP_204_NO_CONTENT)

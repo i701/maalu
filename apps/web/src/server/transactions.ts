@@ -223,6 +223,11 @@ export const getCategoryMonthsFn = createServerFn({ method: "GET" })
 		}),
 	);
 
+/** One live transaction by id (a 404 when it is not yours, or is in the trash). */
+export const getTransactionFn = createServerFn({ method: "GET" })
+	.validator(z.object({ id: z.uuid() }))
+	.handler(async ({ data }) => apiRequest<Transaction>(`/transactions/${data.id}`));
+
 export const createTransactionFn = createServerFn({ method: "POST" })
 	.validator(createSchema)
 	.handler(async ({ data }) =>

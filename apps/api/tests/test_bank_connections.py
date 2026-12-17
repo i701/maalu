@@ -779,6 +779,67 @@ async def test_a_salary_split_from_a_linked_account_plans_its_transfers(
     ]  # the bank's row settles it
 
 
+async def test_an_accounts_ledger_shows_the_banks_rows_beside_maalu(
+    client: AsyncClient, auth, signup, fake_bml
+):
+    account, _, _ = await linked_with_rows(client, auth)  # T3, T4 in; T1, T2 wait
+    summary = (await client.get(f"{URL}/accounts/{account['id']}/summary", headers=auth)).json()
+    assert (summary["bank"], summary["number"], summary["linked"]) == ("bml", NUMBER, True)
+    assert Decimal(summary["bank_balance"]) == Decimal("405")
+    # linking started the empty account at the bank's opening balance (0 here): 1000 in, 75 out
+    assert Decimal(summary["maalu_balance"]) == Decimal("925")
+    assert (summary["waiting"], Decimal(summary["waiting_amount"])) == (2, Decimal("-520"))
+    assert Decimal(summary["difference"]) == Decimal("-520")  # all of it the waiting rows
+    assert (summary["left_out"], summary["not_settled"]) == (0, 0)
+    resp = await client.get(
+        f"{URL}/accounts/{account['id']}/rows", params={"limit": 3}, headers=auth
+    )
+    assert resp.headers["x-total-count"] == "4"
+    assert [r["description"] for r in resp.json()] == ["CAFE ONE", "SARA ZAHIR", "ALI AHMED"]
+    assert resp.json()[0]["status"] == "matched" and resp.json()[0]["transaction_id"]  # noqa: PT018
+    waiting = await client.get(
+        f"{URL}/accounts/{account['id']}/rows", params={"show": "waiting"}, headers=auth
+    )
+    assert {r["status"] for r in waiting.json()} == {"new"}
+    plain = await make_account(client, auth, name="Wallet")
+    assert (
+        await client.get(f"{URL}/accounts/{plain['id']}/summary", headers=auth)
+    ).status_code == 404
+    bob = await signup("bob@example.com")
+    assert (
+        await client.get(f"{URL}/accounts/{account['id']}/rows", headers=bob)
+    ).status_code == 404
+
+
+async def test_rows_can_be_left_out_and_brought_back(client: AsyncClient, auth, fake_bml):
+    account, _, made = await linked_with_rows(client, auth)
+    rows = {r["description"]: r for r in (
+        await client.get(f"{URL}/accounts/{account['id']}/rows", headers=auth)
+    ).json()}  # fmt: skip
+    service_charge = rows["Service Charge"]  # T1, waiting: before the link day
+    assert (
+        await client.post(f"{URL}/entries/{service_charge['id']}/leave-out", headers=auth)
+    ).status_code == 204
+    summary = (await client.get(f"{URL}/accounts/{account['id']}/summary", headers=auth)).json()
+    assert (summary["waiting"], summary["left_out"]) == (1, 1)
+    again = await client.post(f"{URL}/entries/{service_charge['id']}/leave-out", headers=auth)
+    assert again.status_code == 422  # it no longer waits
+    assert (
+        await client.post(f"{URL}/entries/{service_charge['id']}/bring-back", headers=auth)
+    ).status_code == 204
+    assert (await entries(client))["T1"].status == "new"  # waiting again
+    # an imported one left out from its transaction comes back with it
+    cafe = made["CAFE ONE"]
+    assert (
+        await client.post(f"{URL}/transactions/{cafe['id']}/leave-out", headers=auth)
+    ).status_code == 204
+    assert (
+        await client.post(f"{URL}/entries/{rows['CAFE ONE']['id']}/bring-back", headers=auth)
+    ).status_code == 204
+    assert (await entries(client))["T4"].status == "matched"
+    assert any(t["id"] == cafe["id"] for t in await transactions_of(client, auth, account))
+
+
 async def test_undoing_an_import_puts_its_rows_back_for_review(client: AsyncClient, auth, fake_bml):
     account = await make_account(client, auth, account_number=NUMBER)
     connection = await connect(client, auth)

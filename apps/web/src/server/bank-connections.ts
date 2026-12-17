@@ -1,7 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { bankRowFields } from "#/lib/banks";
-import type { BankConnection, BankRow, ImportPreview } from "#/types/api";
+import {
+	BANK_LEDGER_SHOWS,
+	type BankConnection,
+	type BankLedgerRow,
+	type BankLedgerSummary,
+	type BankRow,
+	type ImportPreview,
+} from "#/types/api";
 import { apiRequest } from "./api";
 
 /** What connecting BML takes: the device id and refresh token `just bml-link` prints. */
@@ -110,4 +117,46 @@ export const leaveOutFn = createServerFn({ method: "POST" })
 	.validator(z.object({ id: z.uuid() }))
 	.handler(async ({ data }) =>
 		apiRequest<void>(`/bank-connections/transactions/${data.id}/leave-out`, { method: "POST" }),
+	);
+
+/** An account's bank beside Maalu: both balances and what of the bank's rows is not in Maalu yet.
+ * A 404 when no bank account is this account. */
+export const getBankSummaryFn = createServerFn({ method: "GET" })
+	.validator(z.object({ account_id: z.uuid() }))
+	.handler(async ({ data }) =>
+		apiRequest<BankLedgerSummary>(`/bank-connections/accounts/${data.account_id}/summary`),
+	);
+
+/** A page of the rows the bank reported for an account, newest first (the ledger). */
+export const listBankRowsFn = createServerFn({ method: "GET" })
+	.validator(
+		z.object({
+			account_id: z.uuid(),
+			show: z.enum(BANK_LEDGER_SHOWS).optional(),
+			page: z.number().int().min(1),
+			pageSize: z.number().int().min(1).max(200),
+		}),
+	)
+	.handler(async ({ data }) =>
+		apiRequest<BankLedgerRow[]>(`/bank-connections/accounts/${data.account_id}/rows`, {
+			query: {
+				show: data.show,
+				limit: data.pageSize,
+				offset: (data.page - 1) * data.pageSize,
+			},
+		}),
+	);
+
+/** Leave a waiting bank row out on purpose: it stops waiting and is never imported. */
+export const leaveOutEntryFn = createServerFn({ method: "POST" })
+	.validator(z.object({ id: z.uuid() }))
+	.handler(async ({ data }) =>
+		apiRequest<void>(`/bank-connections/entries/${data.id}/leave-out`, { method: "POST" }),
+	);
+
+/** Undo leaving a bank row out: its transaction comes back, or it waits for review again. */
+export const bringBackEntryFn = createServerFn({ method: "POST" })
+	.validator(z.object({ id: z.uuid() }))
+	.handler(async ({ data }) =>
+		apiRequest<void>(`/bank-connections/entries/${data.id}/bring-back`, { method: "POST" }),
 	);
