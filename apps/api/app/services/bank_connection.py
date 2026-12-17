@@ -275,7 +275,7 @@ class BankConnectionService:
             token = await self._access_token(connection, http)
             found = await self._call(connection, bml.accounts(http, token))
         self._remember_accounts(connection, found)
-        connection.last_error = None
+        connection.status, connection.last_error = "ok", None  # the sign-in works after all
         await self.db.flush()
         return connection
 

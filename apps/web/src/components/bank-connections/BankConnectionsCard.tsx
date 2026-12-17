@@ -5,6 +5,7 @@ import CardContent from "@mui/material/CardContent";
 import Chip from "@mui/material/Chip";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
+import { useRouter } from "@tanstack/react-router";
 import { memo, useState } from "react";
 import { formatAgo } from "#/lib/format";
 import { useAction } from "#/lib/use-action";
@@ -30,6 +31,16 @@ const ConnectionRow = memo(function ConnectionRow({
 	onRemove: (c: BankConnection) => void;
 }) {
 	const listing = useAction();
+	const router = useRouter();
+
+	async function listAgain() {
+		const listed = await listing.run(() =>
+			listBankAccountsAgainFn({ data: { id: connection.id } }),
+		);
+		// a refusal is noted on the connection ("Connect again"): show it beside the error
+		if (!listed) await router.invalidate();
+	}
+
 	return (
 		<Stack sx={{ gap: 0.75, px: 2, py: 1.5, bgcolor: ROW_FILL, borderRadius: "var(--shape-md)" }}>
 			<Stack direction="row" sx={{ alignItems: "center", gap: 1, flexWrap: "wrap" }}>
@@ -65,13 +76,7 @@ const ConnectionRow = memo(function ConnectionRow({
 			)}
 			<Stack direction="row" sx={{ gap: 0.5, mt: 0.5, ml: -1 }}>
 				{connection.accounts.length === 0 && (
-					<Button
-						size="small"
-						loading={listing.pending}
-						onClick={() =>
-							listing.run(() => listBankAccountsAgainFn({ data: { id: connection.id } }))
-						}
-					>
+					<Button size="small" loading={listing.pending} onClick={listAgain}>
 						List accounts again
 					</Button>
 				)}

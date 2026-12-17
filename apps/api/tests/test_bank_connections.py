@@ -56,6 +56,7 @@ class FakeBml:
         # BML answers 500 "Something went wrong" with no count. None: no limit, no header.
         self.calls_left: int | None = None
         self.dashboard_down = False  # BML's dashboard answering with its HTML page
+        self.dashboard_refuses = False  # ... or with a 401
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path.removeprefix("/internetbanking")
@@ -81,6 +82,8 @@ class FakeBml:
     def api(self, path: str) -> httpx.Response:
         if path == "/api/mobile/dashboard" and self.dashboard_down:
             return httpx.Response(200, text="<html>Something went wrong</html>")
+        if path == "/api/mobile/dashboard" and self.dashboard_refuses:
+            return httpx.Response(401, json={"success": False})
         if path == "/api/mobile/dashboard":
             dashboard = [
                 {"id": "casa1", "account": NUMBER, "account_type": "CASA", "alias": "Main",
@@ -271,11 +274,17 @@ async def test_the_accounts_can_be_listed_again_when_connecting_could_not(
     fake_bml.dashboard_down = False
     bob = await signup("bob@example.com")
     assert (await client.post(f"{URL}/{made['id']}/accounts", headers=bob)).status_code == 404
+    # a refusal asks for a new sign-in, and a later answer shows the sign-in works after all
+    fake_bml.dashboard_refuses = True
+    assert (await client.post(f"{URL}/{made['id']}/accounts", headers=auth)).status_code == 422
+    assert (await client.get(URL, headers=auth)).json()[0]["status"] == "reconnect"
+    fake_bml.dashboard_refuses = False
     resp = await client.post(f"{URL}/{made['id']}/accounts", headers=auth)
     assert resp.status_code == 200, resp.text
     listed = resp.json()
-    assert ([a["number"] for a in listed["accounts"]], listed["last_error"]) == (
+    assert ([a["number"] for a in listed["accounts"]], listed["status"], listed["last_error"]) == (
         [NUMBER, "4111XXXXXXXX2222"],
+        "ok",
         None,
     )
 
