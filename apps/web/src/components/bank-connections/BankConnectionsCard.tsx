@@ -41,7 +41,8 @@ const ConnectionRow = memo(function ConnectionRow({
 	connection: BankConnection;
 	onReadFrom: (c: BankConnection) => void;
 	onRemove: (c: BankConnection) => void;
-	onLink: (c: BankConnection, link: BankAccountLink) => void;
+	/** Link a bank account: one object, so the card can pass its state setter as it is. */
+	onLink: (linking: { connection: BankConnection; link: BankAccountLink }) => void;
 }) {
 	const { readNow, reading, error: readError } = useReadNow();
 	const unlink = useAction();
@@ -88,7 +89,11 @@ const ConnectionRow = memo(function ConnectionRow({
 								Unlink
 							</Button>
 						) : (
-							<Button size="small" onClick={() => onLink(connection, a)} sx={{ flexShrink: 0 }}>
+							<Button
+								size="small"
+								onClick={() => onLink({ connection, link: a })}
+								sx={{ flexShrink: 0 }}
+							>
 								Link
 							</Button>
 						))}
@@ -165,7 +170,7 @@ export default function BankConnectionsCard({
 								connection={c}
 								onReadFrom={setReadingFrom}
 								onRemove={setRemoving}
-								onLink={(connection, link) => setLinking({ connection, link })}
+								onLink={setLinking}
 							/>
 						))}
 					</Stack>

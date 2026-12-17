@@ -2,7 +2,7 @@ import Grid from "@mui/material/Grid";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 import { useWatch } from "react-hook-form";
-import { bankBlocks, bankHolds } from "#/lib/banks";
+import { bankBlocks, bankLock, usableDefault } from "#/lib/banks";
 import { todayIso } from "#/lib/format";
 import { placeOf } from "#/lib/places";
 import { useSheet } from "#/lib/sheet";
@@ -116,10 +116,7 @@ export default function TransactionForm({
 		accounts,
 		cards,
 		baseCurrency,
-		// not a default a linked account's bank holds today: it could not be saved as it starts
-		defaultAccount: activeAccounts.find(
-			(a) => a.id === defaultAccountId && !bankHolds(a, todayIso()),
-		),
+		defaultAccount: usableDefault(activeAccounts, defaultAccountId, todayIso()),
 		splits,
 	});
 	const { form, type, isTransfer, account, effectiveCurrency, foreign, crossCurrency, switched } =
@@ -133,10 +130,7 @@ export default function TransactionForm({
 	const links = useLinks(transaction?.id);
 	const vendorDefaults = useVendorDefaults(vendors, form, !splits.enabled);
 	const subscriptionOptions = subscriptionChoices(subscriptions, transaction);
-	// from a linked account's bank: its amount, day and account are the bank's (the API refuses
-	// changing them); a transfer's two accounts stay open, as one side may be yours
-	const locked = transaction?.bank_held === true;
-	const bank = transaction?.account?.bank || "your bank";
+	const lock = bankLock(transaction);
 
 	/** Picking a known vendor also marks its usual place, unless a place is already marked. */
 	function onVendorChange(value: string, fromUser: boolean) {
@@ -236,14 +230,7 @@ export default function TransactionForm({
 							/>
 						</Cell>
 					)}
-					{locked && (
-						<Cell size={12}>
-							<Typography variant="body2" sx={{ color: "text.secondary" }}>
-								From {bank}: the amount, day and account are the bank&apos;s, so they are locked.
-								The category, vendor, tags, notes and items are yours.
-							</Typography>
-						</Cell>
-					)}
+					<BankLockNote transaction={transaction} />
 					<Cell size={12}>
 						<TypeToggle type={type} onChange={changeType} />
 					</Cell>
@@ -279,7 +266,7 @@ export default function TransactionForm({
 							date={date}
 							categories={categories}
 							categoryKey={vendorDefaults.categoryKey}
-							locked={locked}
+							locked={lock.fields}
 							blocked={blocked}
 						/>
 					)}
@@ -290,8 +277,8 @@ export default function TransactionForm({
 						vendors={vendors}
 						onDateChange={fields.changeDate}
 						onVendorChange={onVendorChange}
-						lockDate={locked}
-						lockTime={locked && Boolean(transaction?.transaction_time)}
+						lockDate={lock.fields}
+						lockTime={lock.time}
 					/>
 
 					<PlannedAndSubscription
@@ -299,7 +286,7 @@ export default function TransactionForm({
 						onPlannedChange={fields.setPlanned}
 						isExpense={type === "expense"}
 						options={subscriptionOptions}
-						lockPlanned={locked}
+						lockPlanned={lock.fields}
 					/>
 
 					<TagsAndNote control={control} tags={tags} tagsKey={vendorDefaults.tagsKey} />
@@ -343,3 +330,16 @@ const uploadPending = (
 	attachments: ReturnType<typeof useAttachments>,
 	links: ReturnType<typeof useLinks>,
 ) => Promise.all([attachments.uploadPending(id), links.savePending(id)]);
+
+/** On a transaction from a linked account's bank: which fields are locked, and why. */
+function BankLockNote({ transaction }: { transaction?: Transaction }) {
+	if (!transaction?.bank_held) return null;
+	return (
+		<Cell size={12}>
+			<Typography variant="body2" sx={{ color: "text.secondary" }}>
+				From {transaction.account?.bank || "your bank"}: the amount, day and account are the
+				bank&apos;s, so they are locked. The category, vendor, tags, notes and items are yours.
+			</Typography>
+		</Cell>
+	);
+}

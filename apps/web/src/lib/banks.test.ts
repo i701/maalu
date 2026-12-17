@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { bankBlocks, bankBrand, bankGapText, bankHolds, bankRowFields, readSummary } from "./banks";
+import {
+	bankBlocks,
+	bankBrand,
+	bankGapText,
+	bankHolds,
+	bankLock,
+	bankRowFields,
+	readSummary,
+	usableDefault,
+} from "./banks";
 
 describe("bankBrand", () => {
 	it("knows MIB and BML whatever the case or spacing", () => {
@@ -108,5 +117,33 @@ describe("bankGapText", () => {
 		expect(bankGapText(ledgerSummary({ difference: null, waiting: 0 }), "MVR")).toBe(
 			"BML gave no balance",
 		);
+	});
+});
+
+describe("bankLock and usableDefault", () => {
+	it("locks a bank row's fields, and its time only when the bank gave one", () => {
+		expect(bankLock({ bank_held: true, transaction_time: "11:21:13" })).toEqual({
+			fields: true,
+			time: true,
+		});
+		expect(bankLock({ bank_held: true, transaction_time: null })).toEqual({
+			fields: true,
+			time: false,
+		});
+		expect(bankLock({ bank_held: false, transaction_time: "09:00:00" })).toEqual({
+			fields: false,
+			time: false,
+		});
+		expect(bankLock(undefined)).toEqual({ fields: false, time: false });
+	});
+
+	it("does not start a new transaction in an account the bank holds today", () => {
+		const accounts = [
+			{ id: "a", linked_bank: "bml", linked_since: null },
+			{ id: "b", linked_bank: null, linked_since: null },
+		];
+		expect(usableDefault(accounts, "a", "2026-12-17")).toBeUndefined();
+		expect(usableDefault(accounts, "b", "2026-12-17")?.id).toBe("b");
+		expect(usableDefault(accounts, null, "2026-12-17")).toBeUndefined();
 	});
 });

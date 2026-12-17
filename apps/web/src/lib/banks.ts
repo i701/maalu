@@ -96,3 +96,22 @@ export function bankGapText(summary: BankLedgerSummary, currency: string): strin
 	const size = formatMoney(String(Math.abs(gap)), currency);
 	return `${size} ${gap > 0 ? "less" : "more"} than ${bank}${why}`;
 }
+
+/** What the transaction form locks on a transaction from a linked account's bank (the API
+ * refuses changing them): the amount, account, day and Planned (`fields`), and the time when the
+ * bank gave one (`time`; a purchase has none, so it is yours to add). A transfer's two accounts
+ * stay open, as one side may be yours. */
+export function bankLock(transaction?: { bank_held: boolean; transaction_time: string | null }) {
+	const fields = transaction?.bank_held === true;
+	return { fields, time: fields && Boolean(transaction?.transaction_time) };
+}
+
+/** The account a new transaction starts in: the default one, unless a linked account's bank holds
+ * it on `day` (a transaction could not be saved there by hand as it starts). */
+export function usableDefault<A extends { id: string } & BankLink>(
+	accounts: A[],
+	defaultId: string | null | undefined,
+	day: string,
+): A | undefined {
+	return accounts.find((a) => a.id === defaultId && !bankHolds(a, day));
+}

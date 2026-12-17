@@ -47,6 +47,10 @@ import {
 	ACCOUNT_GROUP_LABELS,
 	BANK_LEDGER_SHOWS,
 	TRANSACTION_TYPES,
+	type Account,
+	type BankConnection,
+	type BankLedgerRow,
+	type BankLedgerSummary,
 	type Card,
 	type Transaction,
 } from "#/types/api";
@@ -201,6 +205,69 @@ export const Route = createFileRoute("/_protected/accounts/$id")({
 	component: AccountPage,
 });
 
+/** The pills under the account's name: its group and currency, archived, and linked to a bank with
+ * when the bank was last read (or that it must be connected again). */
+function accountStats(account: Account, bank: BankConnection | null) {
+	const stats = [
+		{ symbol: "category", label: ACCOUNT_GROUP_LABELS[account.group] },
+		{ symbol: "payments", label: account.currency },
+	];
+	if (account.archived_at !== null) stats.push({ symbol: "inventory_2", label: "Archived" });
+	if (account.linked_bank) {
+		const name = account.linked_bank.toUpperCase();
+		const read = bank?.last_fetched_at ? `read ${formatAgo(bank.last_fetched_at)}` : "not read yet";
+		const state = bank?.status === "reconnect" ? `connect ${name} again` : read;
+		stats.push({ symbol: "account_balance", label: `Linked to ${name} · ${state}` });
+	}
+	return stats;
+}
+
+/** A row of From BML opened: its transaction, fetched for the list's edit form. */
+function useOpenTransaction() {
+	const [opened, setOpened] = useState<Transaction | null>(null);
+	const notify = useNotify();
+	async function open(id: string) {
+		const res = await getTransactionFn({ data: { id } });
+		if (res.ok) setOpened(res.data);
+		else notify(res.error);
+	}
+	return { opened, open: (id: string) => void open(id), close: () => setOpened(null) };
+}
+
+/** From BML, with its filter and page kept in the URL; nothing when no bank reaches the account. */
+function AccountLedger({
+	ledger,
+	currency,
+	onOpen,
+}: {
+	ledger: { summary: BankLedgerSummary; rows: BankLedgerRow[]; total: number } | null;
+	currency: string;
+	onOpen: (transactionId: string) => void;
+}) {
+	const search = Route.useSearch();
+	const navigate = Route.useNavigate();
+	if (!ledger) return null;
+	return (
+		<AccountBankLedger
+			summary={ledger.summary}
+			rows={ledger.rows}
+			total={ledger.total}
+			currency={currency}
+			show={search.bankShow}
+			page={search.bankPage ?? 1}
+			pageSize={search.bankPageSize ?? BANK_PAGE_SIZE}
+			onShow={(bankShow) =>
+				navigate({ search: (p) => ({ ...p, bankShow, bankPage: undefined }), replace: true })
+			}
+			onPage={(bankPage) => navigate({ search: (p) => ({ ...p, bankPage }), replace: true })}
+			onPageSize={(bankPageSize) =>
+				navigate({ search: (p) => ({ ...p, bankPageSize, bankPage: undefined }) })
+			}
+			onOpen={onOpen}
+		/>
+	);
+}
+
 function AccountPage() {
 	const {
 		account,
@@ -220,14 +287,7 @@ function AccountPage() {
 	const search = Route.useSearch();
 	const navigate = Route.useNavigate();
 	const [adding, setAdding] = useState(false);
-	// a row of From BML opened: its transaction, in the list's edit form
-	const [opened, setOpened] = useState<Transaction | null>(null);
-	const notify = useNotify();
-	async function openTransaction(id: string) {
-		const res = await getTransactionFn({ data: { id } });
-		if (res.ok) setOpened(res.data);
-		else notify(res.error);
-	}
+	const opening = useOpenTransaction();
 	const [repaying, setRepaying] = useState<Card | null>(null);
 	// the credit card on this account that has somewhere to be repaid from
 	const repayCard = lists.cards.find(
@@ -237,7 +297,6 @@ function AccountPage() {
 	const repayAmount =
 		statement && Number(statement.remaining) > 0 ? sumDecimals([statement.remaining]) : "";
 	const identity = accountIdentity(account);
-	const archived = account.archived_at !== null;
 
 	return (
 		<>
@@ -246,26 +305,7 @@ function AccountPage() {
 				symbol="account_balance"
 				accent="green"
 				shape={1}
-				stats={[
-					{ symbol: "category", label: ACCOUNT_GROUP_LABELS[account.group] },
-					{ symbol: "payments", label: account.currency },
-					...(archived ? [{ symbol: "inventory_2", label: "Archived" }] : []),
-					...(account.linked_bank
-						? [
-								{
-									symbol: "account_balance",
-									label: [
-										`Linked to ${account.linked_bank.toUpperCase()}`,
-										bank?.status === "reconnect"
-											? `connect ${account.linked_bank.toUpperCase()} again`
-											: bank?.last_fetched_at
-												? `read ${formatAgo(bank.last_fetched_at)}`
-												: "not read yet",
-									].join(" · "),
-								},
-							]
-						: []),
-				]}
+				stats={accountStats(account, bank)}
 				description={[identity, account.description].filter(Boolean).join(" · ") || "An account"}
 				dock={accountDock(account, totals)}
 				action={
@@ -291,25 +331,7 @@ function AccountPage() {
 				days={search.days ?? DEFAULT_HISTORY_RANGE}
 				onDays={(days) => navigate({ search: (p) => ({ ...p, days }), replace: true })}
 			/>
-			{ledger && (
-				<AccountBankLedger
-					summary={ledger.summary}
-					rows={ledger.rows}
-					total={ledger.total}
-					currency={account.currency}
-					show={search.bankShow}
-					page={search.bankPage ?? 1}
-					pageSize={search.bankPageSize ?? BANK_PAGE_SIZE}
-					onShow={(bankShow) =>
-						navigate({ search: (p) => ({ ...p, bankShow, bankPage: undefined }), replace: true })
-					}
-					onPage={(bankPage) => navigate({ search: (p) => ({ ...p, bankPage }), replace: true })}
-					onPageSize={(bankPageSize) =>
-						navigate({ search: (p) => ({ ...p, bankPageSize, bankPage: undefined }) })
-					}
-					onOpen={(id) => void openTransaction(id)}
-				/>
-			)}
+			<AccountLedger ledger={ledger} currency={account.currency} onOpen={opening.open} />
 			<AccountPlanned items={planned} accountId={account.id} today={today} />
 			<AccountCards
 				account={account}
@@ -332,8 +354,8 @@ function AccountPage() {
 					setAdding(false);
 					setRepaying(null);
 				}}
-				opened={opened}
-				onOpenedDone={() => setOpened(null)}
+				opened={opening.opened}
+				onOpenedDone={opening.close}
 				onFilters={(change) => navigate({ search: (p) => ({ ...p, ...change, page: 1 }) })}
 				onPage={(page) => navigate({ search: (p) => ({ ...p, page }), replace: true })}
 				onPageSize={(pageSize) => navigate({ search: (p) => ({ ...p, pageSize, page: 1 }) })}

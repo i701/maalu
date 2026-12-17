@@ -104,6 +104,124 @@ function RateHistoryButton({ account, baseCurrency }: { account: Account; baseCu
 	);
 }
 
+/** The bank an account is with, and whether its rows come from that bank (linked). */
+function AccountChips({ account }: { account: Account }) {
+	if (!account.bank && !account.linked_bank) return null;
+	return (
+		<Box sx={{ mt: 0.75, display: "flex", flexWrap: "wrap", gap: 0.5 }}>
+			{account.bank && <BankChip bank={account.bank} />}
+			{account.linked_bank && (
+				<TonalChip accent={ACCENT.green} label={`Linked to ${account.linked_bank.toUpperCase()}`} />
+			)}
+		</Box>
+	);
+}
+
+/** What the account holds, in the card's own hue (a debt keeps the error colour), its value in
+ * the base currency when it is in another, and the balance's trend. */
+function AccountHolding({
+	account,
+	tint,
+	baseCurrency,
+	trend,
+}: {
+	account: Account;
+	tint: Accent;
+	baseCurrency: string;
+	trend?: AccountTrend;
+}) {
+	return (
+		<Box sx={{ textAlign: "right", flexShrink: 0, maxWidth: "55%" }}>
+			<Typography
+				sx={{
+					fontWeight: 600,
+					fontSize: 22,
+					lineHeight: 1.25,
+					// the card's own hue; a debt keeps the error colour
+					color: isNegative(account.balance) ? "error.main" : accentText(tint),
+				}}
+			>
+				<Money amount={account.balance} currency={account.currency} />
+			</Typography>
+			{account.currency !== baseCurrency && (
+				<Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>
+					≈ <Money amount={account.base_balance} currency={baseCurrency} /> @{" "}
+					{Number(account.exchange_rate)}
+					{account.auto_rate ? " · auto" : ""}
+				</Typography>
+			)}
+			<Box sx={{ mt: 0.75 }}>
+				<AccountSpark trend={trend} align="end" />
+			</Box>
+		</Box>
+	);
+}
+
+/** The lines about credit, the statement and the description, when the account has any. */
+function AccountNotes({ account, statement }: { account: Account; statement?: CardStatement }) {
+	if (!(account.description || account.exclude_from_stats || creditUsage(account) || statement))
+		return null;
+	return (
+		<Box sx={{ display: "grid", gap: 0.5 }}>
+			<CreditUsage account={account} />
+			<StatementLine statement={statement} />
+			{account.description && (
+				<Typography variant="caption" sx={{ color: "text.secondary" }}>
+					{account.description}
+				</Typography>
+			)}
+		</Box>
+	);
+}
+
+/** The card's last row: the number, and the actions (no Adjust for a linked account, whose balance
+ * is the bank's). Always the bottom of the card, so cards side by side line up. */
+function AccountFooter({
+	account,
+	baseCurrency,
+	onEdit,
+	onDelete,
+}: {
+	account: Account;
+	baseCurrency: string;
+	onEdit: () => void;
+	onDelete: () => void;
+}) {
+	return (
+		<Box sx={{ display: "flex", alignItems: "center", gap: 1, minHeight: 34, mt: "auto" }}>
+			{account.account_number && (
+				<Typography
+					noWrap
+					title={account.account_number}
+					sx={{
+						flex: 1,
+						minWidth: 0,
+						fontSize: 13,
+						fontVariantNumeric: "tabular-nums",
+						color: "text.secondary",
+					}}
+				>
+					{account.account_number}
+				</Typography>
+			)}
+			<Box sx={{ display: "flex", ml: "auto", mr: -0.5, flexShrink: 0 }}>
+				<IconButton aria-label="Edit" title="Edit" size="small" onClick={onEdit}>
+					<EditOutlinedIcon fontSize="small" />
+				</IconButton>
+				{account.currency !== baseCurrency && (
+					<RateHistoryButton account={account} baseCurrency={baseCurrency} />
+				)}
+				{/* a linked account's balance is the bank's */}
+				{!account.linked_bank && <AdjustButton account={account} />}
+				<ArchiveButton account={account} />
+				<IconButton aria-label="Delete" title="Delete" size="small" onClick={onDelete}>
+					<DeleteOutlineIcon fontSize="small" />
+				</IconButton>
+			</Box>
+		</Box>
+	);
+}
+
 /** One account's tile on the Accounts list: its own hue, the balance, and the row of actions.
  * Three rows with room between them: who it is (the name, then the bank and the number) and what
  * it holds on the right; the lines about credit and statements when it has any; and the balance's
@@ -161,85 +279,17 @@ export default function AccountCard({
 					>
 						{account.name}
 					</RouterLink>
-					{(account.bank || account.linked_bank) && (
-						<Box sx={{ mt: 0.75, display: "flex", flexWrap: "wrap", gap: 0.5 }}>
-							{account.bank && <BankChip bank={account.bank} />}
-							{account.linked_bank && (
-								<TonalChip
-									accent={ACCENT.green}
-									label={`Linked to ${account.linked_bank.toUpperCase()}`}
-								/>
-							)}
-						</Box>
-					)}
+					<AccountChips account={account} />
 				</Box>
-				<Box sx={{ textAlign: "right", flexShrink: 0, maxWidth: "55%" }}>
-					<Typography
-						sx={{
-							fontWeight: 600,
-							fontSize: 22,
-							lineHeight: 1.25,
-							// the card's own hue; a debt keeps the error colour
-							color: isNegative(account.balance) ? "error.main" : accentText(tint),
-						}}
-					>
-						<Money amount={account.balance} currency={account.currency} />
-					</Typography>
-					{account.currency !== baseCurrency && (
-						<Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>
-							≈ <Money amount={account.base_balance} currency={baseCurrency} /> @{" "}
-							{Number(account.exchange_rate)}
-							{account.auto_rate ? " · auto" : ""}
-						</Typography>
-					)}
-					<Box sx={{ mt: 0.75 }}>
-						<AccountSpark trend={trend} align="end" />
-					</Box>
-				</Box>
+				<AccountHolding account={account} tint={tint} baseCurrency={baseCurrency} trend={trend} />
 			</Box>
-			{(account.description || account.exclude_from_stats || creditUsage(account) || statement) && (
-				<Box sx={{ display: "grid", gap: 0.5 }}>
-					<CreditUsage account={account} />
-					<StatementLine statement={statement} />
-					{account.description && (
-						<Typography variant="caption" sx={{ color: "text.secondary" }}>
-							{account.description}
-						</Typography>
-					)}
-				</Box>
-			)}
-			{/* always the bottom of the card, whatever the cards beside it hold, so they all line up */}
-			<Box sx={{ display: "flex", alignItems: "center", gap: 1, minHeight: 34, mt: "auto" }}>
-				{account.account_number && (
-					<Typography
-						noWrap
-						title={account.account_number}
-						sx={{
-							flex: 1,
-							minWidth: 0,
-							fontSize: 13,
-							fontVariantNumeric: "tabular-nums",
-							color: "text.secondary",
-						}}
-					>
-						{account.account_number}
-					</Typography>
-				)}
-				<Box sx={{ display: "flex", ml: "auto", mr: -0.5, flexShrink: 0 }}>
-					<IconButton aria-label="Edit" title="Edit" size="small" onClick={onEdit}>
-						<EditOutlinedIcon fontSize="small" />
-					</IconButton>
-					{account.currency !== baseCurrency && (
-						<RateHistoryButton account={account} baseCurrency={baseCurrency} />
-					)}
-					{/* a linked account's balance is the bank's */}
-					{!account.linked_bank && <AdjustButton account={account} />}
-					<ArchiveButton account={account} />
-					<IconButton aria-label="Delete" title="Delete" size="small" onClick={onDelete}>
-						<DeleteOutlineIcon fontSize="small" />
-					</IconButton>
-				</Box>
-			</Box>
+			<AccountNotes account={account} statement={statement} />
+			<AccountFooter
+				account={account}
+				baseCurrency={baseCurrency}
+				onEdit={onEdit}
+				onDelete={onDelete}
+			/>
 		</Box>
 	);
 }

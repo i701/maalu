@@ -178,75 +178,85 @@ export function TxAmount({
 	);
 }
 
-/** The actions on a transaction, as labelled buttons (they live in the detail drawer, which has
- * the room). Edit is the main one; Delete is last and red. */
-export function TxActions({
-	t,
-	onConvert,
-	onSplit,
-	onRefund,
-	onDuplicate,
-	onEdit,
-	onDelete,
-}: {
-	t: Transaction;
+type TxHandlers = {
 	onConvert: () => void;
 	onSplit: () => void;
 	onRefund: () => void;
 	onDuplicate: () => void;
 	onEdit: () => void;
 	onDelete: () => void;
-}) {
-	// every button is a filled key in the brand navy; Delete is the deep red
-	const secondary = { variant: "contained" } as const;
+};
+
+/** The buttons a transaction offers before Delete, in order. A balance adjustment has none; a row
+ * from a linked account's bank offers no Refund or Duplicate (the bank's refund comes as its own
+ * row, to link to the purchase). */
+function actionsFor(t: Transaction, h: TxHandlers) {
+	if (t.adjustment) return [];
+	const all = [
+		{ key: "edit", label: "Edit", icon: <EditOutlinedIcon />, onClick: h.onEdit, show: true },
+		{
+			key: "refund",
+			label: "Refund",
+			icon: <UndoIcon />,
+			onClick: h.onRefund,
+			show: !t.bank_held && canRefund(t),
+		},
+		{
+			key: "link-refund",
+			label: "Link to a purchase",
+			icon: <InsertLinkOutlinedIcon />,
+			title: "This is a refund: link it to the purchase",
+			onClick: h.onRefund,
+			show: canLinkRefund(t),
+		},
+		{
+			key: "split",
+			label: "Split salary",
+			icon: <CallSplitIcon />,
+			title: "Split this salary between accounts and goals",
+			onClick: h.onSplit,
+			show: canSplitSalary(t),
+		},
+		{
+			key: "subscription",
+			label: "Make subscription",
+			icon: <AutorenewIcon />,
+			onClick: h.onConvert,
+			show: t.type === "expense" && !t.subscription,
+		},
+		{
+			key: "duplicate",
+			label: "Duplicate",
+			icon: <ContentCopyOutlinedIcon />,
+			onClick: h.onDuplicate,
+			show: !t.bank_held && !isRefund(t),
+		},
+	];
+	return all.filter((a) => a.show);
+}
+
+/** The actions on a transaction, as labelled buttons (they live in the detail drawer, which has
+ * the room), every one a filled key in the brand navy, then Delete last in the deep red (Leave out
+ * for a row from a linked account's bank, which can't be deleted). */
+export function TxActions({ t, ...handlers }: { t: Transaction } & TxHandlers) {
 	return (
 		<>
-			{!t.adjustment && (
-				<Button variant="contained" startIcon={<EditOutlinedIcon />} onClick={onEdit}>
-					Edit
-				</Button>
-			)}
-			{/* a linked account's refund comes from the bank: link its row to the purchase instead */}
-			{!t.adjustment && !t.bank_held && canRefund(t) && (
-				<Button {...secondary} startIcon={<UndoIcon />} onClick={onRefund}>
-					Refund
-				</Button>
-			)}
-			{!t.adjustment && canLinkRefund(t) && (
+			{actionsFor(t, handlers).map((a) => (
 				<Button
-					{...secondary}
-					startIcon={<InsertLinkOutlinedIcon />}
-					title="This is a refund: link it to the purchase"
-					onClick={onRefund}
+					key={a.key}
+					variant="contained"
+					startIcon={a.icon}
+					title={a.title}
+					onClick={a.onClick}
 				>
-					Link to a purchase
+					{a.label}
 				</Button>
-			)}
-			{!t.adjustment && canSplitSalary(t) && (
-				<Button
-					{...secondary}
-					startIcon={<CallSplitIcon />}
-					title="Split this salary between accounts and goals"
-					onClick={onSplit}
-				>
-					Split salary
-				</Button>
-			)}
-			{!t.adjustment && t.type === "expense" && !t.subscription && (
-				<Button {...secondary} startIcon={<AutorenewIcon />} onClick={onConvert}>
-					Make subscription
-				</Button>
-			)}
-			{!t.adjustment && !t.bank_held && !isRefund(t) && (
-				<Button {...secondary} startIcon={<ContentCopyOutlinedIcon />} onClick={onDuplicate}>
-					Duplicate
-				</Button>
-			)}
+			))}
 			<Button
 				variant="contained"
 				color="error"
 				startIcon={<DeleteOutlineIcon />}
-				onClick={onDelete}
+				onClick={handlers.onDelete}
 			>
 				{t.bank_held ? "Leave out" : "Delete"}
 			</Button>
