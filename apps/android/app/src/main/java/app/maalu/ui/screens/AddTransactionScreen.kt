@@ -113,6 +113,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.maalu.data.Account
 import app.maalu.data.AddForm
+import app.maalu.data.BankLock
+import app.maalu.data.bankBlocks
+import app.maalu.data.bankHolds
+import app.maalu.data.bankLock
+import app.maalu.data.usableDefault
 import app.maalu.data.Api
 import app.maalu.ui.components.MoneyText
 import androidx.compose.foundation.layout.Spacer
@@ -225,13 +230,14 @@ fun AddTransactionScreen(
             options = FormOptions(me.data, list, (categories as? ApiResult.Ok)?.data.orEmpty(), (tags as? ApiResult.Ok)?.data.orEmpty(), templates, (api.get<List<Card>>("cards") as? ApiResult.Ok)?.data.orEmpty())
             // a new transaction starts in the default account (or the first one), with its currency's rate and usual way of
             // paying; an edit keeps what the transaction has
-            val start = list.firstOrNull { it.id == me.data.defaultAccountId } ?: list.firstOrNull { !it.isLiability } ?: list.firstOrNull()
+            val today = LocalDate.now().toString()
+            val start = usableDefault(list, me.data.defaultAccountId, today) ?: list.firstOrNull { !it.isLiability && !bankHolds(it, today) } ?: list.firstOrNull()
             // a form seeded with only what it is (a type from the bar, a template with no accounts) starts as a blank one does
             val bare = initial == null || (initial.accountId == null && initial.toAccountId == null)
             if (editing == null && bare && start != null) form = form.copy(accountId = start.id, rate = tidyRate(start.exchangeRate), method = suggestedMethod(start.group))
             // a form started from somewhere (repaying a card) that has no source account yet takes an everyday one, never the card it pays
             if (editing == null && initial != null && initial.accountId == null && initial.toAccountId != null) {
-                list.firstOrNull { !it.isLiability && it.id != initial.toAccountId }?.let { form = form.copy(accountId = it.id, rate = tidyRate(it.exchangeRate), method = suggestedMethod(it.group)) }
+                list.firstOrNull { !it.isLiability && it.id != initial.toAccountId && !bankHolds(it, LocalDate.now().toString()) }?.let { form = form.copy(accountId = it.id, rate = tidyRate(it.exchangeRate), method = suggestedMethod(it.group)) }
             }
         } else {
             loadError = (me as? ApiResult.Failed)?.message ?: (accounts as? ApiResult.Failed)?.message ?: "Could not load your accounts."
@@ -331,6 +337,7 @@ fun AddTransactionScreen(
                     extra = if (editing == null) ({ PendingReceipts(pendingFiles, pendingLinks, busy, onProblem = { m -> scope.launch { snackbar.showSnackbar(m) } }, onAddLink = { addingLink = true }) }) else null,
                     onSave = { save(o, false) },
                     floating = false,
+                    lock = bankLock(editing),
                 )
             }
         }
@@ -377,6 +384,7 @@ fun AddTransactionScreen(
                         }) else null,
                         onSave = { save(o, false) },
                         onSaveAnother = if (editing == null && onAdded != null) ({ save(o, true) }) else null,
+                        lock = bankLock(editing),
                     )
                 }
             }
@@ -447,6 +455,8 @@ private fun Form(
     onSave: () -> Unit, onSaveAnother: (() -> Unit)? = null, extra: (@Composable () -> Unit)? = null,
     // false on the stage, where Save is on the bar
     floating: Boolean = true,
+    // on a row from a linked account's bank: the amount, day, account (and the bank's time) are locked
+    lock: BankLock = BankLock(),
 ) {
     val base = o.me.baseCurrency
     val account = o.accounts.firstOrNull { it.id == form.accountId }
@@ -465,22 +475,29 @@ private fun Form(
                 selected = form.type,
                 onSelect = { value -> onForm(form.copy(type = value, toAccountId = if (value == "transfer") form.toAccountId else null)) },
                 tint = { typeTint(it) },
-                enabled = !busy,
+                enabled = !busy && !lock.fields,
             )
+            if (lock.fields) {
+                val held = listOfNotNull("amount", "day", if (lock.time) "time" else null, "account").let { list -> if (list.size == 2) list.joinToString(" and ") else list.dropLast(1).joinToString(", ") + " and " + list.last() }
+                Text(
+                    "From ${(account?.bank ?: "your bank").uppercase()}: the $held are the bank's, so they are locked. The category, vendor, tags, notes and items are yours.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
 
-            if (form.type == "transfer") TransferSlabs(o.accounts, form, onForm, errorField, enabled = !busy)
+            if (form.type == "transfer") TransferSlabs(o.accounts, form, onForm, errorField, enabled = !busy && !lock.fields, blocked = { a -> bankBlocks(a, form.date, form.planned) })
             else Column(Modifier.fillMaxWidth()) {
                 // with items the amount is their total: it is shown, not typed
                 if (form.splitOn) Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     MoneyText(form.effectiveAmount(), currency, style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.SemiBold))
                     Text("Total of the items", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else BigAmountField(form.amount, { onForm(form.copy(amount = cleanAmount(it))) }, currency, enabled = !busy, isError = errorField == FormField.Amount)
+                } else BigAmountField(form.amount, { onForm(form.copy(amount = cleanAmount(it))) }, currency, enabled = !busy && !lock.fields, isError = errorField == FormField.Amount)
             }
 
             // what nearly every transaction needs; the rest waits under More details
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (form.type != "transfer") {
-                    AccountField(o.accounts, account, errorField == FormField.Account) { a -> onForm(form.withAccount(a)) }
+                    AccountField(o.accounts, account, errorField == FormField.Account, locked = lock.fields, blocked = { a -> bankBlocks(a, form.date, form.planned) }) { a -> onForm(form.withAccount(a)) }
                     // with items each item has its own category, and the transaction takes the biggest item's
                     if (!form.splitOn) {
                         PickerField(
@@ -494,10 +511,10 @@ private fun Form(
                     }
                     VendorSection(form, onForm)
                 }
-                FormRow(FormRowStyle("Date", Icons.Outlined.CalendarMonth, first = form.type == "transfer", last = !foreign), dateLabel(form.date, LocalDate.now()), "", onClick = { if (!busy) pickingDate = true })
+                FormRow(FormRowStyle("Date", Icons.Outlined.CalendarMonth, first = form.type == "transfer", last = !foreign), dateLabel(form.date, LocalDate.now()), "", onClick = { if (!busy && !lock.fields) pickingDate = true })
                 if (foreign) FormTextRow(
                     FormRowStyle("Exchange rate", Icons.Outlined.SwapHoriz, last = true), form.rate, { onForm(form.copy(rate = cleanAmount(it))) }, hint = "1 $currency = ? $base",
-                    keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), enabled = !busy, isError = errorField == FormField.Rate,
+                    keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), enabled = !busy && !lock.fields, isError = errorField == FormField.Rate,
                 )
             }
 
@@ -533,12 +550,12 @@ private fun Form(
 
                         FieldGroup("Options") {
                             FormRow(
-                                FormRowStyle("Time", Icons.Outlined.Schedule, first = true), form.time, "Optional", onClick = { if (!busy) pickingTime = true },
-                                trailing = if (form.time == null) null else ({ IconButton(onClick = { onForm(form.copy(time = null)) }, enabled = !busy) { Icon(Icons.Outlined.Close, "Remove the time") } }),
+                                FormRowStyle("Time", Icons.Outlined.Schedule, first = true), form.time, "Optional", onClick = { if (!busy && !lock.time) pickingTime = true },
+                                trailing = if (form.time == null || lock.time) null else ({ IconButton(onClick = { onForm(form.copy(time = null)) }, enabled = !busy) { Icon(Icons.Outlined.Close, "Remove the time") } }),
                             )
                             FormSwitchRow(
                                 FormRowStyle("Planned", Icons.Outlined.Event, last = form.type == "transfer"), "Not paid yet, so it isn't counted",
-                                form.planned, !busy,
+                                form.planned, !busy && !lock.fields,
                             ) { onForm(form.copy(planned = it, plannedTouched = true)) }
                             if (form.type != "transfer") {
                                 FormSwitchRow(FormRowStyle("Split by items", Icons.Outlined.ReceiptLong, last = true), "A category and price for each item", form.splitOn, !busy) { on ->
@@ -634,16 +651,17 @@ private fun FieldGroup(title: String, content: @Composable ColumnScope.() -> Uni
 
 /** The account as a row with its logo, balance and number, which tell look-alikes apart. */
 @Composable
-private fun AccountField(accounts: List<Account>, account: Account?, isError: Boolean, onPick: (Account) -> Unit) {
+private fun AccountField(accounts: List<Account>, account: Account?, isError: Boolean, locked: Boolean = false, blocked: (Account) -> String? = { null }, onPick: (Account) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val brand = account?.bank?.let(::bankBrand)
     FormRow(
-        FormRowStyle("Account", Icons.Outlined.AccountBalance, first = true), account?.name, "Choose an account", onClick = { open = true }, detail = account?.let(::accountDetail),
+        FormRowStyle("Account", Icons.Outlined.AccountBalance, first = true), account?.name, "Choose an account", onClick = { if (!locked) open = true }, detail = account?.let(::accountDetail),
         isError = isError, leading = brand?.let { { BankAvatar(it) } },
     )
     if (open) PickerSheet(
         title = "Account", anyLabel = null, entries = accounts.map { Ref(it.id, it.name) }, selectedId = account?.id, searchable = false, allowCreate = false,
         detail = { r -> accounts.firstOrNull { it.id == r.id }?.let(::accountDetail) }, onQuery = null,
+        blocked = { r -> accounts.firstOrNull { it.id == r.id }?.let(blocked) },
         onPick = { r -> open = false; accounts.firstOrNull { it.id == r?.id }?.let(onPick) }, onDismiss = { open = false },
     )
 }

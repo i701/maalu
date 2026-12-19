@@ -129,6 +129,7 @@ import app.maalu.data.groupByDay
 import app.maalu.data.groupLabel
 import app.maalu.data.historySummary
 import app.maalu.data.repayForm
+import app.maalu.data.shortDate
 import app.maalu.data.suggestedMethod
 import app.maalu.data.tidyRate
 import app.maalu.data.title
@@ -320,6 +321,7 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
                         )
                     }
                 }
+                item("bank-ledger") { BankLedgerSection(api, acc, onChanged = { reload++ }) }
                 item("latest") {
                     PageSection(latestWords(acc, latest, latestTotal, latestFailed)) {
                         // a preview that failed to refresh may hold a row since deleted, so it shows only once it loads again
@@ -336,7 +338,9 @@ fun AccountDetailScreen(api: Api, accountId: String, onBack: () -> Unit) {
                     PageSection("Everything about [${acc.name}], and what you can do with it.") {
                         AccountDetails(acc, base)
                         AccountActions(
-                            onAdd = { adding = true }, onAdjust = { adjusting = true }, onEdit = { editing = true },
+                            onAdd = if (acc.linkedBank == null) ({ adding = true }) else null,
+                            onAdjust = if (acc.linkedBank == null) ({ adjusting = true }) else null,
+                            onEdit = { editing = true },
                             onArchive = {
                                 scope.launch {
                                     when (val r = api.post("accounts/${acc.id}/archive")) {
@@ -542,10 +546,10 @@ internal fun DetailRow(label: String, value: String) {
 
 /** Every action on an account, adding a transaction first. */
 @Composable
-private fun AccountActions(onAdd: () -> Unit, onAdjust: () -> Unit, onEdit: () -> Unit, onArchive: () -> Unit, onDelete: () -> Unit, onRates: (() -> Unit)?) {
+private fun AccountActions(onAdd: (() -> Unit)?, onAdjust: (() -> Unit)?, onEdit: () -> Unit, onArchive: () -> Unit, onDelete: () -> Unit, onRates: (() -> Unit)?) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PrimaryButton(onClick = onAdd) { Icon(Icons.Outlined.Add, null, Modifier.padding(end = 6.dp)); Text("Add transaction") }
-        SecondaryButton(onClick = onAdjust) { Icon(Icons.Outlined.Tune, null, Modifier.padding(end = 6.dp)); Text("Adjust balance") }
+        if (onAdd != null) PrimaryButton(onClick = onAdd) { Icon(Icons.Outlined.Add, null, Modifier.padding(end = 6.dp)); Text("Add transaction") }
+        if (onAdjust != null) SecondaryButton(onClick = onAdjust) { Icon(Icons.Outlined.Tune, null, Modifier.padding(end = 6.dp)); Text("Adjust balance") }
         SecondaryButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, null, Modifier.padding(end = 6.dp)); Text("Edit") }
         SecondaryButton(onClick = onArchive) { Icon(Icons.Outlined.Archive, null, Modifier.padding(end = 6.dp)); Text("Archive") }
         if (onRates != null) SecondaryButton(onClick = onRates) { Icon(Icons.Outlined.History, null, Modifier.padding(end = 6.dp)); Text("Rate history") }
@@ -556,6 +560,9 @@ private fun AccountActions(onAdd: () -> Unit, onAdjust: () -> Unit, onEdit: () -
 /** The details' rows; a row with nothing in it is left out. */
 private fun accountDetails(a: Account, base: String?): List<Pair<String, String>> = listOfNotNull(
     "Kind" to kindLabel(a.group),
+    a.linkedBank?.let { bank ->
+        "Linked to" to (bank.uppercase() + (a.linkedSince?.let { runCatching { shortDate(it) }.getOrDefault(it) }?.let { " from $it" } ?: " · everything"))
+    },
     a.bank?.let { "Bank" to it },
     a.accountNumber?.let { "Number" to it },
     "Currency" to (if (base != null && a.currency != base) "${a.currency} · 1 = ${tidyRate(a.exchangeRate)} $base" else a.currency),

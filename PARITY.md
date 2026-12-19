@@ -10,8 +10,8 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 | | Web | Android | iOS |
 |---|---:|---:|---:|
 | ✅ done | 80 | 76 | 73 |
-| 🟡 partial | 3 | 0 | 1 |
-| ❌ missing | 3 | 7 | 7 |
+| 🟡 partial | 3 | 3 | 1 |
+| ❌ missing | 3 | 4 | 7 |
 | ➖ n/a | 4 | 7 | 8 |
 | 🗓 planned | 1 | 1 | 2 |
 
@@ -27,11 +27,11 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 
 ## Still to build on Android (8)
 
+- 🟡 **Bank ledger** (Accounts and cards). An account's page shows its bank ledger ("From BML") under the balance history: the bank's balance beside Maalu's, a line explaining the difference, All / Waiting / Left out / Not settled chips with counts, and the bank's rows with In Maalu / Waiting / Left out, Leave out or Bring back, and Show more paging. A row in Maalu opens its transaction, and a bank row's detail sheet shows what BML sent. Settings > Bank connections has Read now, Change start and Remove. Not on Android: connecting BML and linking or unlinking accounts (web only), and the import review (web).
+- 🟡 **Lock bank-linked accounts** (Accounts and cards). The lock is on Android; linking and unlinking stay on the web: linked accounts are greyed out in the pickers unless the transaction is planned, marked "Linked to BML" on the Accounts list and the account page (which has no Add transaction or Adjust balance), Edit account locks their starting balance, bank, number and currency, a bank row's form locks amount, day, account, type, Planned and the bank's time, Refund and Duplicate are hidden, Delete is Leave out, and the API still refuses anything else by hand.
+- 🟡 **Fetch rows from a connected bank** (Transactions). Connecting and reconnecting BML and linking accounts stay on the web; the phones have the sync actions: Read now (with its result message), Change start and Remove in Settings > Bank connections. The automatic import is the server's; reviewing waiting rows stays on the web, like importing a statement.
 - 🗓 **Search limits and goals** (Budget, goals and planning). Waits for search in the API: GET /budget and GET /goals take only the period. Once the API has it, a search on the budget's first part (and the web's budget page) finds a limit or goal by its name or the categories it counts.
-- ❌ **Bank ledger** (Accounts and cards). Nothing on the phones yet: the ledger is read by the server and reviewed on the web, and a transaction's What BML sent (what the bank sent for it) is in the web's drawer only.
-- ❌ **Lock bank-linked accounts** (Accounts and cards). Linking is on the web; the automatic import and the lock are the server's, so the transactions show and hand changes are refused already, but Delete on a bank row only shows the refusal: no Leave out, and the form does not lock the bank's fields.
 - ❌ **Export to Excel** (Transactions).
-- ❌ **Fetch rows from a connected bank** (Transactions). Connecting and reconnecting a bank comes to the phones after the web; reviewing the rows stays on the web, like importing a statement.
 - ❌ **Category history** (Categories, tags and vendors).
 - ❌ **Push notifications** (Notifications). Needs a push channel in the API first.
 - ❌ **Backup and restore** (Settings and the rest).
@@ -86,14 +86,16 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 | **Rate history**<br>How the market rate of a foreign account's currency moved, 30 days to a year. | ✅ done | ✅ done | ✅ done |
 | **Cards**<br>Debit cards on a bank account and credit cards with a repayment account; a Card field on a purchase and a card filter. | ✅ done | ✅ done | ✅ done |
 | **Credit card statements and due dates**<br>The statement balance, what is left, the due date and a Repay button, worked out each time. | ✅ done | ✅ done | ✅ done |
-| **Bank ledger**<br>What the bank reported, read in the background and kept beside the transactions (what happened), so Maalu can tell what the bank settled from what was recorded: booked rows and holds, waiting for review, matched to the transactions they explain. | 🟡 partial | ❌ missing | ❌ missing |
-| **Lock bank-linked accounts**<br>An account linked to a bank takes its transactions from the bank ledger: from the link date its new rows import themselves after each read, and adding, deleting or changing the amount, date or account of a transaction there is refused (planned ones, and your own category, vendor, notes and splits, stay free). | 🟡 partial | ❌ missing | ❌ missing |
+| **Bank ledger**<br>What the bank reported, read in the background and kept beside the transactions (what happened), so Maalu can tell what the bank settled from what was recorded: booked rows and holds, waiting for review, matched to the transactions they explain. | 🟡 partial | 🟡 partial | ❌ missing |
+| **Lock bank-linked accounts**<br>An account linked to a bank takes its transactions from the bank ledger: from the link date its new rows import themselves after each read, and adding, deleting or changing the amount, date or account of a transaction there is refused (planned ones, and your own category, vendor, notes and splits, stay free). | 🟡 partial | 🟡 partial | ❌ missing |
 
 - **Accounts list** (Android): A deck of full-stage parts, as on Home: net worth first, with a row for each account that takes you to it, then one account a part (its bank, its full number, which a tap copies, a sentence on what it holds and how it moved in 30 days or the goal it follows, its 30-day line, up to three facts such as a card's limit or a foreign balance in your currency, Open for its page, and its exact balance, to the cent, as the big figure), and the archived accounts last with Unarchive and Delete. Each account has its own light: coral when overdrawn or near a card's limit, amber for cash and what you owe, the accent for savings. Back from an account's page shows that account again.
 - **Bank chip with logo beside the account name** (Android): On the Accounts list a bank with a logo shows it on a circle of the bank's colour in place of the initial, with no chip.
 - **An account's page** (Android): One calm page that scrolls under the account's own light, dimmed: its bank and full number (a tap copies it), the exact balance as the big figure, its line over 30 days, 90 days or a year; then what went in and out this period, where it went (every category in a sheet), a goal that follows the account, a card's statement with Repay, its cards, the latest transactions with the balance after each (All transactions opens the whole list with search and the type filter), and the details with every action. A section with nothing to show is left out.
 - **Bank ledger** (Web): Stage 1: BML current and savings accounts read every 3 hours or with Read now (in the background), everything the bank keeps (about a year) or from a chosen day, holds kept and released, the review fed from the ledger, imported rows matched and left-out ones ignored, notifications, and an imported transaction's drawer showing what the bank sent (its ledger row) while its note stays short. A linked or numbered account's page shows the ledger ("From BML": the bank's balance beside Maalu's, what explains a difference, and every row the bank reported with what became of it, to leave out or bring back). Today's rows are read from BML's `today` list, so a payment comes in the same day instead of once BML settles it. A linked account's rows import themselves, settling planned transactions and pairing transfers between your accounts. Not built: matching to hand-entered transactions, and reconciliation (settled amounts, released holds, the balance gap).
+- **Bank ledger** (Android): An account's page shows its bank ledger ("From BML") under the balance history: the bank's balance beside Maalu's, a line explaining the difference, All / Waiting / Left out / Not settled chips with counts, and the bank's rows with In Maalu / Waiting / Left out, Leave out or Bring back, and Show more paging. A row in Maalu opens its transaction, and a bank row's detail sheet shows what BML sent. Settings > Bank connections has Read now, Change start and Remove. Not on Android: connecting BML and linking or unlinking accounts (web only), and the import review (web).
 - **Lock bank-linked accounts** (Web): Linking and unlinking in Settings > Bank connections (to an account you have, or one made from the bank's details; from a day, or everything the bank has), the automatic import (the review's suggestions, planned transactions settled by their row, transfers between your accounts paired, an empty account started at the bank's opening balance), and the lock: linked accounts are greyed out in the pickers unless the transaction is planned, marked "Linked to BML" on the Accounts list and the account page (which has no Add transaction or Adjust balance), their starting balance, bank, number and currency are locked in Edit account, a bank row's amount, day and account are locked in the form, Delete is Leave out, and the API refuses anything else by hand.
+- **Lock bank-linked accounts** (Android): The lock is on Android; linking and unlinking stay on the web: linked accounts are greyed out in the pickers unless the transaction is planned, marked "Linked to BML" on the Accounts list and the account page (which has no Add transaction or Adjust balance), Edit account locks their starting balance, bank, number and currency, a bank row's form locks amount, day, account, type, Planned and the bank's time, Refund and Duplicate are hidden, Delete is Leave out, and the API still refuses anything else by hand.
 
 ## Transactions
 
@@ -117,7 +119,7 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 | **Transaction groups**<br>Bundle related transactions under a name and see what they add up to. | ✅ done | ✅ done | ✅ done |
 | **Export to Excel**<br>Download what the filters show as a workbook with a summary and a sheet by category. | ✅ done | ❌ missing | ❌ missing |
 | **Import a bank statement**<br>Read a bank's CSV, review the rows, assign vendors and categories, import as one undoable batch. | ✅ done | ➖ n/a | ➖ n/a |
-| **Fetch rows from a connected bank**<br>Connect a bank and fetch an account's new rows into the import review, instead of downloading a statement. Maalu keeps only what reading needs, never a password or an authenticator secret. | 🟡 partial | ❌ missing | ❌ missing |
+| **Fetch rows from a connected bank**<br>Connect a bank and fetch an account's new rows into the import review, instead of downloading a statement. Maalu keeps only what reading needs, never a password or an authenticator secret. | 🟡 partial | 🟡 partial | ❌ missing |
 | **Transfer as two slabs**<br>A transfer is entered as two slabs, what you send and what arrives, with an arrow that swaps the accounts and a slab that grows into the account list. | ✅ done | ✅ done | ✅ done |
 
 - **Transactions list** (Android): Search, filters and totals sit in one card, as on iOS: the type is chosen in the Filters sheet, not with chips under the search.
@@ -127,6 +129,7 @@ Key: ✅ done · 🟡 partial · ❌ missing · ➖ n/a (deliberately not on thi
 - **Import a bank statement** (Android): Web only, by choice: importing a statement is done on the web, where the rows are easier to review.
 - **Import a bank statement** (iOS): Web only, by choice: importing a statement is done on the web, where the rows are easier to review.
 - **Fetch rows from a connected bank** (Web): BML current and savings accounts, connected from Settings through BML's own sign-in in the browser (open it, paste back the address it ends on), or with the device id and refresh token `just bml-link` prints; rows come through the bank ledger. MIB, Fahipay and BML cards are not built.
+- **Fetch rows from a connected bank** (Android): Connecting and reconnecting BML and linking accounts stay on the web; the phones have the sync actions: Read now (with its result message), Change start and Remove in Settings > Bank connections. The automatic import is the server's; reviewing waiting rows stays on the web, like importing a statement.
 
 ## Categories, tags and vendors
 

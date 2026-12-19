@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
 import app.maalu.data.Ref
 
@@ -51,11 +52,12 @@ fun PickerField(
     onQuery: ((String) -> Unit)? = null,
     /** When set, drawn as a tile of a form's grouped list, in place of the filled box. */
     row: FormRowStyle? = null,
+    enabled: Boolean = true,
 ) {
     var open by remember { mutableStateOf(false) }
-    if (row != null) FormRow(row, value?.name, placeholder, onClick = { open = true }, isError = isError)
+    if (row != null) FormRow(row, value?.name, placeholder, onClick = { open = true }, isError = isError, enabled = enabled)
     else Surface(
-        onClick = { open = true },
+        onClick = { if (enabled) open = true }, enabled = enabled,
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = if (isError) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.error) else null,
@@ -89,6 +91,8 @@ fun PickerSheet(
     onQuery: ((String) -> Unit)?,
     onPick: (Ref?) -> Unit,
     onDismiss: () -> Unit,
+    /** Why a choice can't be picked now, or null when it can: it shows dimmed with the reason. */
+    blocked: ((Ref) -> String?)? = null,
 ) {
     var query by remember { mutableStateOf("") }
     androidx.compose.runtime.LaunchedEffect(query) { onQuery?.invoke(query.trim()) }
@@ -112,11 +116,12 @@ fun PickerSheet(
             items(rows.size) { i ->
                 val entry = rows[i]
                 val chosen = entry != null && entry.id.isNotEmpty() && entry.id == selectedId
+                val why = entry?.takeIf { blocked != null && (anyLabel != null || it.id.isNotEmpty()) }?.let { blocked?.invoke(it) }
                 MorphTile(
-                    onClick = { onPick(entry) },
+                    onClick = { if (why == null) onPick(entry) },
                     first = i == 0,
                     last = i == rows.lastIndex,
-                    modifier = Modifier.padding(bottom = 2.dp),
+                    modifier = Modifier.padding(bottom = 2.dp).alpha(if (why == null) 1f else 0.5f),
                     color = if (chosen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                 ) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -126,7 +131,7 @@ fun PickerSheet(
                         } else {
                             Column(Modifier.weight(1f)) {
                                 Text(entry?.name ?: anyLabel.orEmpty(), style = MaterialTheme.typography.bodyLarge, color = if (entry == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
-                                entry?.let(detail ?: { null })?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                (why ?: entry?.let(detail ?: { null }))?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             }
                             if (chosen) Icon(Icons.Outlined.Check, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                         }

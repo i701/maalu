@@ -211,6 +211,7 @@ fun SettingsScreen(api: Api, onPeriodsChanged: () -> Unit = {}) {
                     }
                 }
                 item { SalaryRulesCard(api, rules, allAccounts, goals, user.baseCurrency, onChanged = { reload++ }) }
+                item { BankConnectionsCard(api) }
                 item {
                     SettingsGroup("Notifications", Icons.Outlined.Notifications) {
                         SettingSwitch("Payments", "A planned payment that is due soon or late, and when the money would run out.", user.notifyPayments) { on -> save({ it.copy(notifyPayments = on) }, switchJson("notify_payments", on)) }

@@ -649,8 +649,15 @@
         ]
       },
       "android": {
-        "status": "missing",
-        "note": "Nothing on the phones yet: the ledger is read by the server and reviewed on the web, and a transaction's What BML sent (what the bank sent for it) is in the web's drawer only."
+        "status": "partial",
+        "note": "An account's page shows its bank ledger (\"From BML\") under the balance history: the bank's balance beside Maalu's, a line explaining the difference, All / Waiting / Left out / Not settled chips with counts, and the bank's rows with In Maalu / Waiting / Left out, Leave out or Bring back, and Show more paging. A row in Maalu opens its transaction, and a bank row's detail sheet shows what BML sent. Settings > Bank connections has Read now, Change start and Remove. Not on Android: connecting BML and linking or unlinking accounts (web only), and the import review (web).",
+        "evidence": [
+          "apps/android/app/src/main/java/app/maalu/ui/screens/BankLedger.kt",
+          "apps/android/app/src/main/java/app/maalu/ui/screens/BankConnectionsCard.kt",
+          "apps/android/app/src/main/java/app/maalu/ui/screens/AccountDetailScreen.kt",
+          "apps/android/app/src/main/java/app/maalu/ui/screens/TransactionParts.kt",
+          "apps/android/app/src/main/java/app/maalu/data/BankLogic.kt"
+        ]
       },
       "ios": {
         "status": "missing",
@@ -679,8 +686,16 @@
         ]
       },
       "android": {
-        "status": "missing",
-        "note": "Linking is on the web; the automatic import and the lock are the server's, so the transactions show and hand changes are refused already, but Delete on a bank row only shows the refusal: no Leave out, and the form does not lock the bank's fields."
+        "status": "partial",
+        "note": "The lock is on Android; linking and unlinking stay on the web: linked accounts are greyed out in the pickers unless the transaction is planned, marked \"Linked to BML\" on the Accounts list and the account page (which has no Add transaction or Adjust balance), Edit account locks their starting balance, bank, number and currency, a bank row's form locks amount, day, account, type, Planned and the bank's time, Refund and Duplicate are hidden, Delete is Leave out, and the API still refuses anything else by hand.",
+        "evidence": [
+          "apps/android/app/src/main/java/app/maalu/ui/screens/AddTransactionScreen.kt",
+          "apps/android/app/src/main/java/app/maalu/ui/screens/TransactionParts.kt",
+          "apps/android/app/src/main/java/app/maalu/ui/screens/AccountFormScreen.kt",
+          "apps/android/app/src/main/java/app/maalu/ui/screens/AccountDetailScreen.kt",
+          "apps/android/app/src/main/java/app/maalu/ui/screens/AccountsScreen.kt",
+          "apps/android/app/src/main/java/app/maalu/data/BankLogic.kt"
+        ]
       },
       "ios": {
         "status": "missing",
@@ -1258,8 +1273,13 @@
         ]
       },
       "android": {
-        "status": "missing",
-        "note": "Connecting and reconnecting a bank comes to the phones after the web; reviewing the rows stays on the web, like importing a statement."
+        "status": "partial",
+        "note": "Connecting and reconnecting BML and linking accounts stay on the web; the phones have the sync actions: Read now (with its result message), Change start and Remove in Settings > Bank connections. The automatic import is the server's; reviewing waiting rows stays on the web, like importing a statement.",
+        "evidence": [
+          "apps/android/app/src/main/java/app/maalu/ui/screens/BankConnectionsCard.kt",
+          "apps/android/app/src/main/java/app/maalu/data/BankLogic.kt",
+          "apps/android/app/src/main/java/app/maalu/ui/screens/SettingsScreen.kt"
+        ]
       },
       "ios": {
         "status": "missing",
