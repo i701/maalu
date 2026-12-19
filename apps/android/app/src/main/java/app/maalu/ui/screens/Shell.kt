@@ -487,7 +487,11 @@ fun Shell(api: Api, themeMode: ThemeMode, onThemeMode: (ThemeMode) -> Unit, onSi
         Column {
             Row(Modifier.padding(start = 20.dp, end = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("More", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
-                androidx.compose.material3.FilledTonalButton(onClick = { moreOpen = false; route = "settings" }, shapes = ButtonDefaults.shapes()) {
+                androidx.compose.material3.FilledTonalButton(
+                    onClick = { moreOpen = false; route = "settings" }, shapes = ButtonDefaults.shapes(),
+                    // Venom, like the chosen theme segment beside it
+                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = app.maalu.ui.theme.Lime, contentColor = app.maalu.ui.theme.OnLime),
+                ) {
                     Icon(Icons.Outlined.Settings, null, Modifier.size(18.dp))
                     Text("Settings", Modifier.padding(start = 8.dp))
                 }
@@ -525,6 +529,7 @@ private fun AddChoice(title: String, note: String?, modifier: Modifier, loud: Bo
         onClick = onClick,
         modifier = modifier.height(96.dp),
         shape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp),
+        // the loud one is exact Venom; the rest take the raised fill (Mint Refresh in light, charcoal at night)
         color = if (loud) app.maalu.ui.theme.Lime else MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = if (loud) app.maalu.ui.theme.OnLime else MaterialTheme.colorScheme.onSurface,
     ) {

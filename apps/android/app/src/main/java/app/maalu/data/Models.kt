@@ -2,6 +2,7 @@ package app.maalu.data
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 
 // Hand-written for the few endpoints used so far; money stays a String on the wire.
 // Later these come from apps/web/openapi.json (see the native apps guide, section 14).
@@ -40,6 +41,10 @@ data class Account(
     val spendable: Boolean? = null,
     @SerialName("auto_rate") val autoRate: Boolean = false,
     @SerialName("transaction_count") val transactionCount: Int = 0,
+    /** The bank it is linked to ("bml"), or null: its transactions from [linkedSince] come from the bank. */
+    @SerialName("linked_bank") val linkedBank: String? = null,
+    /** With [linkedBank]: the day its transactions come from the bank from; null: all of them. */
+    @SerialName("linked_since") val linkedSince: String? = null,
 )
 
 @Serializable
@@ -307,6 +312,10 @@ data class Transaction(
     val longitude: String? = null,
     val place: String? = null,
     val adjustment: Boolean = false,
+    /** It comes from a linked account's bank: its amount, day and account are the bank's, and Delete is Leave out. */
+    @SerialName("bank_held") val bankHeld: Boolean = false,
+    /** The bank gave its time, so with [bankHeld] that is the bank's too; false when the bank gave none. */
+    @SerialName("bank_time") val bankTime: Boolean = false,
     /** How much of this purchase refunds have given back (zero when none). */
     @SerialName("refunded_amount") val refundedAmount: String = "0",
     /** The items of a split purchase (only counted here; they are edited on the web). */
@@ -397,6 +406,77 @@ data class CardStatement(
     val state: String,
     @SerialName("days_until_due") val daysUntilDue: Int,
 )
+
+/** One bank account a connection reaches, matched to a Maalu account by number or linked to one. */
+@Serializable
+data class BankAccountLink(
+    val number: String,
+    val name: String,
+    val currency: String = "MVR",
+    val kind: String = "casa",
+    @SerialName("account_id") val accountId: String? = null,
+    @SerialName("account_name") val accountName: String? = null,
+    val linked: Boolean = false,
+    @SerialName("linked_since") val linkedSince: String? = null,
+    @SerialName("can_fetch") val canFetch: Boolean = false,
+    val waiting: Int = 0,
+    val held: String = "0",
+)
+
+/** A bank sign-in stored by Maalu, with the accounts it reaches. */
+@Serializable
+data class BankConnection(
+    val id: String,
+    val bank: String,
+    val status: String = "ok",
+    @SerialName("last_error") val lastError: String? = null,
+    @SerialName("last_fetched_at") val lastFetchedAt: String? = null,
+    @SerialName("read_ended_at") val readEndedAt: String? = null,
+    @SerialName("read_from") val readFrom: String? = null,
+    @SerialName("created_at") val createdAt: String = "",
+    val accounts: List<BankAccountLink> = emptyList(),
+)
+
+/** An account's bank beside Maalu: both balances and what of the bank's rows is not in Maalu yet. */
+@Serializable
+data class BankLedgerSummary(
+    val bank: String,
+    val number: String = "",
+    val linked: Boolean = false,
+    @SerialName("read_at") val readAt: String? = null,
+    @SerialName("bank_balance") val bankBalance: String? = null,
+    @SerialName("maalu_balance") val maaluBalance: String = "0",
+    val difference: String? = null,
+    val waiting: Int = 0,
+    @SerialName("waiting_amount") val waitingAmount: String = "0",
+    @SerialName("left_out") val leftOut: Int = 0,
+    @SerialName("not_settled") val notSettled: Int = 0,
+    val held: String = "0",
+)
+
+/** One row the bank reported for an account, as the ledger keeps it. */
+@Serializable
+data class BankLedgerRow(
+    val id: String,
+    @SerialName("happened_on") val happenedOn: String,
+    @SerialName("happened_at") val happenedAt: String? = null,
+    @SerialName("booked_on") val bookedOn: String? = null,
+    val type: String,
+    val amount: String,
+    val currency: String,
+    val description: String = "",
+    @SerialName("bank_kind") val bankKind: String = "",
+    @SerialName("balance_after") val balanceAfter: String? = null,
+    /** booked or today (from the bank's today list, not settled yet). */
+    val state: String = "booked",
+    /** new (waiting), matched (in Maalu) or ignored (left out on purpose). */
+    val status: String = "new",
+    @SerialName("transaction_id") val transactionId: String? = null,
+)
+
+/** What the bank sent for a transaction imported from it, kept in the ledger. */
+@Serializable
+data class BankRowResponse(val bank: String, val raw: JsonObject = JsonObject(emptyMap()))
 
 @Serializable
 data class Subscription(

@@ -99,8 +99,12 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.maalu.R
 import app.maalu.data.badgeText
+import app.maalu.ui.theme.LightColors
 import app.maalu.ui.theme.Lime
+import app.maalu.ui.theme.MintRefresh
 import app.maalu.ui.theme.Olive
+import app.maalu.ui.theme.Tuatara
+import app.maalu.ui.theme.Venom
 
 // An experiment (2026-12-11, the swipeable stage): each everyday section sits on a rounded stage whose soft lights rise from the
 // bottom, with the section names on a dial under it and a three-button bar anchored to the bottom edge.
@@ -145,7 +149,7 @@ fun Modifier.underStageHeader(scrolled: Boolean): Modifier {
 
 /** A gradient family from the palette: one hue and its shades, pale to night (the "00 · Design system" board). */
 enum class GlowFamily(val pale: Color, val main: Color, val deep: Color, val dim: Color, val night: Color) {
-    Lime(Color(0xFFF4FDB8), Color(0xFFEDFE56), Color(0xFF9DAA12), Color(0xFF5A6400), Color(0xFF1A1D08)),
+    Lime(MintRefresh, Venom, Color(0xFF9CB11B), Olive, Color(0xFF1A1C13)),
     Amber(Color(0xFFFFE6B0), Color(0xFFFFC65C), Color(0xFFF0A23B), Color(0xFF8A5600), Color(0xFF2A1A04)),
     Coral(Color(0xFFFFD9CC), Color(0xFFFF7A66), Color(0xFFE0533E), Color(0xFFB4402F), Color(0xFF2A0D08)),
 }
@@ -156,8 +160,8 @@ enum class GlowShape { Rising, Full, Quiet }
 /** A stage gradient: one family and its shades, never two families together, in one shape. */
 data class Glow(val family: GlowFamily, val shape: GlowShape)
 
-/** The dark stage's own ground, a clear step up from the page's near-black so the two read apart. */
-private val StageInk = Color(0xFF121410)
+/** The dark stage's own ground, a clear step up from the black page so the two read apart. */
+private val StageInk = Color(0xFF1C1B19)
 
 /** How Home tells the stage which gradient the part on screen wants (null: the section's own). A no-op off the stage. */
 val LocalStageGlow = staticCompositionLocalOf<(Glow?) -> Unit> { {} }
@@ -308,7 +312,7 @@ fun Stage(glow: Glow, modifier: Modifier = Modifier, content: @Composable BoxSco
             // set apart from the page: a hairline in dark mode, a ring and a layered shadow in light
             .then(if (dark) Modifier.border(1.dp, Color.White.copy(alpha = 0.06f), StageShape) else Modifier.elevation(3, StageShape))
             .clip(StageShape)
-            .background(if (dark) StageInk else Color.White),
+            .background(if (dark) StageInk else LightColors.surfaceContainerLow),
     ) {
         Crossfade(glow, Modifier.matchParentSize(), animationSpec = MaterialTheme.motionScheme.slowEffectsSpec(), label = "stage glow") { g ->
             Box(Modifier.fillMaxSize().drawBehind { drawGlow(g, dark) })
@@ -535,7 +539,8 @@ fun StageBar(
         // a task's Done rides above the keyboard, so a form on the stage can be saved while typing
         modifier.fillMaxWidth().then(if (task != null) Modifier.imePadding() else Modifier).then(if (dark) Modifier else Modifier.elevation(2, shape)),
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        // the bar is white in light (over the Starked page) and Tuatara at night; the mint tiles in the add panel step off it
+        color = if (dark) Tuatara else Color.White,
     ) {
         Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)).padding(bottom = barBottom())) {
             // weighted, so in a short window the panel takes only what the button row leaves, and the row stays on screen

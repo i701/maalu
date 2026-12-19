@@ -72,7 +72,7 @@ import app.maalu.data.swapTransfer
  * the whole block into the list of accounts. After the iOS app's block (Bencho's Asset swap, MIT).
  */
 @Composable
-fun TransferSlabs(accounts: List<Account>, form: AddForm, onForm: (AddForm) -> Unit, errorField: FormField?, enabled: Boolean) {
+fun TransferSlabs(accounts: List<Account>, form: AddForm, onForm: (AddForm) -> Unit, errorField: FormField?, enabled: Boolean, blocked: (Account) -> String? = { null }) {
     // 0 for the top slab, 1 for the bottom one, while its list is open
     var picking by rememberSaveable { mutableStateOf<Int?>(null) }
     var turns by remember { mutableIntStateOf(0) }
@@ -116,6 +116,7 @@ fun TransferSlabs(accounts: List<Account>, form: AddForm, onForm: (AddForm) -> U
                     onPick = { a -> onForm(form.pickTransferEnd(a, source, accounts)); picking = null },
                     onClose = { picking = null },
                     modifier = Modifier.alpha(((p - 0.4f) / 0.6f).coerceIn(0f, 1f)),
+                    blocked = blocked,
                 ) else SlabFace(
                     role = if (source) "From" else "To",
                     account = if (source) from else to,
@@ -191,7 +192,7 @@ private fun SlabFace(role: String, account: Account?, amount: String, onAmount: 
 }
 
 @Composable
-private fun AccountChoices(heading: String, accounts: List<Account>, selectedId: String?, onPick: (Account) -> Unit, onClose: () -> Unit, modifier: Modifier) {
+private fun AccountChoices(heading: String, accounts: List<Account>, selectedId: String?, onPick: (Account) -> Unit, onClose: () -> Unit, modifier: Modifier, blocked: (Account) -> String? = { null }) {
     Column(modifier.fillMaxSize().padding(8.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(heading, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
@@ -199,13 +200,14 @@ private fun AccountChoices(heading: String, accounts: List<Account>, selectedId:
         }
         LazyColumn {
             items(accounts, key = { it.id }) { a ->
+                val why = blocked(a)
                 Row(
-                    Modifier.fillMaxWidth().clickable { onPick(a) }.heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 4.dp),
+                    Modifier.fillMaxWidth().clickable(enabled = why == null) { onPick(a) }.heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 4.dp).alpha(if (why == null) 1f else 0.5f),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text("${a.name}  ${a.currency}", style = MaterialTheme.typography.bodyMediumEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(numberAndBalance(a), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(why ?: numberAndBalance(a), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     if (a.id == selectedId) Icon(Icons.Outlined.Check, "Selected", Modifier.size(20.dp))
                 }

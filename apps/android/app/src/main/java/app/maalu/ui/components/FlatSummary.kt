@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 // The summaries drawn flat on the page, as on iOS: no card, only text and drawing in the summary's own hue.
 
 /** The summaries' hue: the accent's hue deepened, which [summaryInk] lightens in dark mode and deepens to a readable olive in light. */
-val SummaryHue = Color(0xFFA6B22A)
+val SummaryHue = Color(0xFFB0C71F)
 
 /** [hue] deepened for light mode and lightened for dark, so text in it reads on the page. */
 @Composable

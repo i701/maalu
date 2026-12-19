@@ -263,4 +263,4 @@ fun duplicateForm(t: Transaction, today: LocalDate = LocalDate.now()): AddForm =
     formFrom(t).copy(date = today.toString(), time = null, planned = false, plannedTouched = false)
 
 /** Refunds and balance adjustments are not copied (they have their own rules). */
-fun Transaction.canDuplicate(): Boolean = !adjustment && !isRefund
+fun Transaction.canDuplicate(): Boolean = !adjustment && !isRefund && !bankHeld

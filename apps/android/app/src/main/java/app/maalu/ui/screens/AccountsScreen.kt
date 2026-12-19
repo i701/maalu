@@ -407,6 +407,14 @@ internal fun AccountLine(a: Account, base: String?) {
                 Text(number, style = TextStyle(fontFamily = Iosevka, fontWeight = FontWeight.Medium, fontSize = 17.sp, lineHeight = 22.sp))
                 Icon(Icons.Outlined.ContentCopy, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            a.linkedBank?.takeIf { it.isNotBlank() }?.let { bank ->
+                Surface(
+                    Modifier.padding(top = 3.dp), shape = CircleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ) {
+                    Text("Linked to ${bank.uppercase()}", Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall)
+                }
+            }
         }
     }
 }

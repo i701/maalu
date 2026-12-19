@@ -64,8 +64,9 @@ fun FormRow(
     leading: (@Composable () -> Unit)? = null,
     /** Something at the end of the tile, such as a button that clears what is chosen. */
     trailing: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
 ) {
-    MorphTile(onClick, first = style.first, last = style.last, modifier = Modifier.fillMaxWidth()) {
+    MorphTile({ if (enabled) onClick() }, first = style.first, last = style.last, modifier = Modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),

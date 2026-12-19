@@ -148,20 +148,25 @@ fun AccountFormScreen(api: Api, existing: List<Account>, editing: Account?, onCl
         when {
             loadError != null -> Text(loadError ?: "", Modifier.fillMaxWidth().padding(top = 48.dp), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
             l == null -> Box(Modifier.fillMaxWidth().padding(top = 48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            else -> AccountFields(form, { errorField = null; form = it }, l, existing, errorField, !busy)
+            else -> AccountFields(form, { errorField = null; form = it }, l, existing, errorField, !busy, linkedBank = editing?.linkedBank)
         }
     }
 }
 
 @Composable
-private fun AccountFields(form: AccountForm, onForm: (AccountForm) -> Unit, l: Lookups, existing: List<Account>, errorField: AccountField?, enabled: Boolean) {
+private fun AccountFields(form: AccountForm, onForm: (AccountForm) -> Unit, l: Lookups, existing: List<Account>, errorField: AccountField?, enabled: Boolean, linkedBank: String? = null) {
     val currency = form.currency.ifBlank { l.base }
     val foreign = currency != l.base
     val liability = form.group in LiabilityGroups
     val numbers = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+    val locked = linkedBank != null
+    if (locked) Text(
+        "Linked to ${linkedBank.orEmpty().uppercase()}: its bank, number, starting balance and currency are the bank's. Unlink it from Settings > Bank connections on the web.",
+        Modifier.fillMaxWidth().padding(bottom = 12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        BigAmountField(form.opening, { onForm(form.copy(opening = cleanSigned(it))) }, currency, enabled = enabled, isError = errorField == AccountField.Opening)
+        BigAmountField(form.opening, { onForm(form.copy(opening = cleanSigned(it))) }, currency, enabled = enabled && !locked, isError = errorField == AccountField.Opening)
         Text(
             if (liability) "Opening balance. Enter what you owe as a negative number." else "Opening balance, before the first transaction you track.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
@@ -184,13 +189,13 @@ private fun AccountFields(form: AccountForm, onForm: (AccountForm) -> Unit, l: L
             title = "Currency", value = Ref(currency, currency), placeholder = l.base, anyLabel = null,
             searchable = true, entries = l.currencies.map { Ref(it, it) },
             onPick = { r -> r?.let { onForm(form.copy(currency = it.id, rateTouched = false, rate = "1")) } },
-            row = FormRowStyle("Currency", Icons.Outlined.Payments),
+            row = FormRowStyle("Currency", Icons.Outlined.Payments), enabled = enabled && !locked,
         )
         PickerField(
             title = "Bank", value = form.bank.takeIf { it.isNotBlank() }?.let { Ref("", it) }, placeholder = "Optional", anyLabel = "No bank",
             searchable = true, allowCreate = true, entries = bankChoices(existing).map { Ref(it, it) },
             onPick = { r -> onForm(form.copy(bank = r?.name ?: "")) },
-            row = FormRowStyle("Bank", Icons.Outlined.AccountBalance, last = true),
+            row = FormRowStyle("Bank", Icons.Outlined.AccountBalance, last = true), enabled = enabled && !locked,
         )
     }
 
@@ -229,7 +234,7 @@ private fun AccountFields(form: AccountForm, onForm: (AccountForm) -> Unit, l: L
         Disclosure(open) {
             Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    FormTextRow(FormRowStyle("Account number", Icons.Outlined.Numbers, first = true), form.number, { onForm(form.copy(number = it.take(34))) }, hint = "Optional", enabled = enabled)
+                    FormTextRow(FormRowStyle("Account number", Icons.Outlined.Numbers, first = true), form.number, { onForm(form.copy(number = it.take(34))) }, hint = "Optional", enabled = enabled && !locked)
                     FormTextRow(FormRowStyle("Note", Icons.Outlined.Notes, last = true), form.description, { onForm(form.copy(description = it.take(300))) }, hint = "Optional", singleLine = false, enabled = enabled)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
