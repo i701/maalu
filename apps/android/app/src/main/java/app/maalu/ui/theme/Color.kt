@@ -8,34 +8,41 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
-// The mobile redesign's palette (the Paper file "Maalu Designs", 00 · Design system): the page stays neutral, near-black or soft
-// grey, and the green-charcoal tones are for what sits on it (cards, tiles, sheets, raised fills). Lime is the one accent. This
-// parts from the web's blue on purpose; the iOS app is to follow.
-// Light mode can't use lime as primary, since lime text on white is unreadable: there primary is the deep olive and lime is the
-// container (chosen chips, the bright tile).
+// The mobile redesign's palette, re-based on the five-colour board (2026-12-19): Starked #F7F7F7 off-white, Tuatara #373634
+// warm charcoal, Venom #DCEB7D the accent, Mint Refresh #EEF3E1 pale green, and Black #000000. Light mode sits on a Starked
+// page with white cards and Tuatara as ink; dark mode sits on Black and steps up through the Tuatara greys.
+// Light mode can't use Venom as primary, since venom text on a light page is unreadable: there primary is the deep olive and
+// Venom is the container (chosen chips, the bright tile).
 
-/** The accent, exactly the reference's yellow-green (chosen 2026-12-11): the dark primary and the light primary container. */
-val Lime = Color(0xFFEDFE56)
-/** Lime's hue deepened until white text on it passes 4.5:1 (6.5:1): the light primary. */
-val Olive = Color(0xFF5A6400)
-/** Ink on lime. */
-val OnLime = Color(0xFF151A08)
+/** The palette's named colours. */
+val Starked = Color(0xFFF7F7F7)
+val Tuatara = Color(0xFF373634)
+val Venom = Color(0xFFDCEB7D)
+val MintRefresh = Color(0xFFEEF3E1)
+val PaletteBlack = Color(0xFF000000)
+
+/** The accent, exactly the board's yellow-green. */
+val Lime = Venom
+/** Venom's hue deepened until white text on it passes 4.5:1 (6.5:1): the light primary. */
+val Olive = Color(0xFF58630F)
+/** Ink on venom: the board's Tuatara. */
+val OnLime = Tuatara
 /**
- * Lime's in-between step, halfway from [Lime] to the ramp's deep #9DAA12 (added 2026-12-14): a lime that still reads as lime but
- * stands off the lime light of the light stage, where pure lime vanished and the deep shade went muddy. Under [OnLime] ink (10:1).
+ * Venom's in-between step, halfway from [Lime] to the ramp's deep #9CB11B: a venom that still reads as venom but stands off
+ * the pale light stage. Under [OnLime] ink (6.3:1).
  */
-val LimeMid = Color(0xFFC5D434)
+val LimeMid = Color(0xFFB0C71F)
 
 val LightColors: ColorScheme = lightColorScheme(
     primary = Olive,
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Lime,
+    primaryContainer = Venom,
     onPrimaryContainer = OnLime,
-    inversePrimary = Lime,
-    secondary = Color(0xFF5A6150),
+    inversePrimary = Venom,
+    secondary = Color(0xFF5E6255),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFE2EAD0),
-    onSecondaryContainer = Color(0xFF1F2A0A),
+    secondaryContainer = Color(0xFFDDE6C8),
+    onSecondaryContainer = Color(0xFF1F2415),
     tertiary = Color(0xFF8A5600),
     onTertiary = Color(0xFFFFFFFF),
     tertiaryContainer = Color(0xFFFFDDB0),
@@ -45,35 +52,36 @@ val LightColors: ColorScheme = lightColorScheme(
     onError = Color(0xFFFFFFFF),
     errorContainer = Color(0xFFFFD9CC),
     onErrorContainer = Color(0xFF5C1A10),
-    background = Color(0xFFECEDEF),
-    onBackground = OnLime,
-    surface = Color(0xFFECEDEF),
-    onSurface = OnLime,
-    surfaceVariant = Color(0xFFE3E7DA),
-    onSurfaceVariant = Color(0xFF555C4B),
-    surfaceDim = Color(0xFFDDDED9),
+    // starked page, white stage, cards and bottom bar, mint for the soft fills inside them
+    background = Starked,
+    onBackground = Tuatara,
+    surface = Starked,
+    onSurface = Tuatara,
+    surfaceVariant = Color(0xFFE3E9D5),
+    onSurfaceVariant = Color(0xFF615F58),
+    surfaceDim = Color(0xFFE4E4E2),
     surfaceBright = Color(0xFFFFFFFF),
     surfaceContainerLowest = Color(0xFFFFFFFF),
     surfaceContainerLow = Color(0xFFFFFFFF),
     surfaceContainer = Color(0xFFFFFFFF),
-    surfaceContainerHigh = Color(0xFFEEF2E4),
-    surfaceContainerHighest = Color(0xFFE6EBD9),
-    inverseSurface = Color(0xFF23271F),
-    inverseOnSurface = Color(0xFFF4F6EF),
-    outline = Color(0xFF75796D),
-    outlineVariant = Color(0xFFD5D9CC),
+    surfaceContainerHigh = MintRefresh,
+    surfaceContainerHighest = Color(0xFFE3E9D5),
+    inverseSurface = Tuatara,
+    inverseOnSurface = Starked,
+    outline = Color(0xFF7C7A73),
+    outlineVariant = Color(0xFFD6DBCB),
 )
 
 val DarkColors: ColorScheme = darkColorScheme(
-    primary = Lime,
-    onPrimary = OnLime,
-    primaryContainer = Color(0xFF4A5212),
-    onPrimaryContainer = Color(0xFFF4FDB8),
+    primary = Venom,
+    onPrimary = Tuatara,
+    primaryContainer = Color(0xFF48511B),
+    onPrimaryContainer = MintRefresh,
     inversePrimary = Olive,
-    secondary = Color(0xFFC5CCB6),
-    onSecondary = Color(0xFF2A3020),
-    secondaryContainer = Color(0xFF2E3427),
-    onSecondaryContainer = Color(0xFFE3E9D6),
+    secondary = Color(0xFFC9C5B9),
+    onSecondary = Tuatara,
+    secondaryContainer = Color(0xFF302F2C),
+    onSecondaryContainer = MintRefresh,
     tertiary = Color(0xFFFFC65C),
     onTertiary = Color(0xFF3A2600),
     tertiaryContainer = Color(0xFF5A3F00),
@@ -82,23 +90,24 @@ val DarkColors: ColorScheme = darkColorScheme(
     onError = Color(0xFF3D0800),
     errorContainer = Color(0xFF7A1E10),
     onErrorContainer = Color(0xFFFFDAD3),
-    background = Color(0xFF0B0B0C),
-    onBackground = Color(0xFFF4F6EF),
-    surface = Color(0xFF0B0B0C),
-    onSurface = Color(0xFFF4F6EF),
-    surfaceVariant = Color(0xFF31372B),
-    onSurfaceVariant = Color(0xFF9AA190),
-    surfaceDim = Color(0xFF0B0B0C),
-    surfaceBright = Color(0xFF31372B),
-    surfaceContainerLowest = Color(0xFF070708),
-    surfaceContainerLow = Color(0xFF181B16),
-    surfaceContainer = Color(0xFF1C1F19),
-    surfaceContainerHigh = Color(0xFF23271F),
-    surfaceContainerHighest = Color(0xFF2A2F25),
-    inverseSurface = Color(0xFFF4F6EF),
-    inverseOnSurface = Color(0xFF23271F),
-    outline = Color(0xFF6E7566),
-    outlineVariant = Color(0xFF31372B),
+    // black page, stepping up through the tuatara greys
+    background = PaletteBlack,
+    onBackground = Starked,
+    surface = PaletteBlack,
+    onSurface = Starked,
+    surfaceVariant = Color(0xFF34322F),
+    onSurfaceVariant = Color(0xFFAAA7A1),
+    surfaceDim = PaletteBlack,
+    surfaceBright = Tuatara,
+    surfaceContainerLowest = PaletteBlack,
+    surfaceContainerLow = Color(0xFF141312),
+    surfaceContainer = Color(0xFF1D1C1A),
+    surfaceContainerHigh = Color(0xFF292826),
+    surfaceContainerHighest = Tuatara,
+    inverseSurface = Starked,
+    inverseOnSurface = Tuatara,
+    outline = Color(0xFF8A8781),
+    outlineVariant = Color(0xFF3D3B38),
 )
 
 /** Money colours that are not roles: green in, orange out (not red/green, for colour-blind readers). */
@@ -146,7 +155,7 @@ fun Color.tintSurface(): Color = copy(alpha = 0.16f)
 /** An icon tile or a selected row. */
 fun Color.tintIcon(): Color = copy(alpha = 0.2f)
 
-/** A chosen chip or segment: lime with its dark ink in light mode, the olive container in dark (lime there is kept for the few loud things). */
+/** A chosen chip or segment: venom with its dark ink in light mode, the olive container in dark (venom there is kept for the few loud things). */
 @Composable
 fun chosenColors(): Pair<Color, Color> = MaterialTheme.colorScheme.run {
     if (surface.luminance() < 0.5f) primaryContainer to onSurface else Lime to OnLime

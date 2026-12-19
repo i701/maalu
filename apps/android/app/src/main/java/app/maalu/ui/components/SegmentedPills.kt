@@ -3,7 +3,8 @@ package app.maalu.ui.components
 import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import app.maalu.ui.theme.DarkColors
+import app.maalu.ui.theme.Lime
+import app.maalu.ui.theme.OnLime
 import app.maalu.ui.theme.chosenColors
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Color
@@ -37,10 +38,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-
-/** The dark theme's olive container and its ink, which light mode borrows for the icon switcher. */
-private val SwitcherFill = DarkColors.primaryContainer
-private val SwitcherInk = DarkColors.onPrimaryContainer
 
 /** How long a segment stays widened after a tap lifts (my design decision: M3 gives no value). */
 private const val MIN_WIDEN_MS = 140L
@@ -99,8 +96,8 @@ fun <T> SegmentedPills(
                 }.copy(pressedShape = RoundedCornerShape(8.dp))
                 val accent = tint?.invoke(value)
                 val surface = MaterialTheme.colorScheme.surfaceContainerLow
-                // an icon switcher sits bare on the backdrop, so its chosen segment is the olive of dark mode in both themes
-                val (chosen, onChosen) = if (icon != null) SwitcherFill to SwitcherInk else chosenColors()
+                // an icon switcher sits bare on the backdrop: its chosen segment takes Venom and its dark ink, like the chosen chips
+                val (chosen, onChosen) = if (icon != null) Lime to OnLime else chosenColors()
                 ToggleButton(
                     checked = isSelected,
                     onCheckedChange = { onSelect(value) },
